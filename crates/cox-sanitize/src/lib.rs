@@ -83,10 +83,31 @@ pub fn sanitize_with(s: &str, marks: bool) -> String {
                     out.push('␡');
                 }
             }
-            '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => {
+            // The embeddings, overrides and isolates, and the three marks
+            // (LRM, RLM, ALM): each one reorders the neutral text around it.
+            '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{61c}' => {
                 if marks {
                     out.push('⇄');
                 }
+            }
+            // Tag characters render as nothing, so a run of them can carry a
+            // whole hidden ASCII message. The one legitimate use is an emoji
+            // tag sequence: U+1F3F4, the tags, U+E007F (the Scotland flag).
+            '\u{e0000}'..='\u{e007f}' => {
+                let end = tag_run_end(&chars, i);
+                let flag =
+                    out.ends_with('\u{1f3f4}') && end - i >= 2 && chars[end - 1] == '\u{e007f}';
+                if flag {
+                    out.extend(&chars[i..end]);
+                } else if marks {
+                    out.push('∅');
+                }
+                i = end;
+                continue;
             }
             _ if is_zero_width(c) => {
                 // A lone ZWJ/ZWNJ between two visible characters is script
@@ -113,6 +134,17 @@ pub fn sanitize_with(s: &str, marks: bool) -> String {
         i += 1;
     }
     out
+}
+
+/// The index just past the run of tag characters that starts at `i`.
+fn tag_run_end(chars: &[char], mut i: usize) -> usize {
+    while chars
+        .get(i)
+        .is_some_and(|c| ('\u{e0000}'..='\u{e007f}').contains(c))
+    {
+        i += 1;
+    }
+    i
 }
 
 fn is_zero_width(c: char) -> bool {
@@ -191,6 +223,30 @@ mod tests {
         assert_eq!(sanitize("👩\u{200d}💻"), "👩\u{200d}💻");
         assert_eq!(sanitize("a\u{200b}\u{200b}b"), "ab");
         assert_eq!(sanitize_with("a\u{200b}\u{200b}b", true), "a∅b");
+    }
+
+    #[test]
+    fn sanitize_strips_bidi_marks() {
+        for mark in ['\u{200e}', '\u{200f}', '\u{61c}'] {
+            assert_eq!(sanitize(&format!("a{mark}b")), "ab", "{:?}", mark);
+            assert_eq!(sanitize_with(&format!("a{mark}b"), true), "a⇄b");
+        }
+    }
+
+    #[test]
+    fn sanitize_strips_hidden_tag_text_but_keeps_tag_flags() {
+        // "ignore" spelled in tag characters: invisible, and read by a model.
+        let hidden: String = "ignore"
+            .chars()
+            .map(|c| char::from_u32(0xe0000 + c as u32).unwrap())
+            .collect();
+        assert_eq!(sanitize(&format!("ok{hidden}.")), "ok.");
+        assert_eq!(sanitize_with(&format!("ok{hidden}."), true), "ok∅.");
+        assert_eq!(sanitize("\u{e0001}x"), "x", "a lone language tag");
+        let scotland = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}";
+        assert_eq!(sanitize(scotland), scotland);
+        // Tags after the black flag that never close are not a flag.
+        assert_eq!(sanitize("\u{1f3f4}\u{e0067}\u{e0062}x"), "\u{1f3f4}x");
     }
 
     #[test]
