@@ -13,6 +13,20 @@ readers and reduced motion) — are tasks for tessera. The rewrite checklist is
 [#109](https://github.com/pyrlyn/cox/issues/109); open archive TUI work is
 [#7](https://github.com/pyrlyn/cox/issues/7).
 
+## K7 Extensions and plugins
+
+WebAssembly plugins MUST be based on [pyrlyn/kwa](https://github.com/pyrlyn/kwa), the Kotlin WebAssembly runtime
+built on Kotlin/Native. Do not adopt another WASM engine. kwa currently decodes and validates modules but has no
+execution yet; K7 begins with a readiness check, and missing pieces become issues in pyrlyn/kwa. The rewrite
+checklist is [#110](https://github.com/pyrlyn/cox/issues/110); open archive WASM work is
+[#36](https://github.com/pyrlyn/cox/issues/36).
+
+## K9 Native UI embedding (Weft)
+
+K9 is Deferred: not in this iteration. [#112](https://github.com/pyrlyn/cox/issues/112) is closed
+("do not include in this iteration"). The design stays in [plan.md](plan.md#6-native-ui-embedding-with-weft);
+K10 does not depend on K9.
+
 | Group | Label | Issues | Items inside |
 |---|---|---|---|
 | Done in the archive (closed) | `status:done` | 75 | 659 done cards |
@@ -139,6 +153,7 @@ Open cards from the archive's `todo.md`, its open pull requests and its open iss
 ## New for the rewrite (`status:new`)
 
 One issue per milestone with a task checklist; an item becomes its own issue when work on it starts.
+[#112](https://github.com/pyrlyn/cox/issues/112) is closed and K9 is Deferred; the other eleven are open.
 
 | Issue | Title | Milestone | Area |
 |---|---|---|---|
@@ -151,6 +166,6 @@ One issue per milestone with a task checklist; an item becomes its own issue whe
 | [#109](https://github.com/pyrlyn/cox/issues/109) | K6 TUI: rewrite tasks | K6 TUI | area:tui |
 | [#110](https://github.com/pyrlyn/cox/issues/110) | K7 Extensions and plugins: rewrite tasks | K7 Extensions and plugins | area:extensions, area:plugins |
 | [#111](https://github.com/pyrlyn/cox/issues/111) | K8 Context economy, routing, subagents: rewrite tasks | K8 Context economy, routing, subagents | area:context, area:core, area:tools |
-| [#112](https://github.com/pyrlyn/cox/issues/112) | K9 Native UI embedding (Weft): rewrite tasks | K9 Native UI embedding (Weft) | area:ui-embedding |
+| [#112](https://github.com/pyrlyn/cox/issues/112) | K9 Native UI embedding (Weft): rewrite tasks (closed, deferred: not in this iteration) | K9 Native UI embedding (Weft) — Deferred | area:ui-embedding |
 | [#113](https://github.com/pyrlyn/cox/issues/113) | K10 Desktop clients: rewrite tasks | K10 Desktop clients | area:desktop, area:windows |
 | [#114](https://github.com/pyrlyn/cox/issues/114) | K11 Release, Windows parity, quality: rewrite tasks | K11 Release, Windows parity, quality | area:core, area:evals, area:observability, area:release, area:windows |
