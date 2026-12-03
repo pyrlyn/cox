@@ -1,8 +1,9 @@
 // Convention for the root project: the repository-wide checks behind `./gradlew check`.
-import cox.build.CheckModuleGraph
-import cox.build.CheckToolchainPins
-import cox.build.ModuleGraph
-import cox.build.ModuleGraphSelfTest
+import cox.buildlogic.CheckModuleGraph
+import cox.buildlogic.CheckSourcesTracked
+import cox.buildlogic.CheckToolchainPins
+import cox.buildlogic.ModuleGraph
+import cox.buildlogic.ModuleGraphSelfTest
 
 plugins {
     base
@@ -104,6 +105,13 @@ val checkToolchainPins =
         runningGradle.set(gradle.gradleVersion)
     }
 
+val checkSourcesTracked =
+    tasks.register<CheckSourcesTracked>("checkSourcesTracked") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Checks that git does not ignore a file under a src directory."
+        repository.set(layout.projectDirectory)
+    }
+
 tasks.named("check") {
-    dependsOn(ktlint, detekt, checkModuleGraph, moduleGraphSelfTest, checkToolchainPins)
+    dependsOn(ktlint, detekt, checkModuleGraph, moduleGraphSelfTest, checkToolchainPins, checkSourcesTracked)
 }
