@@ -9,6 +9,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":protocol"))
             api(project(":sandbox"))
+            // The scripted runner keeps time and honours cancellation the way the real one does.
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
