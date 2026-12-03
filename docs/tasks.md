@@ -1,0 +1,147 @@
+# Tasks
+
+Every task of the rewrite is a GitHub issue in this repository. Fine-grained archive cards are grouped into one
+issue per archive phase (with a checklist), and new work into one issue per milestone, so the tracker stays
+readable. Milestones K0-K11 are described in [plan.md](plan.md#7-milestones).
+
+| Group | Label | Issues | Items inside |
+|---|---|---|---|
+| Done in the archive (closed) | `status:done` | 75 | 659 done cards |
+| Left open in the archive | `status:todo` | 27 | 90 checklist items (todo cards, open PRs and issues) |
+| New for the rewrite | `status:new` | 12 | 71 tasks |
+
+## Done in the archive (`status:done`)
+
+Closed as completed: the archive implemented these phases. Each issue names the rewrite milestone that
+re-implements it and links the archive's `plan.md` and `done.md`.
+
+| Issue | Title | Milestone | Area |
+|---|---|---|---|
+| [#1](https://github.com/pyrlyn/cox/issues/1) | [archive P0] Scaffold | K0 Foundation | area:build |
+| [#21](https://github.com/pyrlyn/cox/issues/21) | [archive P19] v0.2 scoping gates | K0 Foundation | area:docs |
+| [#34](https://github.com/pyrlyn/cox/issues/34) | [archive P32] Crate split | K0 Foundation | area:build |
+| [#56](https://github.com/pyrlyn/cox/issues/56) | [archive P49] Later scope gates | K0 Foundation | area:docs |
+| [#72](https://github.com/pyrlyn/cox/issues/72) | [archive P61] Build speed | K0 Foundation | area:build |
+| [#3](https://github.com/pyrlyn/cox/issues/3) | [archive P2] Core loop | K1 Protocol and core loop | area:core |
+| [#2](https://github.com/pyrlyn/cox/issues/2) | [archive P1] Provider | K2 Providers | area:provider |
+| [#43](https://github.com/pyrlyn/cox/issues/43) | [archive P38] Provider and bash fixes | K2 Providers | area:provider |
+| [#44](https://github.com/pyrlyn/cox/issues/44) | [archive P39] Gemini | K2 Providers | area:provider |
+| [#46](https://github.com/pyrlyn/cox/issues/46) | [archive P40] Images | K2 Providers | area:provider |
+| [#4](https://github.com/pyrlyn/cox/issues/4) | [archive P3] Tools | K3 Tools, permissions, sandbox | area:tools |
+| [#5](https://github.com/pyrlyn/cox/issues/5) | [archive P4] Sandbox | K3 Tools, permissions, sandbox | area:sandbox |
+| [#24](https://github.com/pyrlyn/cox/issues/24) | [archive P22] Trust | K3 Tools, permissions, sandbox | area:security |
+| [#40](https://github.com/pyrlyn/cox/issues/40) | [archive P36] Compound shell commands | K3 Tools, permissions, sandbox | area:security |
+| [#74](https://github.com/pyrlyn/cox/issues/74) | [archive P62] Audit fixes (2026-10-07) | K3 Tools, permissions, sandbox | area:security |
+| [#76](https://github.com/pyrlyn/cox/issues/76) | [archive P64] Cloud review findings (2026-10-08) | K3 Tools, permissions, sandbox | area:security |
+| [#85](https://github.com/pyrlyn/cox/issues/85) | [archive P69] Permission, store and compaction fixes | K3 Tools, permissions, sandbox | area:security |
+| [#12](https://github.com/pyrlyn/cox/issues/12) | [archive P10] Memory | K4 Storage, archive, memory | area:memory |
+| [#18](https://github.com/pyrlyn/cox/issues/18) | [archive P16] Concurrent sessions on one workspace | K4 Storage, archive, memory | area:storage |
+| [#28](https://github.com/pyrlyn/cox/issues/28) | [archive P26] Checkpoints and rewind | K4 Storage, archive, memory | area:storage |
+| [#8](https://github.com/pyrlyn/cox/issues/8) | [archive P6] Headless and MCP server | K5 Surfaces | area:cli |
+| [#13](https://github.com/pyrlyn/cox/issues/13) | [archive P11] ACP and IDE | K5 Surfaces | area:acp |
+| [#19](https://github.com/pyrlyn/cox/issues/19) | [archive P17] Surface leftovers | K5 Surfaces | area:cli |
+| [#54](https://github.com/pyrlyn/cox/issues/54) | [archive P47] MCP elicitation | K5 Surfaces | area:mcp |
+| [#55](https://github.com/pyrlyn/cox/issues/55) | [archive P48] `trycmd` fixtures for `cox run -p` | K5 Surfaces | area:cli |
+| [#63](https://github.com/pyrlyn/cox/issues/63) | [archive P55] MCP Apps, option (a) | K5 Surfaces | area:mcp |
+| [#83](https://github.com/pyrlyn/cox/issues/83) | [archive P68] Run targets | K5 Surfaces | area:cli |
+| [#87](https://github.com/pyrlyn/cox/issues/87) | [archive P71] App-server test formatting | K5 Surfaces | area:cli |
+| [#88](https://github.com/pyrlyn/cox/issues/88) | [archive T379] Shell completions through the shared crate | K5 Surfaces | area:cli |
+| [#6](https://github.com/pyrlyn/cox/issues/6) | [archive P5] TUI | K6 TUI | area:tui |
+| [#16](https://github.com/pyrlyn/cox/issues/16) | [archive P14] TUI presentation | K6 TUI | area:tui |
+| [#17](https://github.com/pyrlyn/cox/issues/17) | [archive P15] Git in the surfaces | K6 TUI | area:tui |
+| [#20](https://github.com/pyrlyn/cox/issues/20) | [archive P18] TUI resume and the remaining website pages | K6 TUI | area:tui |
+| [#25](https://github.com/pyrlyn/cox/issues/25) | [archive P23] Terminal capabilities | K6 TUI | area:tui |
+| [#26](https://github.com/pyrlyn/cox/issues/26) | [archive P24] Looks | K6 TUI | area:tui |
+| [#27](https://github.com/pyrlyn/cox/issues/27) | [archive P25] Composer and flow | K6 TUI | area:tui |
+| [#29](https://github.com/pyrlyn/cox/issues/29) | [archive P27] Agents you can see | K6 TUI | area:tui |
+| [#31](https://github.com/pyrlyn/cox/issues/31) | [archive P29] Accessibility | K6 TUI | area:tui |
+| [#53](https://github.com/pyrlyn/cox/issues/53) | [archive P46] TUI extras | K6 TUI | area:tui |
+| [#9](https://github.com/pyrlyn/cox/issues/9) | [archive P7] Extensions | K7 Extensions and plugins | area:extensions |
+| [#23](https://github.com/pyrlyn/cox/issues/23) | [archive P21] TypeSafe Jev as a decision model | K7 Extensions and plugins | area:plugins |
+| [#35](https://github.com/pyrlyn/cox/issues/35) | [archive P33] WASM plugins | K7 Extensions and plugins | area:plugins |
+| [#38](https://github.com/pyrlyn/cox/issues/38) | [archive P35] External agents from plugins (Cursor first) | K7 Extensions and plugins | area:plugins |
+| [#57](https://github.com/pyrlyn/cox/issues/57) | [archive P50] Gaps found while planning P39–P49 | K7 Extensions and plugins | area:extensions |
+| [#60](https://github.com/pyrlyn/cox/issues/60) | [archive P53] Plugin distribution | K7 Extensions and plugins | area:plugins |
+| [#64](https://github.com/pyrlyn/cox/issues/64) | [archive P56] Cursor Cloud Agents as a background-task backend | K7 Extensions and plugins | area:plugins |
+| [#81](https://github.com/pyrlyn/cox/issues/81) | [archive P67] Claude Code parity | K7 Extensions and plugins | area:extensions |
+| [#86](https://github.com/pyrlyn/cox/issues/86) | [archive P70] Kerf IDE plugin contract | K7 Extensions and plugins | area:plugins |
+| [#89](https://github.com/pyrlyn/cox/issues/89) | [archive T380] Kerf least-privilege IDE levels and LSP/DAP entries | K7 Extensions and plugins | area:plugins |
+| [#10](https://github.com/pyrlyn/cox/issues/10) | [archive P8] Context economy | K8 Context economy, routing, subagents | area:context |
+| [#11](https://github.com/pyrlyn/cox/issues/11) | [archive P9] Routing and subagents | K8 Context economy, routing, subagents | area:core |
+| [#30](https://github.com/pyrlyn/cox/issues/30) | [archive P28] Context and cost visibility | K8 Context economy, routing, subagents | area:context |
+| [#37](https://github.com/pyrlyn/cox/issues/37) | [archive P34] Subagents | K8 Context economy, routing, subagents | area:core |
+| [#47](https://github.com/pyrlyn/cox/issues/47) | [archive P41] LSP diagnostics | K8 Context economy, routing, subagents | area:tools |
+| [#48](https://github.com/pyrlyn/cox/issues/48) | [archive P42] Architect/editor modes | K8 Context economy, routing, subagents | area:core |
+| [#49](https://github.com/pyrlyn/cox/issues/49) | [archive P43] Repo map | K8 Context economy, routing, subagents | area:context |
+| [#51](https://github.com/pyrlyn/cox/issues/51) | [archive P44] Worktrees | K8 Context economy, routing, subagents | area:tools |
+| [#52](https://github.com/pyrlyn/cox/issues/52) | [archive P45] Subagent extras | K8 Context economy, routing, subagents | area:core |
+| [#70](https://github.com/pyrlyn/cox/issues/70) | [archive P59] Empryo-derived improvements | K8 Context economy, routing, subagents | area:context |
+| [#77](https://github.com/pyrlyn/cox/issues/77) | [archive P65] MCP results stay off the prompt until a program prints them | K8 Context economy, routing, subagents | area:context |
+| [#78](https://github.com/pyrlyn/cox/issues/78) | [archive P65] Crate docs | K8 Context economy, routing, subagents | area:docs |
+| [#79](https://github.com/pyrlyn/cox/issues/79) | [archive P66] prime-agent-derived improvements | K8 Context economy, routing, subagents | area:core |
+| [#41](https://github.com/pyrlyn/cox/issues/41) | [archive P37] Native macOS client, M1 | K10 Desktop clients | area:desktop |
+| [#58](https://github.com/pyrlyn/cox/issues/58) | [archive P51] Desktop M2 | K10 Desktop clients | area:desktop |
+| [#59](https://github.com/pyrlyn/cox/issues/59) | [archive P52] Desktop M3 | K10 Desktop clients | area:desktop |
+| [#62](https://github.com/pyrlyn/cox/issues/62) | [archive P54] Voice input | K10 Desktop clients | area:desktop |
+| [#68](https://github.com/pyrlyn/cox/issues/68) | [archive P58] Windows desktop client, M1 | K10 Desktop clients | area:windows |
+| [#71](https://github.com/pyrlyn/cox/issues/71) | [archive P60] Provider readiness, composer controls and glare | K10 Desktop clients | area:desktop |
+| [#75](https://github.com/pyrlyn/cox/issues/75) | [archive P63] Desktop architecture and test hardening | K10 Desktop clients | area:desktop |
+| [#14](https://github.com/pyrlyn/cox/issues/14) | [archive P12] Quality and release | K11 Release, Windows parity, quality | area:release |
+| [#15](https://github.com/pyrlyn/cox/issues/15) | [archive P13] Observability follow-up | K11 Release, Windows parity, quality | area:observability |
+| [#22](https://github.com/pyrlyn/cox/issues/22) | [archive P20] ketch-model release | K11 Release, Windows parity, quality | area:release |
+| [#32](https://github.com/pyrlyn/cox/issues/32) | [archive P30] Lean profile and footprint | K11 Release, Windows parity, quality | area:release |
+| [#33](https://github.com/pyrlyn/cox/issues/33) | [archive P31] Beta readiness | K11 Release, Windows parity, quality | area:release |
+| [#66](https://github.com/pyrlyn/cox/issues/66) | [archive P57] Windows build of the core | K11 Release, Windows parity, quality | area:windows |
+
+## Left open in the archive (`status:todo`)
+
+Open cards from the archive's `todo.md`, its open pull requests and its open issues.
+
+| Issue | Title | Milestone | Area |
+|---|---|---|---|
+| [#73](https://github.com/pyrlyn/cox/issues/73) | [archive P61] Build speed: open work | K0 Foundation | area:build |
+| [#91](https://github.com/pyrlyn/cox/issues/91) | [archive] CI, toolchain and dependency pull requests left open | K0 Foundation | area:ci |
+| [#92](https://github.com/pyrlyn/cox/issues/92) | [archive] Decide on the royalty-free license option | K0 Foundation | area:docs |
+| [#102](https://github.com/pyrlyn/cox/issues/102) | [archive] Ideas and roadmap items not yet approved | K0 Foundation | area:docs |
+| [#45](https://github.com/pyrlyn/cox/issues/45) | [archive P39] Gemini: open work | K2 Providers | area:provider |
+| [#94](https://github.com/pyrlyn/cox/issues/94) | [archive #488] Embedded vector memory with a SQLite graph | K4 Storage, archive, memory | area:memory |
+| [#95](https://github.com/pyrlyn/cox/issues/95) | [archive #503] Vector index benchmark: qdrant-edge vs SQLite HNSW | K4 Storage, archive, memory | area:memory |
+| [#84](https://github.com/pyrlyn/cox/issues/84) | [archive P68] Run targets: open work | K5 Surfaces | area:cli |
+| [#98](https://github.com/pyrlyn/cox/issues/98) | [archive #490] Tests for prompt-cache breakpoints and cox mcp tool serving | K5 Surfaces | area:mcp |
+| [#7](https://github.com/pyrlyn/cox/issues/7) | [archive P5] TUI: open work | K6 TUI | area:tui |
+| [#90](https://github.com/pyrlyn/cox/issues/90) | [archive] Split cox-tui state.rs (3,880 lines) into a state module | K6 TUI | area:tui |
+| [#36](https://github.com/pyrlyn/cox/issues/36) | [archive P33] WASM plugins: open work | K7 Extensions and plugins | area:plugins |
+| [#39](https://github.com/pyrlyn/cox/issues/39) | [archive P35] External agents from plugins (Cursor first): open work | K7 Extensions and plugins | area:plugins |
+| [#61](https://github.com/pyrlyn/cox/issues/61) | [archive P53] Plugin distribution: open work | K7 Extensions and plugins | area:plugins |
+| [#65](https://github.com/pyrlyn/cox/issues/65) | [archive P56] Cursor Cloud Agents as a background-task backend: open work | K7 Extensions and plugins | area:plugins |
+| [#82](https://github.com/pyrlyn/cox/issues/82) | [archive P67] Claude Code parity: open work | K7 Extensions and plugins | area:extensions |
+| [#100](https://github.com/pyrlyn/cox/issues/100) | [archive #492] Plugin HTTP client built outside the guest deadline | K7 Extensions and plugins | area:plugins |
+| [#101](https://github.com/pyrlyn/cox/issues/101) | [archive #507] Kotlin PDK audit findings (T69.1-T69.5 in the PR) | K7 Extensions and plugins | area:plugins |
+| [#50](https://github.com/pyrlyn/cox/issues/50) | [archive P43] Repo map: open work | K8 Context economy, routing, subagents | area:context |
+| [#80](https://github.com/pyrlyn/cox/issues/80) | [archive P66] prime-agent-derived improvements: open work | K8 Context economy, routing, subagents | area:core |
+| [#93](https://github.com/pyrlyn/cox/issues/93) | [archive #489] Token savings in tool specs, reads and history | K8 Context economy, routing, subagents | area:context |
+| [#96](https://github.com/pyrlyn/cox/issues/96) | [archive #487] History summarization with a cross-session brief | K8 Context economy, routing, subagents | area:context |
+| [#97](https://github.com/pyrlyn/cox/issues/97) | [archive #486] Agent context caching (MCP memo, cache-safety tests) | K8 Context economy, routing, subagents | area:context |
+| [#42](https://github.com/pyrlyn/cox/issues/42) | [archive P37] Native macOS client, M1: open work | K10 Desktop clients | area:desktop |
+| [#69](https://github.com/pyrlyn/cox/issues/69) | [archive P58] Windows desktop client, M1: open work | K10 Desktop clients | area:windows |
+| [#67](https://github.com/pyrlyn/cox/issues/67) | [archive P57] Windows build of the core: open work | K11 Release, Windows parity, quality | area:windows |
+| [#99](https://github.com/pyrlyn/cox/issues/99) | [archive #491] Flaky telemetry span contract test | K11 Release, Windows parity, quality | area:observability |
+
+## New for the rewrite (`status:new`)
+
+One issue per milestone with a task checklist; an item becomes its own issue when work on it starts.
+
+| Issue | Title | Milestone | Area |
+|---|---|---|---|
+| [#103](https://github.com/pyrlyn/cox/issues/103) | K0 Foundation: rewrite tasks | K0 Foundation | area:build, area:ci, area:docs |
+| [#104](https://github.com/pyrlyn/cox/issues/104) | K1 Protocol and core loop: rewrite tasks | K1 Protocol and core loop | area:core |
+| [#105](https://github.com/pyrlyn/cox/issues/105) | K2 Providers: rewrite tasks | K2 Providers | area:provider |
+| [#106](https://github.com/pyrlyn/cox/issues/106) | K3 Tools, permissions, sandbox: rewrite tasks | K3 Tools, permissions, sandbox | area:sandbox, area:security, area:tools |
+| [#107](https://github.com/pyrlyn/cox/issues/107) | K4 Storage, archive, memory: rewrite tasks | K4 Storage, archive, memory | area:memory, area:storage |
+| [#108](https://github.com/pyrlyn/cox/issues/108) | K5 Surfaces: rewrite tasks | K5 Surfaces | area:acp, area:cli, area:mcp |
+| [#109](https://github.com/pyrlyn/cox/issues/109) | K6 TUI: rewrite tasks | K6 TUI | area:tui |
+| [#110](https://github.com/pyrlyn/cox/issues/110) | K7 Extensions and plugins: rewrite tasks | K7 Extensions and plugins | area:extensions, area:plugins |
+| [#111](https://github.com/pyrlyn/cox/issues/111) | K8 Context economy, routing, subagents: rewrite tasks | K8 Context economy, routing, subagents | area:context, area:core, area:tools |
+| [#112](https://github.com/pyrlyn/cox/issues/112) | K9 Native UI embedding (Weft): rewrite tasks | K9 Native UI embedding (Weft) | area:ui-embedding |
+| [#113](https://github.com/pyrlyn/cox/issues/113) | K10 Desktop clients: rewrite tasks | K10 Desktop clients | area:desktop, area:windows |
+| [#114](https://github.com/pyrlyn/cox/issues/114) | K11 Release, Windows parity, quality: rewrite tasks | K11 Release, Windows parity, quality | area:core, area:evals, area:observability, area:release, area:windows |
