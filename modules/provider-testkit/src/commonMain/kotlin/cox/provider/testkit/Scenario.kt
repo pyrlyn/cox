@@ -63,7 +63,8 @@ public data class Scenario(
             try {
                 CoxJson.decodeFromString(serializer(), json)
             } catch (failure: IllegalArgumentException) {
-                throw ProviderException(ProviderError.BadRequest("invalid scripted scenario: ${failure.message}"))
+                val error = ProviderError.BadRequest("invalid scripted scenario: ${failure.message}")
+                throw ProviderException(error, failure)
             }
     }
 }

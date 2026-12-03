@@ -312,7 +312,7 @@ public sealed interface CoreError {
     /** The text shown to the user. */
     public fun describe(): String =
         when (this) {
-            is Budget -> "budget exceeded: spent \$${twoDecimals(spent)} of \$${twoDecimals(cap)}"
+            is Budget -> "budget exceeded: spent \$${formatUsd(spent)} of \$${formatUsd(cap)}"
             Interrupted -> "interrupted"
             is Provider -> "provider error: ${error.describe()}"
             is Tool -> "tool call $call failed: ${error.describe()}"
@@ -427,8 +427,11 @@ private const val CENTS = 100.0
 private const val CENTS_PER_UNIT = 100L
 private const val CENT_DIGITS = 2
 
-// The wire has no fixed-point type and Kotlin common has no `format`, so the two-decimal USD amount is built by hand.
-private fun twoDecimals(amount: Double): String {
+/**
+ * A USD amount with two decimals, without the currency sign. Common Kotlin has no number formatting, so it is
+ * built from cents.
+ */
+public fun formatUsd(amount: Double): String {
     if (!amount.isFinite()) return amount.toString()
     val cents = (amount * CENTS).roundToLong()
     val sign = if (cents < 0) "-" else ""
@@ -436,8 +439,11 @@ private fun twoDecimals(amount: Double): String {
     return "$sign${magnitude / CENTS_PER_UNIT}.${(magnitude % CENTS_PER_UNIT).toString().padStart(CENT_DIGITS, '0')}"
 }
 
-// The messages quote paths the way Rust's `{:?}` does, so a log line reads the same on both sides of the port.
-private fun debugQuote(text: String): String =
+/**
+ * [text] in double quotes with backslash, quote and control characters escaped: how a path or a name is shown
+ * inside a message, so its end is never in doubt. The archive printed these the same way.
+ */
+public fun debugQuote(text: String): String =
     buildString {
         append('"')
         for (char in text) {

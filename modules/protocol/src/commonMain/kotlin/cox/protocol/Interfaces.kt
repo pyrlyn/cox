@@ -171,7 +171,8 @@ public class ArchivePut(
 /** A provider failure in flight. */
 public class ProviderException(
     public val error: ProviderError,
-) : Exception(error.describe())
+    cause: Throwable? = null,
+) : Exception(error.describe(), cause)
 
 /** A tool failure in flight. */
 public class ToolException(
