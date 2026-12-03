@@ -17,16 +17,25 @@ public data class SandboxScope(
 )
 
 /**
+ * The device files a command may open for writing under every backend: the Seatbelt profile names them, bubblewrap
+ * mounts a fresh `/dev`, and Landlock is told through [LandlockPlan.devices]. Without `/dev/null` a line that discards
+ * output fails; `/dev/tty` is the command's own terminal.
+ */
+internal val WRITABLE_DEVICES: List<String> = listOf("/dev/null", "/dev/tty")
+
+/**
  * What the platform must apply in the child between fork and exec when the backend is Landlock: read access beneath
- * `/`, full access beneath [writable], and, unless [network] is allowed, a seccomp filter that makes `connect` and
- * `socket(AF_INET | AF_INET6)` fail with `EPERM`. Landlock rules only grant, so a read-only subpath inside a writable
- * root cannot be expressed; that guarantee needs bubblewrap.
+ * `/`, full access beneath [writable], write access to [devices], and, unless [network] is allowed, a seccomp filter
+ * that makes `connect` and `socket(AF_INET | AF_INET6)` fail with `EPERM`. Landlock rules only grant, so a read-only
+ * subpath inside a writable root cannot be expressed; that guarantee needs bubblewrap.
  */
 public data class LandlockPlan(
     /** Whether the network stays reachable; when false the network filter is loaded. */
     public val network: Boolean,
     /** Every path the command may write beneath. */
     public val writable: List<String>,
+    /** The device files the command may also write to, in every mode. */
+    public val devices: List<String> = WRITABLE_DEVICES,
 )
 
 /** A confined command: run [argv], applying [landlock] in the child first when it is set. */

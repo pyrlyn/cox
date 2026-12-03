@@ -102,6 +102,19 @@ class SandboxTest {
     }
 
     @Test
+    fun landlockLetsACommandWriteToTheDevicesSeatbeltNames() {
+        for (mode in listOf(SandboxMode.WORKSPACE_WRITE, SandboxMode.READ_ONLY)) {
+            val plan = sandbox(FakeHost.LINUX_LANDLOCK).command(scope(mode), "/bin/sh", "true").landlock
+            assertEquals(listOf("/dev/null", "/dev/tty"), plan?.devices, "$mode")
+            for (device in plan?.devices.orEmpty()) {
+                assertTrue(
+                    "(literal \"$device\")" in Seatbelt.profile(tree, scope(mode).policy, emptyList(), emptyList()),
+                )
+            }
+        }
+    }
+
+    @Test
     fun argvWrapsAnInteractiveLoginShellInSeatbelt() {
         val sandbox = sandbox(FakeHost.MAC)
         val scope = scope(SandboxMode.WORKSPACE_WRITE)

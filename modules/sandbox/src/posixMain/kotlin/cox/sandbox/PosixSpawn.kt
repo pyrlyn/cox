@@ -72,7 +72,8 @@ private fun start(
                 if (command != null) 1 else 0,
                 if (landlock != null) 1 else 0,
                 if (landlock?.network == true) 1 else 0,
-                landlock?.let { strings(it.writable) },
+                // The child narrows a rule on anything that is not a directory to the rights a file can have.
+                landlock?.let { strings(it.writable + it.devices) },
                 out.ptr,
             )
         if (rc != 0) throw ToolException(ToolError.Io)
