@@ -71,6 +71,10 @@ names are working names and may change in that milestone's design doc.
   wires and the model catalog. See [k2-providers.md](k2-providers.md). `:provider-gemini` is not created: the
   archive served Gemini through the Chat wire of `:provider-openai`, and K2 ports that; a native wire is an open
   question.
+- `:glob`, `:sanitize`, `:patch`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3, in progress): the glob matcher,
+  terminal-safe text, the V4A engine, path confinement with the sandbox profiles, and the first tools. The
+  permission engine is in `:core`. See [k3-tools.md](k3-tools.md). `:search` and `:syntax` are not created: they
+  wait for the decisions listed there.
 
 Every other row is filled by its milestone.
 
@@ -85,5 +89,5 @@ The `cox.module` convention plugin (in `build-logic/`) gives each module:
 - a `check` that compiles main and test code for every target and links every debug executable, so a break on
   another OS shows up on the host you build on.
 
-Platform code goes in `appleMain`, `linuxMain` and `mingwMain`; a shared `posixMain` (macOS plus Linux) is added
-by the first module that needs it.
+Platform code goes in `macosMain`, `linuxMain` and `mingwMain`, and in `posixMain` for what macOS and Linux share
+(descriptors, `openat`, `realpath`); Windows stays apart in `mingwMain`.
