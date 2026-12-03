@@ -170,7 +170,10 @@ internal class ToolBatch(
     private fun workspace(): Workspace =
         Workspace(
             cwd = setup.cwd,
-            roots = setup.config.core.workspaceRoots,
+            // No configured root means the working directory, never "anywhere" and never "nowhere".
+            roots =
+                setup.config.core.workspaceRoots
+                    .ifEmpty { listOf(setup.cwd) },
             sandbox = setup.config.sandbox.policy(),
         )
 

@@ -54,6 +54,16 @@ class WorkspaceTest {
     }
 
     @Test
+    fun aSessionWithoutConfiguredRootsIsConfinedToItsWorkingDirectory() =
+        runTest {
+            val workspace = workspaceUnder(testConfig().copy(core = CoreConfig()))
+
+            assertEquals(listOf(CWD), workspace?.roots, "no roots would refuse every path, or mean no guard at all")
+            assertEquals(listOf(CWD), workspace?.writableRoots)
+            assertEquals(CWD, workspace?.cwd)
+        }
+
+    @Test
     fun aCallIsToldTheConfiguredRootsAndSandbox() =
         runTest {
             val config =
