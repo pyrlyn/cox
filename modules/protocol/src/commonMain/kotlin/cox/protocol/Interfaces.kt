@@ -88,7 +88,22 @@ public class ToolCx(
     public val archive: Archive,
     /** Streams one chunk of output to the surface while the call runs. */
     public val output: suspend (String) -> Unit,
+    /** The way to the person the session talks to; `null` when nobody can be asked. */
+    public val relay: Relay? = null,
 )
+
+/** How a running tool call reaches the person the session talks to. */
+public fun interface Relay {
+    /**
+     * Raises [question] for [call] with the suggested [options] and waits for the reply; `null` means the person
+     * dismissed it. Cancelling the caller withdraws the question.
+     */
+    public suspend fun ask(
+        call: CallId,
+        question: String,
+        options: List<String>,
+    ): String?
+}
 
 /** The tool-output archive: full outputs live here, the model reads a pointer. */
 public interface Archive {
