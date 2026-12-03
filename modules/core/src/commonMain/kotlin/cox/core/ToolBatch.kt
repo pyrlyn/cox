@@ -16,6 +16,7 @@ import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolResult
+import cox.protocol.Workspace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -123,8 +124,7 @@ internal class ToolBatch(
             ToolCx(
                 session = live.id,
                 call = call.id,
-                cwd = setup.cwd,
-                roots = setup.config.core.workspaceRoots,
+                workspace = workspace(),
                 archive = setup.archive,
                 output = { live.emit(Event.ToolCallOutput(call.id, it)) },
             )
@@ -166,6 +166,13 @@ internal class ToolBatch(
         } catch (failure: Exception) {
             errorOutput("tool ${call.name} failed: ${failure.message ?: failure::class.simpleName}")
         }
+
+    private fun workspace(): Workspace =
+        Workspace(
+            cwd = setup.cwd,
+            roots = setup.config.core.workspaceRoots,
+            sandbox = setup.config.sandbox.policy(),
+        )
 
     private fun errorOutput(text: String): ToolOutput = ToolOutput(text = text, isError = true)
 
