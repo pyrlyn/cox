@@ -31,6 +31,9 @@ internal class Dials {
     var interrupt = CompletableDeferred<Unit>()
     var ended = false
     val waiting = HashMap<CallId, CompletableDeferred<Decision>>()
+
+    // The questions tools asked the person; a reply of null dismisses one.
+    val questions = HashMap<CallId, CompletableDeferred<String?>>()
 }
 
 /** Where an event goes. */

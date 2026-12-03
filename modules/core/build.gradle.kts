@@ -19,6 +19,8 @@ kotlin {
             kotlin.srcDir(embeddedFixtures("fixtures/scenarios", "cox.core", "ScenarioFixtures"))
             dependencies {
                 implementation(project(":provider-testkit"))
+                // The question a tool asks goes through the session; the test runs the real pair.
+                implementation(project(":tools"))
                 implementation(libs.kotlinx.coroutines.test)
             }
         }

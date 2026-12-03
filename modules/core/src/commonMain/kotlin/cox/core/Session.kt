@@ -89,6 +89,10 @@ public class Session private constructor(
                 approve(submission)
             }
 
+            is Submission.Answer -> {
+                Questions(live).answer(submission)
+            }
+
             is Submission.SetEffort -> {
                 live.dial { overrides = overrides.copy(effort = submission.effort) }
                 live.emit(Event.StateChanged(live.mode(), submission.effort))

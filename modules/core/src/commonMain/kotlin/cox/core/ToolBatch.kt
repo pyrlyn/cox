@@ -127,6 +127,7 @@ internal class ToolBatch(
                 workspace = workspace(),
                 archive = setup.archive,
                 output = { live.emit(Event.ToolCallOutput(call.id, it)) },
+                relay = Questions(live),
             )
         val output =
             interruptible(interrupt) { invoke(one.tool, call, cx) } ?: errorOutput(ToolError.Cancelled.describe())
