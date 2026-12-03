@@ -31,6 +31,8 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | The session loop: provider streams as flows, interrupt as cancellation |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | Virtual time in the loop's tests; test only |
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` 1.13.0 | local | https://github.com/Kotlin/kotlinx.serialization | The wire contract and the rollout as JSON |
+| `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows and the closest-line hint; the archive used `similar` |
+| `org.kotlincrypto.hash:sha2` 0.8.0 | local | https://github.com/KotlinCrypto/hash | SHA-256 for the line anchors of `read` and `edit` |
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
 
