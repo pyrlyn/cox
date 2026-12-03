@@ -1,0 +1,218 @@
+package cox.core
+
+import cox.protocol.Attachment
+import cox.protocol.Content
+import cox.protocol.ContextBreakdown
+import cox.protocol.CoxJson
+import cox.protocol.Job
+import cox.protocol.Message
+import cox.protocol.PermissionMode
+import cox.protocol.Request
+import cox.protocol.SystemBlock
+import cox.protocol.ToolSpec
+import cox.protocol.Usage
+import cox.protocol.debugQuote
+import cox.tokens.IMAGE_TOKEN_ESTIMATE
+import kotlinx.serialization.builtins.ListSerializer
+import kotlin.io.encoding.Base64
+
+/** What changes from call to call and so goes into the volatile block: the date, where the session works, its mode. */
+public data class Surroundings(
+    public val cwd: String,
+    public val date: String,
+    public val mode: PermissionMode,
+) {
+    internal fun text(): String = "date=$date\ncwd=$cwd\npermission_mode=${mode.titleName()}\n"
+}
+
+/**
+ * Builds the request of one provider call.
+ *
+ * The system prompt has four blocks in a fixed order: the tool list, the prompt, the instructions, and a volatile
+ * block (date, working directory, permission mode). The first three stay byte for byte the same from call to
+ * call, so a provider's prompt cache keeps hitting; everything that changes goes into the fourth, after the last
+ * cache breakpoint in the system prompt.
+ */
+public object Context {
+    /** The system prompt of every session. */
+    public const val PROMPT: String =
+        "You are cox, a terminal coding agent. Follow instruction files in system[2]. Prefer the smallest change " +
+            "that satisfies the user. Do not invent dates, cwd, or secrets; those belong in the volatile block " +
+            "after the last cache breakpoint.\n"
+
+    private const val INSTRUCTIONS = "Follow repository instruction files when present."
+
+    // The blocks of the system prompt, by position.
+    private const val TOOLS_BLOCK = 0
+    private const val PROMPT_BLOCK = 1
+    private const val INSTRUCTIONS_BLOCK = 2
+
+    // A provider takes a few breakpoints at most: one after the stable system blocks, two at the tail of the
+    // conversation, so the newest turn extends a cached prefix instead of replacing it.
+    private const val MAX_BREAKPOINTS = 3
+    private const val TAIL_BREAKPOINTS = 2
+
+    private val IMAGE_TYPES = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
+
+    /** The request for [messages] on [route]. [tools] are the specs the session offers; deferred ones are left out. */
+    public fun assemble(
+        messages: List<Message>,
+        route: Route,
+        tools: List<ToolSpec>,
+        around: Surroundings,
+    ): Request {
+        val specs = tools.filterNot { it.deferred }.sortedBy { it.name }
+        val system =
+            listOf(
+                SystemBlock(CoxJson.encodeToString(ListSerializer(ToolSpec.serializer()), specs), cache = true),
+                SystemBlock(PROMPT, cache = true),
+                SystemBlock(INSTRUCTIONS, cache = true),
+                SystemBlock(around.text(), cache = false),
+            )
+        return Request(
+            tier = route.tier,
+            job = Job.Main,
+            model = route.model,
+            system = system,
+            tools = specs,
+            messages = messages,
+            effort = route.effort,
+            maxTokens = route.maxTokens,
+            thinking = route.thinking,
+            cacheBreakpoints = breakpoints(system.size, messages.size),
+            stopSequences = emptyList(),
+        )
+    }
+
+    /** The cache breakpoints, as indices into the system blocks followed by the messages. */
+    internal fun breakpoints(
+        systemBlocks: Int,
+        messages: Int,
+    ): List<Int> {
+        val tail = (messages - TAIL_BREAKPOINTS until messages).filter { it >= 0 }.map { systemBlocks + it }
+        return (listOf(INSTRUCTIONS_BLOCK) + tail).distinct().take(MAX_BREAKPOINTS)
+    }
+
+    /**
+     * The content of a user message: the images in the order they were attached, then the text, then every text
+     * file as a tagged block, which every wire can carry. Images lead because a model reads a picture best
+     * before the question about it. The live turn and the rebuild from a rollout both go through here.
+     */
+    public fun attachedContent(
+        text: String,
+        attachments: List<Attachment>,
+    ): List<Content> {
+        val (images, files) = attachments.partition(::isImage)
+        return images.map { Content.Image(it.mediaType.lowercase(), it.dataB64) } +
+            Content.Text(text) +
+            files.mapNotNull { file ->
+                textBody(file)?.let { body ->
+                    val name = debugQuote(file.name)
+                    val type = debugQuote(file.mediaType.lowercase())
+                    Content.Text("<attachment name=$name media_type=$type>\n$body\n</attachment>")
+                }
+            }
+    }
+
+    /**
+     * Splits [attachments] into the ones a user message carries and the reason each of the others is held back.
+     * A text file must be UTF-8. An image needs a model that takes images and checks this version does not make
+     * yet, so it is held back; the text of the turn goes either way.
+     */
+    public fun admit(attachments: List<Attachment>): Pair<List<Attachment>, List<String>> {
+        val kept = ArrayList<Attachment>()
+        val held = ArrayList<String>()
+        for (attachment in attachments) {
+            val name = debugQuote(attachment.name)
+            when {
+                isImage(attachment) -> {
+                    held += "attachment $name not sent: images are not supported yet"
+                }
+
+                textBody(attachment) != null -> {
+                    kept += attachment
+                }
+
+                else -> {
+                    held += "attachment $name not sent: ${attachment.mediaType.lowercase()} is neither a " +
+                        "png/jpeg/gif/webp image nor UTF-8 text"
+                }
+            }
+        }
+        return kept to held
+    }
+
+    private fun isImage(attachment: Attachment): Boolean = attachment.mediaType.lowercase() in IMAGE_TYPES
+
+    private fun textBody(attachment: Attachment): String? =
+        try {
+            Base64.decode(attachment.dataB64).decodeToString(throwOnInvalidSequence = true)
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: CharacterCodingException) {
+            null
+        }
+
+    /**
+     * Where the tokens of [request] go: [total], the estimate of the whole request, shared out by rendered bytes
+     * among the tool list, the prompt, the instructions and the conversation. The shares are rounded
+     * cumulatively, so they always sum to [total]. [window] is the model's context window when known, and
+     * [lastUsage] says how much the previous call read from cache.
+     */
+    public fun breakdown(
+        request: Request,
+        total: Int,
+        window: Int?,
+        lastUsage: Usage?,
+    ): ContextBreakdown {
+        val weights = LongArray(Segment.entries.size)
+        request.system.forEachIndexed { index, block ->
+            val segment =
+                when (index) {
+                    TOOLS_BLOCK -> Segment.TOOLS
+                    PROMPT_BLOCK -> Segment.SYSTEM
+                    INSTRUCTIONS_BLOCK -> Segment.INSTRUCTIONS
+                    else -> Segment.VOLATILE
+                }
+            weights[segment.ordinal] += utf8Bytes(block.text) + 1
+        }
+        // An image has no bytes to weigh. The estimate charges it a flat cost, and the same cost goes to the
+        // conversation before the bytes share out the rest.
+        var imageTokens = 0L
+        for (content in request.messages.flatMap { it.content }) {
+            if (content is Content.Image) {
+                imageTokens += IMAGE_TOKEN_ESTIMATE
+            } else {
+                weights[Segment.HISTORY.ordinal] += utf8Bytes(CoxJson.encodeToString(Content.serializer(), content))
+            }
+        }
+        val images = imageTokens.coerceAtMost(total.toLong())
+        val rest = total - images
+        val sum = weights.sum()
+        val shares = LongArray(weights.size)
+        var seen = 0L
+        var given = 0L
+        for (index in weights.indices) {
+            seen += weights[index]
+            val upTo = if (sum == 0L) 0L else rest * seen / sum
+            shares[index] = upTo - given
+            given = upTo
+        }
+        // A request with no bytes still costs something; the volatile block is the catch-all.
+        if (sum == 0L) shares[Segment.VOLATILE.ordinal] += rest
+        return ContextBreakdown(
+            window = window,
+            total = total,
+            system = (shares[Segment.SYSTEM.ordinal] + shares[Segment.VOLATILE.ordinal]).toInt(),
+            tools = shares[Segment.TOOLS.ordinal].toInt(),
+            instructions = shares[Segment.INSTRUCTIONS.ordinal].toInt(),
+            history = (shares[Segment.HISTORY.ordinal] + images).toInt(),
+            cached = lastUsage?.cacheReadTokens ?: 0,
+        )
+    }
+
+    // In the order the shares are rounded: a later segment takes what rounding left over.
+    private enum class Segment { TOOLS, SYSTEM, INSTRUCTIONS, VOLATILE, HISTORY }
+
+    private fun utf8Bytes(text: String): Long = text.encodeToByteArray().size.toLong()
+}
