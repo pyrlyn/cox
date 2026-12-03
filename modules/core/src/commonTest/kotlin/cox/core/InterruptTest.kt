@@ -8,6 +8,7 @@ import cox.protocol.DecidedBy
 import cox.protocol.Decision
 import cox.protocol.Event
 import cox.protocol.ItemKind
+import cox.protocol.Job
 import cox.protocol.ModelId
 import cox.protocol.ProviderError
 import cox.protocol.ProviderEvent
@@ -21,6 +22,7 @@ import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
+import cox.protocol.TurnId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -104,22 +106,41 @@ class InterruptTest {
             assertEquals(StopReason.EndTurn, stopOf(events))
         }
 
+    // A wire refuses a `tool_use` the next message does not answer, so the turn after an interrupted batch must
+    // send a result for every call of that batch: the one that ran, and the one that was stopped.
     @Test
-    fun anInterruptedBatchLeavesItsToolUseUnanswered() =
+    fun theTurnAfterAnInterruptedBatchAnswersEveryToolUse() =
         runTest {
-            val opened = open(scenario("interrupt"))
-            val running = turn(opened.session, "interrupt")
+            val provider =
+                Staged(
+                    {
+                        emit(ProviderEvent.ToolUseStart(CallId.new(), "echo"))
+                        emit(ProviderEvent.ToolUseInputDelta("""{"text":"hi"}"""))
+                        emit(ProviderEvent.ToolUseEnd)
+                        emit(ProviderEvent.ToolUseStart(CallId.new(), "slow"))
+                        emit(ProviderEvent.ToolUseEnd)
+                        emit(usage())
+                    },
+                    { say("done") },
+                )
+            val opened = open(provider)
+            val running = turn(opened.session, "go")
             opened.session.events.until { it is Event.ToolCallRequested }
-
             opened.session.interrupt()
-            opened.session.events.drain()
+            val interrupted = opened.session.events.drain()
             running.join()
 
-            // As the archive had it: the results of a batch that did not finish are not shown to the model.
-            val history = opened.session.history()
-            assertEquals(2, history.size)
-            assertIs<Content.ToolUse>(history[1].content.last())
-            assertEquals(history, History.of(opened.store.rolloutRead(opened.session.id).events).messages)
+            runTurn(opened, "again")
+
+            val sent = provider.requests.last().messages
+            assertEquals(StopReason.Interrupted, stopOf(interrupted))
+            assertEquals(emptyList(), unansweredToolUses(sent))
+            assertEquals(2, toolResultsIn(sent).size)
+            assertEquals(true to "cancelled", toolResultsIn(sent).last())
+            assertEquals(
+                opened.session.history(),
+                History.of(opened.store.rolloutRead(opened.session.id).events).messages,
+            )
         }
 
     @Test
@@ -133,6 +154,28 @@ class InterruptTest {
 
             val recorded = opened.store.rolloutRead(opened.session.id).events
             assertEquals(StopReason.Interrupted, (recorded.last() as Event.TurnDone).stop)
+            // The calls never reported back, and the conversation still answers them.
+            val rebuilt = History.of(recorded).messages
+            assertEquals(emptyList(), unansweredToolUses(rebuilt))
+            assertEquals(listOf(true to History.UNANSWERED), toolResultsIn(rebuilt))
+        }
+
+    // A session that died inside a batch left a rollout with no results and no end of turn. Resumed, its next
+    // request must still be one a wire takes.
+    @Test
+    fun aRolloutCutInsideABatchResumesWithEveryToolUseAnswered() =
+        runTest {
+            val opened = open(scenario("interrupt"))
+            val running = turn(opened.session, "interrupt")
+            val cut = opened.session.events.until { it is Event.ToolCallRequested }
+            opened.session.interrupt()
+            running.join()
+            val next = Event.TurnStarted(TurnId.new(), seq = 2, Job.Main, Tier.CODE, ModelId(CODE_MODEL))
+
+            val rebuilt = History.of(cut + next).messages
+
+            assertEquals(emptyList(), unansweredToolUses(rebuilt))
+            assertEquals(listOf(true to History.UNANSWERED), toolResultsIn(rebuilt))
         }
 
     @Test
