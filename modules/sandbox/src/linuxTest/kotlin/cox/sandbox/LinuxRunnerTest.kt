@@ -14,6 +14,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
+/** `socket` in the x32 table of x86_64: its number there, 41, with `__X32_SYSCALL_BIT`. */
+private const val X32_SOCKET = 0x40000029
+
+// AF_INET, SOCK_STREAM and EPERM as the kernel numbers them, for the Python line below.
+private const val INET = 2
+private const val STREAM = 1
+private const val NOT_PERMITTED = 1
+
 /**
  * What only Linux has: the backend CI pins, and the Landlock plan and network filter the child applies to itself,
  * forced even on a host where bubblewrap would win, so the C that installs them always runs where the kernel can.
@@ -61,6 +69,24 @@ class LinuxRunnerTest {
                 landlocked(line, network = true)
                 assertTrue(listener.reached(), "an allowed command never reached the listener")
             }
+        }
+
+    /**
+     * On x86_64 a 64-bit process may make a system call through the x32 table by setting bit 30 of the number, and
+     * such a number equals neither `socket` nor `connect`. A kernel built without x32 answers `ENOSYS`, one built
+     * with it opens the socket; only the filter answers `EPERM`.
+     */
+    @Test
+    fun landlockFilterCoversTheX32SystemCallNumbers() =
+        runTest {
+            if (!PosixHostProbe.landlockSupported()) return@runTest println("skipped: no Landlock on this kernel")
+            val python =
+                "import ctypes; libc = ctypes.CDLL(None, use_errno=True); " +
+                    "libc.syscall($X32_SOCKET, $INET, $STREAM, 0); print(ctypes.get_errno())"
+            val line = "command -v python3 >/dev/null || { echo absent; exit 0; }; python3 -c \"$python\""
+            val run = landlocked(line, network = false)
+            if (run.text() == "absent\n") return@runTest println("skipped: no python3 on this host")
+            assertEquals("$NOT_PERMITTED\n", run.text())
         }
 
     private suspend fun landlocked(
