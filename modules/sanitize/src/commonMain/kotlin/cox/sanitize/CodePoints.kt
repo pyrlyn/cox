@@ -53,7 +53,8 @@ private const val LOW_SURROGATE_BASE: Int = 0xDC00
 private const val SURROGATE_SHIFT: Int = 10
 private const val SURROGATE_PAIR_LENGTH: Int = 2
 
-internal fun isUnicodeWhitespace(cp: Int): Boolean =
+/** Whether the code point [cp] has the Unicode White_Space property. */
+public fun isUnicodeWhitespace(cp: Int): Boolean =
     when (cp) {
         in TAB..LAST_LINE_CONTROL,
         SPACE,
