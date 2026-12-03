@@ -117,6 +117,16 @@ class RouterTest {
         }
     }
 
+    // Pointing a tier at a built-in section must work with no `[providers.*]` table written at all.
+    @Test
+    fun aBuiltinSectionNobodyConfiguredStillPinsItsDefaultModel() {
+        val local = route(pick(everyTierOn(Providers.LOCAL)))
+        val typesafe = route(pick(everyTierOn(Providers.TYPESAFE)))
+
+        assertEquals(ProviderId.Local to "qwen3-coder", local.provider to local.model.value)
+        assertEquals(ProviderId.Jev to "jev-latest", typesafe.provider to typesafe.model.value)
+    }
+
     @Test
     fun aSectionAPluginServesWinsAndAnUnknownOneIsRefused() {
         val served = everyTierOn("gateway").copy(providers = Providers(abi = setOf("gateway")))
