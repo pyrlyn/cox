@@ -7,7 +7,10 @@ sanitizing and the tools that need neither a diff nor a process. The rest waits 
 regressions ported and green") is met for the permission and confinement regressions and **not** for the ones
 that need a running shell or sandbox, so K4 does not start.
 
-Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106).
+Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106). What is left open has its own issues:
+[#125](https://github.com/pyrlyn/cox/issues/125) (the library decisions and the tools behind them),
+[#126](https://github.com/pyrlyn/cox/issues/126) (the Windows side of the confined file access) and
+[#127](https://github.com/pyrlyn/cox/issues/127) (wiring the tools into a session, K5).
 
 ## What the archive had
 
@@ -165,7 +168,8 @@ Each got a failing test first.
 
 ## What waits for a decision
 
-No dependency is added without approval. Versions were read from Maven Central
+No dependency is added without approval; the decisions are collected in
+[#125](https://github.com/pyrlyn/cox/issues/125). Versions were read from Maven Central
 (`https://repo1.maven.org/maven2/<group>/<artifact>/maven-metadata.xml`) on 2026-12-03; the published targets
 were read from the directory listing of the group.
 
