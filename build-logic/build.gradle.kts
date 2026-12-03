@@ -10,4 +10,6 @@ val misePins = extra["misePins"] as Map<String, String>
 
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-gradle-plugin:${misePins.getValue("kotlin")}")
+    // Not applied by the conventions: a module that has serializable types asks for the plugin by id.
+    implementation("org.jetbrains.kotlin:kotlin-serialization:${misePins.getValue("kotlin")}")
 }
