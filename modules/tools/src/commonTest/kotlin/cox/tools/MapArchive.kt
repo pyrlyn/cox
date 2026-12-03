@@ -8,7 +8,10 @@ import cox.protocol.StoreException
 
 /** An archive held in memory; a missing id is the store's `NotFound`. */
 internal class MapArchive : Archive {
-    private val rows = HashMap<ArchiveId, ByteArray>()
+    private val rows = LinkedHashMap<ArchiveId, ByteArray>()
+
+    /** Everything stored so far as text, oldest first. */
+    fun texts(): List<String> = rows.values.map { it.decodeToString() }
 
     override suspend fun put(put: ArchivePut): ArchiveId {
         val id = ArchiveId.new()
