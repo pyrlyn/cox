@@ -71,6 +71,21 @@ private fun sameEntry(
             entry.st_ino == opened.st_ino
     }
 
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun statAt(
+    dir: Int,
+    name: String,
+): FileInfo? =
+    memScoped {
+        val info = alloc<stat>()
+        if (fstatat(dir, name, info.ptr, AT_SYMLINK_NOFOLLOW) != 0) {
+            null
+        } else {
+            val modified = info.st_mtimespec.tv_sec * NANOS_PER_SECOND + info.st_mtimespec.tv_nsec
+            FileInfo(kindOfMode(info.st_mode.toInt()), info.st_size, modified)
+        }
+    }
+
 internal actual fun mkdirAt(
     dir: Int,
     name: String,

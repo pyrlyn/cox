@@ -2,17 +2,23 @@ package cox.sandbox
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UnsafeNumber
+import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
 import platform.posix.O_CREAT
 import platform.posix.O_RDONLY
 import platform.posix.O_TRUNC
 import platform.posix.O_WRONLY
 import platform.posix.mkdir
+import platform.posix.mkfifo
 import platform.posix.open
 import platform.posix.rename
 import platform.posix.rmdir
 import platform.posix.symlink
+import platform.posix.timeval
 import platform.posix.unlink
+import platform.posix.utimes
 
 // Plain, unguarded file operations for setting up a tree and for showing what an open without the guard reaches.
 
@@ -64,6 +70,28 @@ fun move(
 
 fun removeFile(path: String) {
     check(unlink(path) == 0) { "unlink $path" }
+}
+
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+fun makeFifo(path: String) {
+    check(mkfifo(path, FILE_MODE.convert()) == 0) { "mkfifo $path" }
+}
+
+/** Sets both the access and the modification time of [path]; `utimes` takes microseconds. */
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
+fun setModified(
+    path: String,
+    seconds: Long,
+    micros: Long,
+) {
+    memScoped {
+        val times = allocArray<timeval>(2)
+        for (index in 0..1) {
+            times[index].tv_sec = seconds.convert()
+            times[index].tv_usec = micros.convert()
+        }
+        check(utimes(path, times) == 0) { "utimes $path" }
+    }
 }
 
 fun removeDir(path: String) {

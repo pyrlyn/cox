@@ -33,6 +33,17 @@ internal expect fun renameAt(
     to: String,
 ): Int
 
+internal const val NANOS_PER_SECOND: Long = 1_000_000_000L
+
+/**
+ * `fstatat(2)` with `AT_SYMLINK_NOFOLLOW`: the entry [name] inside [dir] itself, a symlink not followed and nothing
+ * opened, or null with errno set.
+ */
+internal expect fun statAt(
+    dir: Int,
+    name: String,
+): FileInfo?
+
 /** `unlinkat(2)` of the non-directory [name] inside [dir]. */
 internal expect fun unlinkAt(
     dir: Int,

@@ -3,6 +3,8 @@ package cox.sandbox.testkit
 import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.sandbox.ConfinedFiles
+import cox.sandbox.DirEntry
+import cox.sandbox.FileInfo
 import cox.sandbox.StagedWrite
 import cox.sandbox.checkInsideRoots
 import cox.sandbox.confine
@@ -19,8 +21,9 @@ private const val FAKE_PID = 4242L
 /**
  * A test double: [ConfinedFiles] over a [FakeTree], refusing what the descriptor-based platform code refuses. A
  * symlink at the leaf of a read, or at the parent directory of a write, is `Confined`; the real path reached must lie
- * inside the canonical roots; a write creates missing directories only after the deepest existing one is checked.
- * Temp names use pid 4242 and a counter from 0 as the clock.
+ * inside the canonical roots; a write creates missing directories only after the deepest existing one is checked;
+ * remove, list and info check an existing directory and create nothing. Temp names use pid 4242 and a counter from 0
+ * as the clock; modification times come from the [FakeTree].
  */
 public class FakeConfinedFiles(
     private val tree: FakeTree,
@@ -55,17 +58,63 @@ public class FakeConfinedFiles(
         path: String,
         bytes: ByteArray,
     ): StagedWrite {
+        val (parent, name) = split(roots, path)
+        val dir = FakeParent(tree, roots, path).open(parent)
+        val temp = tree.style.join(dir, tempName(name, FAKE_PID, stamp++))
+        if (tree.entryAt(temp) != null) throw ToolException(ToolError.Io)
+        tree.put(temp, FakeNode.File(bytes.copyOf()))
+        return FakeStaged(tree, temp, tree.style.join(dir, name))
+    }
+
+    override suspend fun remove(
+        roots: List<String>,
+        path: String,
+    ) {
+        val target = existingParentEntry(roots, path)
+        val entry = tree.entryAt(target) ?: throw ToolException(ToolError.NotFound)
+        if (entry.node == FakeNode.Dir) throw ToolException(ToolError.Io)
+        tree.remove(target)
+    }
+
+    override suspend fun list(
+        roots: List<String>,
+        path: String,
+    ): List<DirEntry> {
+        val dir = tree.existingDirectory(roots, path, path)
+        return tree.list(dir).mapNotNull { name ->
+            tree.entryAt(tree.style.join(dir, name))?.let { DirEntry(name, it.node.kind) }
+        }
+    }
+
+    override suspend fun info(
+        roots: List<String>,
+        path: String,
+    ): FileInfo {
+        val entry = tree.entryAt(existingParentEntry(roots, path)) ?: throw ToolException(ToolError.NotFound)
+        return FileInfo(entry.node.kind, entry.node.size, entry.modifiedNanos)
+    }
+
+    /** [path] spelled under the real path of its parent, which must exist and lie inside [roots]; nothing is made. */
+    private fun existingParentEntry(
+        roots: List<String>,
+        path: String,
+    ): String {
+        val (parent, name) = split(roots, path)
+        return tree.style.join(tree.existingDirectory(roots, path, parent), name)
+    }
+
+    /** The parent directory and the name of [path], which must be absolute and end in a name. */
+    private fun split(
+        roots: List<String>,
+        path: String,
+    ): Pair<String, String> {
         val style = tree.style
         val parent = style.parent(path)
         val name = style.fileName(path)
         if (parent == null || name == null || !style.isAbsolute(path)) {
             throw ToolException(confined(style, path, roots))
         }
-        val dir = FakeParent(tree, roots, path).open(parent)
-        val temp = style.join(dir, tempName(name, FAKE_PID, stamp++))
-        if (tree.entryAt(temp) != null) throw ToolException(ToolError.Io)
-        tree.put(temp, FakeNode.File(bytes.copyOf()))
-        return FakeStaged(tree, temp, style.join(dir, name))
+        return parent to name
     }
 }
 
@@ -77,7 +126,7 @@ private class FakeStaged(
     private var committed = false
 
     override suspend fun commit() {
-        if (tree.entryAt(target)?.second == FakeNode.Dir) throw ToolException(ToolError.Io)
+        if (tree.entryAt(target)?.node == FakeNode.Dir) throw ToolException(ToolError.Io)
         tree.rename(temp, target)
         committed = true
     }
@@ -100,7 +149,7 @@ private class FakeParent(
         var existing = parent
         var dir: String? = null
         while (dir == null) {
-            dir = existingDir(existing)
+            dir = tree.directoryOrNull(roots, path, existing)
             if (dir == null) {
                 missing += style.fileName(existing) ?: throw ToolException(ToolError.Io)
                 existing = style.parent(existing) ?: throw ToolException(ToolError.Io)
@@ -109,30 +158,6 @@ private class FakeParent(
         checkInsideRoots(tree, dir, roots)
         return missing.asReversed().fold(dir) { at, name -> enter(at, name) }
     }
-
-    // A symlink at the leaf fails the no-follow directory open; a file in the way is ENOTDIR, not a refusal.
-    private fun existingDir(at: String): String? =
-        when (val hit = tree.lookup(at, followLast = false)) {
-            is FakeLookup.Found -> {
-                when (hit.node) {
-                    FakeNode.Dir -> hit.real
-                    is FakeNode.Link -> throw ToolException(confined(style, path, roots))
-                    is FakeNode.File -> throw ToolException(ToolError.Io)
-                }
-            }
-
-            FakeLookup.Missing -> {
-                null
-            }
-
-            FakeLookup.Loop -> {
-                throw ToolException(confined(style, path, roots))
-            }
-
-            FakeLookup.NotDirectory -> {
-                throw ToolException(ToolError.Io)
-            }
-        }
 
     // mkdirat, then openat without following: something planted at the new name is refused.
     private fun enter(

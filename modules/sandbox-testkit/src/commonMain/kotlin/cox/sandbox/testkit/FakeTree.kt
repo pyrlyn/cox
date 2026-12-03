@@ -59,8 +59,17 @@ public class FakeTree private constructor(
         followLast: Boolean,
     ): FakeLookup = FakeWalk(entries, path, followLast).run()
 
+    /**
+     * Sets the modification time of the entry at exactly [path], a symlink there not followed. Without it every entry
+     * made or replaced takes the next tick of a counter, so creation order is modification order.
+     */
+    public fun touch(
+        path: String,
+        modifiedNanos: Long,
+    ): FakeTree = apply { entries.touch(path, modifiedNanos) }
+
     /** The entry at exactly this spelling, symlinks not followed anywhere. */
-    internal fun entryAt(path: String): Pair<String, FakeNode>? = entries.at(path)
+    internal fun entryAt(path: String): FakeEntry? = entries.at(path)
 }
 
 /** The [PathProbe] answers of a [FakeTree], kept apart so the tree's own surface stays the builder. */

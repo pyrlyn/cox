@@ -31,9 +31,36 @@ internal fun openParent(
     parent: String,
 ): Int {
     val missing = mutableListOf<String>()
-    val dir = openDeepestExisting(roots, path, parent, missing)
-    closeOnFailure(dir) { checkDescriptorInsideRoots(dir, roots) }
+    val dir = checked(openDeepestExisting(roots, path, parent, missing), roots)
     return missing.asReversed().fold(dir) { at, name -> enterCreated(at, name, path, roots) }
+}
+
+/**
+ * Opens the directory [dir] that already exists, without following a symlink at its leaf, and returns its descriptor
+ * once its real path is checked against the canonical [roots]; unlike [openParent] it never creates anything. A
+ * missing directory is [ToolError.NotFound], a symlink there [ToolError.Confined] naming [path], a file there
+ * [ToolError.Io].
+ */
+internal fun openExistingDirectory(
+    roots: List<String>,
+    path: String,
+    dir: String,
+): Int {
+    val fd = open(dir, directoryFlags)
+    if (fd < 0) {
+        val code = errno
+        throw ToolException(if (code == ENOENT) ToolError.NotFound else parentError(code, dir, path, roots))
+    }
+    return checked(fd, roots)
+}
+
+/** [fd] once what it names is shown to lie inside the canonical [roots]; closed and refused otherwise. */
+private fun checked(
+    fd: Int,
+    roots: List<String>,
+): Int {
+    closeOnFailure(fd) { checkDescriptorInsideRoots(fd, roots) }
+    return fd
 }
 
 /** Opens the deepest existing directory of [parent], adding the names below it, deepest first, to [missing]. */

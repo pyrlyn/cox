@@ -47,6 +47,38 @@ public interface ConfinedFiles {
         path: String,
         bytes: ByteArray,
     ): StagedWrite
+
+    /**
+     * Removes the file at [path], a result of [confine]; a symlink there is removed itself, never its target. The
+     * parent directory is checked like a write's, but nothing is created: a missing parent or file is
+     * [ToolError.NotFound], a parent that is a symlink or lies outside [roots] is [ToolError.Confined], and a
+     * directory at [path] is [ToolError.Io].
+     */
+    public suspend fun remove(
+        roots: List<String>,
+        path: String,
+    )
+
+    /**
+     * The entries directly inside the directory at [path], without `.` and `..`, sorted by [Utf8Order]. The directory
+     * is opened without following a symlink at its leaf and must lie inside [roots], so a symlinked or swapped
+     * directory is [ToolError.Confined]; a missing one is [ToolError.NotFound] and a file there [ToolError.Io]. An
+     * entry's kind is what the entry itself is: a symlink is never followed to classify it.
+     */
+    public suspend fun list(
+        roots: List<String>,
+        path: String,
+    ): List<DirEntry>
+
+    /**
+     * The facts about the entry at [path] itself, a symlink there reported as [EntryKind.SYMLINK]. The entry is never
+     * opened, so a FIFO cannot block the call; its parent directory is checked as for [remove]. A missing entry is
+     * [ToolError.NotFound].
+     */
+    public suspend fun info(
+        roots: List<String>,
+        path: String,
+    ): FileInfo
 }
 
 /** A temp file written next to its target. Closing it without [commit] removes the temp file. */
