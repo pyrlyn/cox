@@ -65,6 +65,10 @@ names are working names and may change in that milestone's design doc.
 - `:cli` (K0): `cox --version` and `cox --help`.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
+- `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
+  wires and the model catalog. See [k2-providers.md](k2-providers.md). `:provider-gemini` is not created: the
+  archive served Gemini through the Chat wire of `:provider-openai`, and K2 ports that; a native wire is an open
+  question.
 
 Every other row is filled by its milestone.
 

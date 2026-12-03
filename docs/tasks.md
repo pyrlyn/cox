@@ -160,7 +160,7 @@ the pull request that passes its exit check.
 |---|---|---|---|
 | [#103](https://github.com/pyrlyn/cox/issues/103) | K0 Foundation: rewrite tasks (done, [#117](https://github.com/pyrlyn/cox/pull/117)) | K0 Foundation | area:build, area:ci, area:docs |
 | [#104](https://github.com/pyrlyn/cox/issues/104) | K1 Protocol and core loop: rewrite tasks (done, [k1-core-loop.md](design/k1-core-loop.md)) | K1 Protocol and core loop | area:core |
-| [#105](https://github.com/pyrlyn/cox/issues/105) | K2 Providers: rewrite tasks | K2 Providers | area:provider |
+| [#105](https://github.com/pyrlyn/cox/issues/105) | K2 Providers: rewrite tasks (wires, catalog and cassettes done, [k2-providers.md](design/k2-providers.md); the HTTP engine waits for an approved library) | K2 Providers | area:provider |
 | [#106](https://github.com/pyrlyn/cox/issues/106) | K3 Tools, permissions, sandbox: rewrite tasks | K3 Tools, permissions, sandbox | area:sandbox, area:security, area:tools |
 | [#107](https://github.com/pyrlyn/cox/issues/107) | K4 Storage, archive, memory: rewrite tasks | K4 Storage, archive, memory | area:memory, area:storage |
 | [#108](https://github.com/pyrlyn/cox/issues/108) | K5 Surfaces: rewrite tasks | K5 Surfaces | area:acp, area:cli, area:mcp |
