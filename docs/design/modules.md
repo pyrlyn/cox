@@ -25,16 +25,18 @@ names are working names and may change in that milestone's design doc.
 |---|---|---|---|
 | `:protocol` | - | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
 | `:tokens` | `:protocol` | The byte-count estimate of a request. Below `:core` and the providers because both size a request and neither may depend on the other | K1 |
-| `:core` | `:protocol`, `:tokens`, `:models` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
+| `:core` | `:protocol`, `:tokens`, `:models`, `:glob` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
 | `:models` | `:protocol` | The model catalog: context windows, prices, capabilities. Pure data | K2 |
 | `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
 | `:render` | `:protocol`, `:sanitize` | UI-neutral rendering model for markdown and diffs | K6 |
-| `:patch` | - | The V4A patch engine: parse and stage, no filesystem | K3 |
-| `:search` | - | The grep and glob engine: ignore-aware walk, match and rank | K3 |
+| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem | K3 |
+| `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
+| `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
 | `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
+| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links and the confined file access over it: what the tests of every file tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
 | `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
