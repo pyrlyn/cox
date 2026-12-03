@@ -56,6 +56,8 @@ internal class Live(
     val id: SessionId,
     val setup: SessionSetup,
     private val history: History,
+    /** The rules of [setup], compiled once for the session. */
+    val permission: Permission,
 ) {
     private val out = Channel<Event>(EVENT_BUFFER)
     private val recording = Mutex()

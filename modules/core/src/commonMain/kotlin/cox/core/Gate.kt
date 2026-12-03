@@ -3,6 +3,7 @@ package cox.core
 import cox.protocol.DecidedBy
 import cox.protocol.Decision
 import cox.protocol.Event
+import cox.protocol.SandboxMode
 import cox.protocol.Source
 import cox.protocol.Tool
 import cox.protocol.ToolCall
@@ -67,8 +68,12 @@ internal class Gate(
         return verdict
     }
 
-    private suspend fun decide(call: ToolCall): Outcome =
-        Permission.decide(call, live.mode(), live.setup.config.permissions.approval, live.read { grants })
+    private suspend fun decide(call: ToolCall): Outcome {
+        val config = live.setup.config
+        // The mode in effect, not the configured one: a sandbox nobody applies confines nothing.
+        val sandbox = if (live.setup.confines) config.sandbox.mode else SandboxMode.DANGER_FULL_ACCESS
+        return live.permission.decide(call, live.mode(), config.permissions.approval, sandbox, live.read { grants })
+    }
 
     private fun rate(
         call: ToolCall,
