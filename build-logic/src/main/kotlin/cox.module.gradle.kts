@@ -1,6 +1,7 @@
 // Convention for every cox module: the shipped Kotlin/Native targets, a JVM target for fast tests, explicit API,
 // warnings as errors, kotlin.test.
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
 
@@ -52,6 +53,12 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+// The sandbox tests assert the backend CI pins through this variable, and both CI jobs share one build cache: without
+// it as an input, a result stored under one backend would be served to the job that pins the other.
+tasks.withType<KotlinNativeTest>().configureEach {
+    inputs.property("COX_EXPECT_SANDBOX", providers.environmentVariable("COX_EXPECT_SANDBOX").orElse(""))
 }
 
 // Native tests run only for the host, but `check` must prove that every target still compiles (main and test code) and
