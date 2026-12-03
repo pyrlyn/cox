@@ -42,9 +42,10 @@ can read and control. See [docs/archive-analysis.md](docs/archive-analysis.md).
 | CI | Generated from CUE (no CI configured yet) |
 | Quality | detekt, ktlint, no magic numbers, a test for every bug, no network in tests |
 | Terminal UI | [pyrlyn/tessera](https://github.com/pyrlyn/tessera) is required; cox `:tui` is built on it |
+| WebAssembly plugins | [pyrlyn/kwa](https://github.com/pyrlyn/kwa) is required; do not adopt another WASM engine |
 | Native interop | cinterop for SQLite, tree-sitter, sandbox and terminal APIs; a Kotlin/Native framework and C ABI for desktop clients |
 
-No library is added without approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the Terminal UI, which is required; the plan lists the other candidates.
+No library is added without approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the Terminal UI and [pyrlyn/kwa](https://github.com/pyrlyn/kwa) for WebAssembly plugins, which are required; the plan lists the other candidates.
 
 ## Plan
 
@@ -55,7 +56,7 @@ The full plan is in [docs/plan.md](docs/plan.md):
 3. Module structure: targets, the mapping from Rust crates to KMP modules, dependency direction
 4. Technology choices and risks (async, HTTP, processes, sandbox, SQLite, vector memory, TUI, WASM, FFI)
 5. Engineering rules
-6. Native UI embedding with Weft (macOS, Windows, Linux)
+6. Native UI embedding with Weft (macOS, Windows, Linux) — deferred (K9)
 7. Milestones K0-K11 with exit checks
 8. How tasks are tracked
 
@@ -70,7 +71,7 @@ The full plan is in [docs/plan.md](docs/plan.md):
 | K6 | TUI |
 | K7 | Extensions and plugins |
 | K8 | Context economy, routing, subagents |
-| K9 | Native UI embedding (Weft) |
+| K9 | Native UI embedding (Weft) — deferred (not in this iteration; [#112](https://github.com/pyrlyn/cox/issues/112) is closed) |
 | K10 | Desktop clients |
 | K11 | Release, Windows parity, quality |
 

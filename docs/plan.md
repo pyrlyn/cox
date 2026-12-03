@@ -84,7 +84,7 @@ reason in `docs/design/modules.md` (K0), as the archive did in `docs/design/crat
 | `cox-mcp` | `:mcp` | MCP client and server, stdio and HTTP, OAuth, elicitation; shares rtok-kotlin's MCP code where it fits |
 | `cox-acp` | `:acp` | Agent Client Protocol server for Zed and JetBrains |
 | `cox-ext` | `:ext` | AGENTS.md and CLAUDE.md hierarchy, skills, commands, agents, hooks, `.claude/settings.json` import |
-| `cox-plugin-api`, `cox-plugin`, `cox-plugin-fixtures` | `:plugin-api`, `:plugin-host` | WASM plugin host over the shared `kotlin-wasm` interface; ABI `api = 1` compatible with archive plugins |
+| `cox-plugin-api`, `cox-plugin`, `cox-plugin-fixtures` | `:plugin-api`, `:plugin-host` | WASM plugin host over [pyrlyn/kwa](https://github.com/pyrlyn/kwa), the Kotlin WebAssembly runtime built on Kotlin/Native; ABI `api = 1` compatible with archive plugins. Do not adopt another WASM engine. kwa currently decodes and validates modules but has no execution yet; K7 begins with a readiness check, and missing pieces become issues in pyrlyn/kwa |
 | `cox-render`, `cox-sanitize`, `cox-i18n` | `:render`, `:sanitize`, `:i18n` | Markdown and diff rendering model, terminal-safe text, translations (en, ru, uk) |
 | `cox-tui` | `:tui` | cox's agent TUI (TEA state, inline viewport, themes, composer, approvals; snapshot tests per state), built on [pyrlyn/tessera](https://github.com/pyrlyn/tessera). Archive pieces map to `tessera-core` (cell buffer, `Canvas`, `Style`), `tessera-terminal` (events, POSIX backend, `FrameRenderer` diffs, capability detection), `tessera-ui` (`Ui` DSL, layout, focus, `Theme`, `runApp`, `UiTester`) and `tessera-widgets` (inputs, collections, overlays). The Terminal UI MUST use tessera; do not build a custom TUI stack |
 | `cox-serve` | `:serve` | App server with restart policy (archive T66.16-T66.21) |
@@ -93,12 +93,12 @@ reason in `docs/design/modules.md` (K0), as the archive did in `docs/design/crat
 | `cox-voice` | `:voice` | Local push-to-talk transcription (whisper.cpp through cinterop), late |
 | `cox-cursor-cloud` | `:cloud-agents` | Cursor Cloud Agents as a background-task backend |
 | `cox-ffi` | `:bridge` | Kotlin/Native framework for macOS and `@CName` C ABI for Windows and Linux; replaces UniFFI |
-| (new) | `:weft` | Weft UI model, validator, patch operations, agent read and control API (section 6) |
+| (new) | `:weft` | Weft UI model, validator, patch operations, agent read and control API (section 6). K9 is Deferred |
 | `cox` (CLI) | `:cli` (executable `cox`) | Command surface: TUI, `run -p`, `acp`, `mcp`, `doctor`, `config`, `stats`, `sessions`, `expand` |
 | `workspace-hack` | - | Not needed |
 | `plugins/` (jev, sdk, sdk-go, sdk-kotlin, examples) | `plugins/` | Example plugins and SDKs; Jev ported as the first plugin again |
 | `evals/` (Python, uv) | `evals/` | Kept in Python, driving the native binary |
-| `desktop/macos` (Swift), `desktop/windows` (C#) | `desktop/` | Thin native shells or Weft renderers over `:bridge` (K9, K10) |
+| `desktop/macos` (Swift), `desktop/windows` (C#) | `desktop/` | Thin native shells over `:bridge` (K10). Weft renderers wait on deferred K9 |
 
 ### 3.3 Dependency direction
 
@@ -108,10 +108,12 @@ the module graph, as the archive's `cargo metadata` test did.
 
 ## 4. Technology choices and risks
 
-No library is added without Ivan's approval. K0 produces the dependency list with one reason per entry; until it is
-approved the modules use only the Kotlin standard library. Candidates, in order of preference: code already in
-`pyrlyn/packages` (`kotlin-kit`: CLI, TOML, YAML, HTTP, SQLite, processes; `kotlin-wasm`; `kotlin-snapshot`;
-`shared-settings`), then kotlinx libraries (coroutines, serialization), then third-party libraries.
+No library is added without Ivan's approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the
+Terminal UI and [pyrlyn/kwa](https://github.com/pyrlyn/kwa) for WebAssembly plugins, which are required. K0
+produces the dependency list with one reason per entry; until it is approved the modules use only the Kotlin
+standard library, plus those two. Candidates for everything else, in order of preference: code already in
+`pyrlyn/packages` (`kotlin-kit`: CLI, TOML, YAML, HTTP, SQLite, processes; `kotlin-snapshot`; `shared-settings`),
+then kotlinx libraries (coroutines, serialization), then third-party libraries.
 
 | Area | Approach | Risk | Mitigation |
 |---|---|---|---|
@@ -122,7 +124,7 @@ approved the modules use only the Kotlin standard library. Candidates, in order 
 | SQLite | Bundled SQLite amalgamation with FTS5 through the shared driver | Migrations and concurrency (WAL, locks between cox processes, archive P16) | Schema snapshot test; the archive's store tests as fixtures |
 | Vector memory | Decided by measurement in K4: SQLite FTS5 plus an embedded vector index vs no vectors | The archive never merged vector memory (#488 draft, #503 benchmark only) | Gate doc with the #503 numbers; zero model cost by default (archive P10) |
 | TUI | The Terminal UI MUST be built on [pyrlyn/tessera](https://github.com/pyrlyn/tessera), a Kotlin/Native TUI library (`tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets`). cox `:tui` keeps the archive's TEA design, inline viewport and per-state snapshots on top of tessera; it does not reuse rtok-kotlin's `libs/tui` and does not grow a second toolkit | tessera ships only macOS and Linux targets (`macosArm64`, `macosX64`, `linuxX64`, `linuxArm64`) with a POSIX termios backend; it has no `mingwX64` target, no Windows console or ConPTY backend, and no screen-reader or reduced-motion accessibility layer | Those gaps are tasks for tessera, not a custom TUI stack in cox. Snapshot every state; port the archive's terminal-capability probe (P23) onto tessera-terminal's capability detection |
-| WASM plugins | `kotlin-wasm` host interface with an interpreter adapter; a native engine adapter if needed | Interpreter speed vs wasmtime (archive budget: at most 50 ms warm start per plugin); exceptions and host functions used by extism-built plugins | Benchmark the archive's plugin fixtures in K7 before freezing the host; keep the engine behind the interface |
+| WASM plugins | WebAssembly plugins MUST be hosted on [pyrlyn/kwa](https://github.com/pyrlyn/kwa), the Kotlin WebAssembly runtime built on Kotlin/Native. Do not adopt another WASM engine, a `kotlin-wasm` host interface, or a separate native engine adapter | kwa currently decodes and validates WebAssembly 2.0 modules (without SIMD) but has no execution yet, so it cannot yet instantiate or run archive plugins; the archive budget is at most 50 ms warm start per plugin, and extism-built plugins use host functions and exceptions | K7 begins with a kwa readiness check. Missing pieces (execution, WASI, the host embedding API, the 50 ms budget) become issues in pyrlyn/kwa, not a second runtime in cox. Benchmark the archive's plugin fixtures before freezing ABI `api = 1` |
 | Tree-sitter | Vendored C grammars through cinterop (as rtok-kotlin does) | Build time and binary size | Only the grammars the archive shipped (bash, rust, typescript, python, go) |
 | FFI to desktop | Kotlin/Native Apple framework; C ABI for Windows and Linux | Kotlin/Native export ergonomics, threading across the boundary, binary size | One narrow, message-based bridge (patches in, intents out), the same shape as the archive's `TimelinePatch` |
 | Keyring | Security.framework, libsecret, Windows Credential Manager | Three native APIs | One interface with an env-var fallback, never printing secrets |
@@ -141,6 +143,10 @@ approved the modules use only the Kotlin standard library. Candidates, in order 
 - English everywhere in the repository. Every change goes through a pull request; squash merges only.
 
 ## 6. Native UI embedding with Weft
+
+**Status: Deferred.** Ivan decided not to include K9 in this iteration
+([issue #112](https://github.com/pyrlyn/cox/issues/112) is closed with "do not include in this iteration").
+The design below is kept so it can be resumed later. Desktop work in K10 does not wait on this section.
 
 The archive met the problem at the edge: a plugin that produces UI (Weft's cox plugin, an agent authoring screens
 in Weft markup) could return a screen only as text or as a sandboxed static HTML page in the desktop's plugin
@@ -163,12 +169,12 @@ user interfaces that AI agents can read, write, validate and patch") becomes cox
 5. Untrusted content stays untrusted: plugin and model screens render with no network and no script, behind a
    grant line, as the archive's canvas guards required.
 
-K9 opens with a gate doc that picks the renderer technology per platform and the subset of Weft supported first.
+When K9 is taken up, it opens with a gate doc that picks the renderer technology per platform and the subset of Weft supported first. It does not start during K5.
 
 ## 7. Milestones
 
 Each milestone opens with a one-page design doc and closes when its exit check passes. Milestones K1-K8 are mostly
-parity with archive `main`; K9-K11 add what the archive lacked.
+parity with archive `main`; K9 (Deferred) and K10-K11 add what the archive lacked.
 
 | Milestone | Scope | Archive phases it covers | Exit check |
 |---|---|---|---|
@@ -179,14 +185,14 @@ parity with archive `main`; K9-K11 add what the archive lacked.
 | K4 Storage, archive, memory | SQLite schema, ledger, tool-output archive and `expand`, FTS5, checkpoints and rewind, concurrent sessions, memory, vector memory gate | P10, P16, P26 | `cox stats` and archive store tests at parity |
 | K5 Surfaces | CLI (`doctor`, `config`, `stats`, `sessions`), `run -p` (text, json, stream-json, `--json-schema`), MCP client and server, ACP, app server, run targets | P6, P11, P17, P47, P48, P55, P68 | Output fixtures for `run -p`; ACP and MCP conformance tests |
 | K6 TUI | Terminal UI on [pyrlyn/tessera](https://github.com/pyrlyn/tessera): terminal probe, TEA state, inline viewport, themes, composer, diff view, approvals, git status, accessibility. Windows terminal support and accessibility gaps are work for tessera | P5, P14, P15, P18, P23-P25, P27, P29, P46 | A snapshot for every archive screen state |
-| K7 Extensions and plugins | Claude Code and Codex compatibility, hooks, skills, WASM plugin host, ABI `api = 1`, plugin distribution, Jev, external and cloud agents, Kerf IDE contract | P7, P21, P33, P35, P50, P53, P56, P67, P70 | Archive example plugins and a Claude Code setup work unchanged |
+| K7 Extensions and plugins | Claude Code and Codex compatibility, hooks, skills, WASM plugin host on [pyrlyn/kwa](https://github.com/pyrlyn/kwa), ABI `api = 1`, plugin distribution, Jev, external and cloud agents, Kerf IDE contract. K7 begins with a kwa readiness check; missing kwa pieces (it decodes and validates but has no execution yet) become kwa issues | P7, P21, P33, P35, P50, P53, P56, P67, P70 | Archive example plugins and a Claude Code setup work unchanged |
 | K8 Context economy, routing, subagents | Compaction, dedup, deferred tools, tiers and budgets, subagents, repo map, LSP diagnostics, worktrees, modes, token-saving work | P8, P9, P28, P34, P41-P45, P59, P65, P66 | A bench table with measured savings per mechanism |
-| K9 Native UI embedding (Weft) | `:weft`, agent read and control tools, renderers for macOS, Windows and Linux, plugin canvas successor | P33 (T33.47), new | An agent reads, patches and drives one Weft screen on all three OSes in tests |
-| K10 Desktop clients | macOS, Windows and Linux clients over `:bridge` and Weft, with the archive's M1-M3 feature set | P37, P51, P52, P54, P58, P60, P63 | A daily-driver session on each OS |
+| K9 Native UI embedding (Weft) — Deferred | `:weft`, agent read and control tools, renderers for macOS, Windows and Linux, plugin canvas successor. Deferred: not in this iteration ([#112](https://github.com/pyrlyn/cox/issues/112) is closed) | P33 (T33.47), new | An agent reads, patches and drives one Weft screen on all three OSes in tests |
+| K10 Desktop clients | macOS, Windows and Linux clients over `:bridge`, with the archive's M1-M3 feature set. K10 does not depend on deferred K9; Weft-based panels wait until K9 is taken up | P37, P51, P52, P54, P58, P60, P63 | A daily-driver session on each OS |
 | K11 Release, Windows parity, quality | Packaging and signing (Homebrew, Sparkle, Windows installer), Windows core parity, OTLP, i18n, footprint and performance budgets, evals, beta definition of done | P12, P13, P20, P30, P31, P57 | The archive's v0.1 definition of done (its section 4) holds on all three OSes |
 
-Order: K0, then K1 and K2 together, then K3 and K4, then K5 and K6, then K7 and K8, then K9, K10 and K11. K9 can
-start its gate doc and `:weft` model during K5.
+Order: K0, then K1 and K2 together, then K3 and K4, then K5 and K6, then K7 and K8, then K10 and K11. K9 (Weft) is
+Deferred and is not started during K5 or required before K10.
 
 ## 8. How tasks are tracked
 
