@@ -63,13 +63,6 @@ public fun selectLines(
         .joinToString("\n") { (index, line) -> "${index + 1}\t$line" }
 }
 
-// A terminating newline ends the last line instead of starting an empty one, and only a CRLF pair loses its CR.
-private fun textLines(text: String): List<String> {
-    val pieces = text.split('\n')
-    val lastIsEmpty = pieces.last().isEmpty()
-    return pieces.dropLast(1).map { it.removeSuffix("\r") } + (if (lastIsEmpty) emptyList() else listOf(pieces.last()))
-}
-
 private fun archiveId(raw: String): ArchiveId =
     try {
         // The id is printed upper-case, but the archive accepted either case.
