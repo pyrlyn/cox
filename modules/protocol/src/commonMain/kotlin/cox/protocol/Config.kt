@@ -14,6 +14,8 @@ public data class Config(
     public val jobs: Jobs = Jobs(),
     /** The permission mode and approval policy a session starts with. */
     public val permissions: PermissionsConfig = PermissionsConfig(),
+    /** How far a command the model runs may reach. */
+    public val sandbox: SandboxConfig = SandboxConfig(),
     /** Spending caps. */
     public val budget: BudgetConfig = BudgetConfig(),
     /** The provider sections tiers refer to by name. */
@@ -138,11 +140,26 @@ public data class Jobs(
         }
 }
 
-/** The permission mode and approval policy a session starts with. */
+/** The permission mode, approval policy and rule lists a session starts with. */
 public data class PermissionsConfig(
     public val mode: PermissionMode = PermissionMode.DEFAULT,
     public val approval: ApprovalPolicy = ApprovalPolicy.ON_REQUEST,
-)
+    /** Rules whose calls run without asking, in the `Tool(subject)` grammar. */
+    public val allow: List<String> = emptyList(),
+    /** Rules whose calls always ask. */
+    public val ask: List<String> = emptyList(),
+    /** Rules whose calls never run. */
+    public val deny: List<String> = DEFAULT_DENY,
+    /** Whether the permission rules of `.claude/settings.json` are imported. */
+    public val importClaudeSettings: Boolean = true,
+    /** Whether an allow-for-session answer is saved as a rule that outlives the session. */
+    public val allowForSessionPersists: Boolean = false,
+) {
+    public companion object {
+        /** What no session may do unless the user removes the rule: read private keys, wipe the disk. */
+        public val DEFAULT_DENY: List<String> = listOf("Read(~/.ssh/**)", "Read(~/.aws/**)", "Bash(rm -rf /*)")
+    }
+}
 
 /** Spending caps. */
 public data class BudgetConfig(
