@@ -1,5 +1,6 @@
 // Convention for every cox module: the shipped Kotlin/Native targets, a JVM target for fast tests, explicit API,
 // warnings as errors, kotlin.test.
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
@@ -57,6 +58,14 @@ tasks.withType<Test>().configureEach {
 
 // The sandbox tests assert the backend CI pins through this variable, and both CI jobs share one build cache: without
 // it as an input, a result stored under one backend would be served to the job that pins the other.
+// A failed test says what it expected and what it got in the log itself: the Linux tests run only in CI, where the
+// log is all there is to read.
+tasks.withType<AbstractTestTask>().configureEach {
+    testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+}
+
 tasks.withType<KotlinNativeTest>().configureEach {
     inputs.property("COX_EXPECT_SANDBOX", providers.environmentVariable("COX_EXPECT_SANDBOX").orElse(""))
 }
