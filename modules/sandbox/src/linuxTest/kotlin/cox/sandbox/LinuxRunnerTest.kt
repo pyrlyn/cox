@@ -82,11 +82,11 @@ class LinuxRunnerTest {
             if (!PosixHostProbe.landlockSupported()) return@runTest println("skipped: no Landlock on this kernel")
             val python =
                 "import ctypes; libc = ctypes.CDLL(None, use_errno=True); " +
-                    "libc.syscall($X32_SOCKET, $INET, $STREAM, 0); print(ctypes.get_errno())"
+                    "result = libc.syscall($X32_SOCKET, $INET, $STREAM, 0); print(result, ctypes.get_errno())"
             val line = "command -v python3 >/dev/null || { echo absent; exit 0; }; python3 -c \"$python\""
             val run = landlocked(line, network = false)
             if (run.text() == "absent\n") return@runTest println("skipped: no python3 on this host")
-            assertEquals("$NOT_PERMITTED\n", run.text())
+            assertEquals("-1 $NOT_PERMITTED\n", run.text())
         }
 
     private suspend fun landlocked(
