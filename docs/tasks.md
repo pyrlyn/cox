@@ -153,12 +153,13 @@ Open cards from the archive's `todo.md`, its open pull requests and its open iss
 ## New for the rewrite (`status:new`)
 
 One issue per milestone with a task checklist; an item becomes its own issue when work on it starts.
-[#112](https://github.com/pyrlyn/cox/issues/112) is closed and K9 is Deferred; the other eleven are open.
+[#112](https://github.com/pyrlyn/cox/issues/112) is closed and K9 is Deferred. A milestone's issue is closed by
+the pull request that passes its exit check.
 
 | Issue | Title | Milestone | Area |
 |---|---|---|---|
-| [#103](https://github.com/pyrlyn/cox/issues/103) | K0 Foundation: rewrite tasks | K0 Foundation | area:build, area:ci, area:docs |
-| [#104](https://github.com/pyrlyn/cox/issues/104) | K1 Protocol and core loop: rewrite tasks | K1 Protocol and core loop | area:core |
+| [#103](https://github.com/pyrlyn/cox/issues/103) | K0 Foundation: rewrite tasks (done, [#117](https://github.com/pyrlyn/cox/pull/117)) | K0 Foundation | area:build, area:ci, area:docs |
+| [#104](https://github.com/pyrlyn/cox/issues/104) | K1 Protocol and core loop: rewrite tasks (done, [k1-core-loop.md](design/k1-core-loop.md)) | K1 Protocol and core loop | area:core |
 | [#105](https://github.com/pyrlyn/cox/issues/105) | K2 Providers: rewrite tasks | K2 Providers | area:provider |
 | [#106](https://github.com/pyrlyn/cox/issues/106) | K3 Tools, permissions, sandbox: rewrite tasks | K3 Tools, permissions, sandbox | area:sandbox, area:security, area:tools |
 | [#107](https://github.com/pyrlyn/cox/issues/107) | K4 Storage, archive, memory: rewrite tasks | K4 Storage, archive, memory | area:memory, area:storage |

@@ -28,6 +28,10 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `kotlin-test-junit5` (version follows the plugin) | local | https://github.com/JetBrains/kotlin/tree/master/libraries/kotlin.test | Runs `kotlin-test` on the JVM test target |
 | `org.junit.jupiter:junit-jupiter-engine` 6.1.3 | local | https://github.com/junit-team/junit-framework | Test engine of the JVM test target; test only |
 | `org.junit.platform:junit-platform-launcher` 6.1.3 | local | https://github.com/junit-team/junit-framework | Lets Gradle start the engine; test only |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-core` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | The session loop: provider streams as flows, interrupt as cancellation |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-test` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | Virtual time in the loop's tests; test only |
+| `org.jetbrains.kotlinx:kotlinx-serialization-json` 1.13.0 | local | https://github.com/Kotlin/kotlinx.serialization | The wire contract and the rollout as JSON |
+| `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
 
 ### GitHub Actions

@@ -23,8 +23,9 @@ The skeleton cannot exist without these. They are listed so the approval covers 
 
 ## 2. Approved
 
-Approved on 2026-12-03. Row 1 is in the build (K0); rows 2 to 4 are added by the K1 pull request that first
-uses them.
+Approved on 2026-12-03. Rows 1 to 3 are in the build (row 1 since K0, rows 2 and 3 since K1). Row 4 is not wired
+in yet: it can only be consumed as an included build (section 5), and K1 compares the archive's event snapshots
+as JSON trees instead; see [k1-core-loop.md](k1-core-loop.md).
 
 | # | Library | Version | Used by | Why this one |
 |---|---|---|---|---|

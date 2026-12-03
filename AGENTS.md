@@ -22,13 +22,17 @@ If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too. On co
 Tools come from `mise.toml`; run `mise install` once. Nothing is installed or switched globally.
 
 ```bash
-mise run check                    # everything CI runs: ci:check, scripts:test, ./gradlew check
+mise run check                    # everything CI runs: ci:check, fixtures:check, scripts:test, ./gradlew check
 mise exec -- ./gradlew check      # compile and link every target, host tests, ktlint, detekt, module graph
-mise exec -- ./gradlew :cli:jvmTest           # one module's common tests, no native link: the fast loop
-mise exec -- ./gradlew :cli:macosArm64Test    # one module's tests as native code on the host
+mise exec -- ./gradlew :core:jvmTest          # one module's common tests, no native link: the fast loop
+mise exec -- ./gradlew :core:macosArm64Test   # one module's tests as native code on the host
 mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
-mise exec -- ktlint --format "modules/**/*.kt"   # fix formatting
+mise run fixtures:gen             # after editing fixtures/scenarios/*.toml: rewrite the JSON twins
+mise exec -- ktlint --format "modules/*/src/**/*.kt" "modules/*/*.kts"   # fix formatting
 ```
+
+`./gradlew ktlint detekt` reports what `check` would; detekt runs with its default rules (function length,
+complexity, return and parameter counts), so keep functions small.
 
 ## Layout
 
@@ -38,6 +42,7 @@ mise exec -- ktlint --format "modules/**/*.kt"   # fix formatting
 | `build-logic/` | Convention plugins (`cox.module`, `cox.root`) and the tasks behind `check` |
 | `ci/` | The CI workflows in CUE. `.github/workflows/` is generated; never edit it |
 | `config/detekt.yml` | detekt rules that differ from the defaults |
+| `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`; never edited by hand. A module embeds a directory of it into its tests with `embedFixtures` |
 | `scripts/` | Python scripts (standard library only) with their tests |
 | `docs/` | Plan, tasks, archive analysis and design docs |
 | `mise.toml` | Every tool version, and the `mise run` tasks |
