@@ -71,6 +71,15 @@ class LinuxRunnerTest {
             }
         }
 
+    /** Forced here because a host with bubblewrap never reaches the Landlock rules through the shared tests. */
+    @Test
+    fun landlockLetsACommandDiscardOutput() =
+        runTest {
+            if (!PosixHostProbe.landlockSupported()) return@runTest println("skipped: no Landlock on this kernel")
+            val run = landlocked("echo gone > /dev/null && echo kept", network = false)
+            assertEquals("kept\n", run.text())
+        }
+
     /**
      * On x86_64 a 64-bit process may make a system call through the x32 table by setting bit 30 of the number, and
      * such a number equals neither `socket` nor `connect`. A kernel built without x32 answers `ENOSYS`, one built

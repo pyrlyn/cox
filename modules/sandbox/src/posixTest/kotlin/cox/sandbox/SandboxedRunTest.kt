@@ -43,6 +43,15 @@ class SandboxedRunTest {
             assertEquals("in\n", plainRead("${scratch.base}/inside"))
         }
 
+    /** `2>/dev/null` is in every other shell line a model writes; a sandbox that refuses it breaks them all. */
+    @Test
+    fun aCommandMayDiscardOutput() =
+        runTest {
+            if (active() == null && skipped("no sandbox backend on this host")) return@runTest
+            val run = sandboxed(scratch.base, SandboxMode.WORKSPACE_WRITE, false, "echo gone > /dev/null && echo kept")
+            assertEquals("kept\n", run.text())
+        }
+
     @Test
     fun deniesWritesOutsideTheRoot() =
         runTest {
