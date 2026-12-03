@@ -31,9 +31,11 @@ private const val TOKENS_PER_SCHEMA_KEY = 5L
 // on a one-message request.
 private const val TOKENS_PER_MESSAGE = 1L
 
-// An image is billed by pixel area and sizing one would mean decoding it; the provider's reported usage corrects
-// this flat guess.
-internal const val IMAGE_TOKEN_ESTIMATE = 1600L
+/**
+ * What one image is charged. An image is billed by pixel area and sizing one would mean decoding it; the
+ * provider's reported usage corrects this flat guess.
+ */
+public const val IMAGE_TOKEN_ESTIMATE: Long = 1600L
 
 // Every rendered piece is followed by one newline.
 private const val SEPARATOR_BYTES = 1L
