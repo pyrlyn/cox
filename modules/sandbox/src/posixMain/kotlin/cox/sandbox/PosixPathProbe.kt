@@ -10,6 +10,7 @@ import kotlinx.cinterop.toKString
 import platform.posix.S_IFDIR
 import platform.posix.S_IFLNK
 import platform.posix.S_IFMT
+import platform.posix.S_IFREG
 import platform.posix.free
 import platform.posix.getenv
 import platform.posix.lstat
@@ -43,6 +44,9 @@ public object PosixPathProbe : PathProbe {
 
 /** Whether [path] itself is a symlink, not following it. */
 internal fun isSymlink(path: String): Boolean = fileType(path, follow = false) == S_IFLNK
+
+/** Whether [path], symlinks followed, is a regular file: how a program the host may start is recognised. */
+public fun isRegularFile(path: String): Boolean = fileType(path, follow = true) == S_IFREG
 
 /** The `S_IFMT` bits of [path]'s mode, or null when `stat` (or `lstat` unless [follow]) fails. */
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)

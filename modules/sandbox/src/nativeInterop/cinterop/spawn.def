@@ -1,0 +1,453 @@
+# The child's side of a spawn and the waits around it. Between fork and exec only async-signal-safe code may run, and
+# Kotlin/Native code (allocation, the runtime's locks) is not, so everything the child does is the plain C below:
+# system calls and nothing that allocates or locks. PosixSpawn.kt is the Kotlin side.
+package = cox.sandbox.spawn
+linkerOpts.linux = -lutil
+
+---
+
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
+
+#ifdef __APPLE__
+#include <crt_externs.h>
+#include <util.h>
+#else
+#include <linux/filter.h>
+#include <pty.h>
+#include <sys/prctl.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#endif
+
+/* Where a spawn failed; the parent reports every one as an I/O error, the stage is for diagnostics. */
+enum {
+    COX_STAGE_PTY = 1,
+    COX_STAGE_PIPE = 2,
+    COX_STAGE_FORK = 3,
+    COX_STAGE_STDIO = 4,
+    COX_STAGE_CHDIR = 5,
+    COX_STAGE_SIGNALS = 6,
+    COX_STAGE_LANDLOCK = 7,
+    COX_STAGE_SECCOMP = 8,
+    COX_STAGE_SESSION = 9,
+    COX_STAGE_TERMINAL = 10,
+    COX_STAGE_EXEC = 11,
+    COX_STAGE_REPORT = 12
+};
+
+/* A started child: its pid (the leader of its own session and process group when it has a terminal), the terminal's
+ * two ends (-1 without one), or, when it did not start, the stage that failed and its errno. */
+typedef struct {
+    int pid;
+    int master;
+    int slave;
+    int stage;
+    int error;
+} cox_spawned;
+
+/* The window every command sees, as the archive's bash tool set it. */
+#define COX_ROWS 40
+#define COX_COLUMNS 120
+
+/* The descriptor ceiling for the close loop when the kernel cannot close a range in one call. */
+#define COX_FD_CEILING (1 << 20)
+
+#ifdef __linux__
+
+/* The K/N Linux sysroot ships 4.9 kernel headers, older than every call below, so the numbers and layouts are spelled
+ * out here from the kernel's own headers. System call numbers: include/uapi/asm-generic/unistd.h (unified for every
+ * architecture from 424 on), arch/x86/entry/syscalls/syscall_64.tbl and include/uapi/asm-generic/unistd.h for the
+ * older socket, connect and seccomp. */
+#define COX_SYS_close_range 436
+#define COX_SYS_landlock_create_ruleset 444
+#define COX_SYS_landlock_add_rule 445
+#define COX_SYS_landlock_restrict_self 446
+
+#if defined(__x86_64__)
+#define COX_SYS_socket 41
+#define COX_SYS_connect 42
+#define COX_SYS_seccomp 317
+/* AUDIT_ARCH_X86_64 from include/uapi/linux/audit.h: EM_X86_64 | __AUDIT_ARCH_64BIT | __AUDIT_ARCH_LE. */
+#define COX_AUDIT_ARCH 0xC000003EU
+#elif defined(__aarch64__)
+#define COX_SYS_socket 198
+#define COX_SYS_connect 203
+#define COX_SYS_seccomp 277
+/* AUDIT_ARCH_AARCH64 from include/uapi/linux/audit.h. */
+#define COX_AUDIT_ARCH 0xC00000B7U
+#else
+#error "no network filter is defined for this architecture"
+#endif
+
+/* include/uapi/linux/landlock.h */
+#define COX_LANDLOCK_CREATE_RULESET_VERSION (1U << 0)
+#define COX_LANDLOCK_RULE_PATH_BENEATH 1
+#define COX_ACCESS_FS_EXECUTE (1ULL << 0)
+#define COX_ACCESS_FS_WRITE_FILE (1ULL << 1)
+#define COX_ACCESS_FS_READ_FILE (1ULL << 2)
+#define COX_ACCESS_FS_READ_DIR (1ULL << 3)
+#define COX_ACCESS_FS_TRUNCATE (1ULL << 14)
+/* ABI 1 handles the thirteen rights from EXECUTE to MAKE_SYM, ABI 2 adds REFER, ABI 3 adds TRUNCATE. */
+#define COX_ACCESS_FS_V1 ((1ULL << 13) - 1)
+#define COX_ACCESS_FS_V2 ((1ULL << 14) - 1)
+#define COX_ACCESS_FS_V3 ((1ULL << 15) - 1)
+/* The rights that mean anything on a file that is not a directory (the landlock crate's ACCESS_FILE). */
+#define COX_ACCESS_FS_FILE \
+    (COX_ACCESS_FS_EXECUTE | COX_ACCESS_FS_WRITE_FILE | COX_ACCESS_FS_READ_FILE | COX_ACCESS_FS_TRUNCATE)
+/* Read beneath `/`: AccessFs::from_read, the same at every ABI. */
+#define COX_ACCESS_FS_READ (COX_ACCESS_FS_EXECUTE | COX_ACCESS_FS_READ_FILE | COX_ACCESS_FS_READ_DIR)
+
+struct cox_landlock_ruleset_attr {
+    uint64_t handled_access_fs;
+};
+
+struct cox_landlock_path_beneath_attr {
+    uint64_t allowed_access;
+    int32_t parent_fd;
+} __attribute__((packed));
+
+/* include/uapi/linux/seccomp.h; SECCOMP_RET_KILL_PROCESS is newer than the sysroot. */
+#define COX_SECCOMP_SET_MODE_FILTER 1
+#define COX_SECCOMP_RET_KILL_PROCESS 0x80000000U
+#define COX_SECCOMP_RET_ERRNO 0x00050000U
+#define COX_SECCOMP_RET_ALLOW 0x7fff0000U
+/* Offsets into struct seccomp_data: int nr, __u32 arch, __u64 instruction_pointer, __u64 args[6]. */
+#define COX_SECCOMP_NR 0
+#define COX_SECCOMP_ARCH 4
+#define COX_SECCOMP_ARG0_LOW 16
+
+#endif
+
+/* The Landlock ABI this kernel offers, 0 when it has none (or this is not Linux). */
+int cox_landlock_abi(void) {
+#ifdef __linux__
+    long abi = syscall(COX_SYS_landlock_create_ruleset, NULL, 0, COX_LANDLOCK_CREATE_RULESET_VERSION);
+    return abi > 0 ? (int) abi : 0;
+#else
+    return 0;
+#endif
+}
+
+#ifdef __linux__
+
+/* One path-beneath rule. A path that cannot be opened is skipped, as the landlock crate's path_beneath_rules skips it
+ * (a writable directory that does not exist yet); one that opens but cannot be added fails the whole spawn. */
+static int cox_landlock_rule(int ruleset, const char *path, uint64_t access, uint64_t handled) {
+    int fd = open(path, O_PATH | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct stat st;
+    if (fstat(fd, &st) != 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    if (!S_ISDIR(st.st_mode)) access &= COX_ACCESS_FS_FILE;
+    struct cox_landlock_path_beneath_attr rule;
+    rule.allowed_access = access & handled;
+    rule.parent_fd = fd;
+    long rc = syscall(COX_SYS_landlock_add_rule, ruleset, COX_LANDLOCK_RULE_PATH_BENEATH, &rule, 0);
+    int saved = errno;
+    close(fd);
+    errno = saved;
+    return rc == 0 ? 0 : -1;
+}
+
+/* Read everywhere, everything beneath each writable path, as the archive's landlock::prepare built it: rights wanted
+ * at ABI 3 and narrowed to what this kernel handles. A kernel without Landlock fails here rather than run the command
+ * unconfined. restrict_self needs PR_SET_NO_NEW_PRIVS first, as the crate sets it. */
+static int cox_landlock_apply(char *const *writable) {
+    int abi = cox_landlock_abi();
+    if (abi < 1) {
+        errno = ENOSYS;
+        return -1;
+    }
+    uint64_t handled = abi >= 3 ? COX_ACCESS_FS_V3 : (abi == 2 ? COX_ACCESS_FS_V2 : COX_ACCESS_FS_V1);
+    struct cox_landlock_ruleset_attr attr;
+    attr.handled_access_fs = handled;
+    int ruleset = (int) syscall(COX_SYS_landlock_create_ruleset, &attr, sizeof attr, 0);
+    if (ruleset < 0) return -1;
+    int failed = cox_landlock_rule(ruleset, "/", COX_ACCESS_FS_READ, handled);
+    for (size_t i = 0; failed == 0 && writable != NULL && writable[i] != NULL; i++) {
+        failed = cox_landlock_rule(ruleset, writable[i], COX_ACCESS_FS_V3, handled);
+    }
+    if (failed == 0) failed = prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 ? 0 : -1;
+    if (failed == 0) failed = syscall(COX_SYS_landlock_restrict_self, ruleset, 0) == 0 ? 0 : -1;
+    int saved = errno;
+    close(ruleset);
+    errno = saved;
+    return failed;
+}
+
+/* What the archive's seccompiler filter compiled to: a foreign architecture is killed, connect always fails with
+ * EPERM, socket fails with EPERM when the low 32 bits of its family are AF_INET or AF_INET6, everything else runs.
+ * Unix sockets can still be created, never connected. */
+static int cox_network_filter(void) {
+    struct sock_filter code[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, COX_SECCOMP_ARCH),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_AUDIT_ARCH, 1, 0),
+        BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_KILL_PROCESS),
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, COX_SECCOMP_NR),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_SYS_connect, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_ERRNO | EPERM),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_SYS_socket, 0, 5),
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, COX_SECCOMP_ARG0_LOW),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET, 2, 0),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, AF_INET6, 1, 0),
+        BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_ALLOW),
+        BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_ERRNO | EPERM),
+        BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog program;
+    program.len = (unsigned short) (sizeof code / sizeof code[0]);
+    program.filter = code;
+    if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return -1;
+    return syscall(COX_SYS_seccomp, COX_SECCOMP_SET_MODE_FILTER, 0, &program) == 0 ? 0 : -1;
+}
+
+#endif
+
+/* Tells the parent which stage failed and with what errno, then exits without running any atexit handler. */
+static void cox_child_fail(int report, int stage) {
+    int message[2];
+    message[0] = stage;
+    message[1] = errno;
+    ssize_t ignored = write(report, message, sizeof message);
+    (void) ignored;
+    _exit(127);
+}
+
+/* Closes every descriptor from 3 up except `keep`: nothing of the parent reaches the command. */
+static void cox_close_others(int keep, int limit) {
+#ifdef __linux__
+    /* close_range (Linux 5.9) sweeps in one call; an older kernel says ENOSYS and the loop below does it. */
+    int below = keep == 3 ? 0 : (int) syscall(COX_SYS_close_range, 3, keep - 1, 0);
+    if (below == 0 && syscall(COX_SYS_close_range, keep + 1, ~0U, 0) == 0) return;
+#endif
+    for (int fd = 3; fd < limit; fd++) {
+        if (fd != keep) close(fd);
+    }
+}
+
+/* The child, between fork and exec, in the order the archive's std::process::Command ran it: stdio, the descriptor
+ * sweep, cwd, signal state, then its pre_exec hooks (Landlock and the network filter, then the session and the
+ * controlling terminal), then exec. Never returns. */
+static void cox_child(
+    const char *path, char *const *argv, char *const *envp, const char *cwd, int stdio, int terminal,
+    int landlock, int network, char *const *writable, int report, int limit
+) {
+    /* Both are lifted to 3 or above first, so the dup2 calls cannot overwrite either. */
+    report = fcntl(report, F_DUPFD_CLOEXEC, 3);
+    if (report < 0) _exit(127);
+    stdio = fcntl(stdio, F_DUPFD_CLOEXEC, 3);
+    if (stdio < 0) cox_child_fail(report, COX_STAGE_STDIO);
+    if (dup2(stdio, 0) < 0 || dup2(stdio, 1) < 0 || dup2(stdio, 2) < 0) cox_child_fail(report, COX_STAGE_STDIO);
+    cox_close_others(report, limit);
+    if (cwd != NULL && chdir(cwd) != 0) cox_child_fail(report, COX_STAGE_CHDIR);
+
+    sigset_t none;
+    sigemptyset(&none);
+    struct sigaction standard;
+    memset(&standard, 0, sizeof standard);
+    standard.sa_handler = SIG_DFL;
+    sigemptyset(&standard.sa_mask);
+    if (sigprocmask(SIG_SETMASK, &none, NULL) != 0 || sigaction(SIGPIPE, &standard, NULL) != 0) {
+        cox_child_fail(report, COX_STAGE_SIGNALS);
+    }
+
+    if (landlock) {
+#ifdef __linux__
+        if (cox_landlock_apply(writable) != 0) cox_child_fail(report, COX_STAGE_LANDLOCK);
+        if (!network && cox_network_filter() != 0) cox_child_fail(report, COX_STAGE_SECCOMP);
+#else
+        (void) network;
+        (void) writable;
+        errno = ENOTSUP;
+        cox_child_fail(report, COX_STAGE_LANDLOCK);
+#endif
+    }
+
+    if (terminal) {
+        if (setsid() < 0) cox_child_fail(report, COX_STAGE_SESSION);
+        if (ioctl(0, TIOCSCTTY, 0) != 0) cox_child_fail(report, COX_STAGE_TERMINAL);
+    }
+
+    execve(path, argv, envp);
+    cox_child_fail(report, COX_STAGE_EXEC);
+}
+
+static int cox_spawn_failed(cox_spawned *out, int stage) {
+    int saved = errno;
+    if (out->master >= 0) close(out->master);
+    if (out->slave >= 0) close(out->slave);
+    out->master = -1;
+    out->slave = -1;
+    out->pid = -1;
+    out->stage = stage;
+    out->error = saved;
+    return -1;
+}
+
+static int cox_cloexec(int fd) {
+    int flags = fcntl(fd, F_GETFD);
+    return flags < 0 ? -1 : fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+}
+
+static int cox_fd_limit(void) {
+#ifdef __APPLE__
+    int table = getdtablesize();
+    return table > 0 && table < COX_FD_CEILING ? table : COX_FD_CEILING;
+#else
+    struct rlimit limit;
+    if (getrlimit(RLIMIT_NOFILE, &limit) == 0 && limit.rlim_cur != RLIM_INFINITY && limit.rlim_cur < COX_FD_CEILING) {
+        return (int) limit.rlim_cur;
+    }
+    return COX_FD_CEILING;
+#endif
+}
+
+static char *const *cox_environment(void) {
+#ifdef __APPLE__
+    return *_NSGetEnviron();
+#else
+    extern char **environ;
+    return environ;
+#endif
+}
+
+/* Starts `path` with `argv` and exactly `envp` (NULL: this process's environment) in `cwd` (NULL: this one's). With
+ * `terminal` the child gets a new PTY as stdio and controlling terminal and leads a new session; without, its stdio is
+ * /dev/null. With `landlock` it confines itself first (Linux only; anywhere else the spawn fails). Returns 0 with
+ * out->pid set, or -1 with out->stage and out->error; a failed child has been reaped. Every descriptor this opens is
+ * close-on-exec, and the child closes every other descriptor it inherited, so concurrent spawns cannot leak into each
+ * other. */
+int cox_spawn(
+    const char *path, char *const *argv, char *const *envp, const char *cwd, int terminal, int landlock,
+    int network, char *const *writable, cox_spawned *out
+) {
+    out->pid = -1;
+    out->master = -1;
+    out->slave = -1;
+    out->stage = 0;
+    out->error = 0;
+    int stdio;
+    if (terminal) {
+        struct winsize size;
+        memset(&size, 0, sizeof size);
+        size.ws_row = COX_ROWS;
+        size.ws_col = COX_COLUMNS;
+        int master = -1;
+        int slave = -1;
+        if (openpty(&master, &slave, NULL, NULL, &size) != 0) return cox_spawn_failed(out, COX_STAGE_PTY);
+        out->master = master;
+        out->slave = slave;
+        if (cox_cloexec(master) != 0 || cox_cloexec(slave) != 0) return cox_spawn_failed(out, COX_STAGE_PTY);
+        stdio = slave;
+    } else {
+        stdio = open("/dev/null", O_RDWR | O_CLOEXEC);
+        if (stdio < 0) return cox_spawn_failed(out, COX_STAGE_STDIO);
+        out->slave = stdio;
+    }
+    int pipe_fds[2];
+    if (pipe(pipe_fds) != 0) return cox_spawn_failed(out, COX_STAGE_PIPE);
+    if (cox_cloexec(pipe_fds[0]) != 0 || cox_cloexec(pipe_fds[1]) != 0) {
+        int saved = errno;
+        close(pipe_fds[0]);
+        close(pipe_fds[1]);
+        errno = saved;
+        return cox_spawn_failed(out, COX_STAGE_PIPE);
+    }
+    if (envp == NULL) envp = cox_environment();
+    int limit = cox_fd_limit();
+
+    /* No signal handler of this process may run in the child before exec; the child unblocks everything itself. */
+    sigset_t all;
+    sigset_t previous;
+    sigfillset(&all);
+    pthread_sigmask(SIG_SETMASK, &all, &previous);
+    pid_t pid = fork();
+    if (pid == 0) {
+        cox_child(path, argv, envp, cwd, stdio, terminal, landlock, network, writable, pipe_fds[1], limit);
+    }
+    int fork_error = errno;
+    pthread_sigmask(SIG_SETMASK, &previous, NULL);
+    close(pipe_fds[1]);
+    if (!terminal) {
+        close(stdio);
+        out->slave = -1;
+    }
+    if (pid < 0) {
+        close(pipe_fds[0]);
+        errno = fork_error;
+        return cox_spawn_failed(out, COX_STAGE_FORK);
+    }
+
+    /* EOF means exec succeeded (the pipe is close-on-exec); a message means the child failed and exited. */
+    int message[2];
+    size_t have = 0;
+    while (have < sizeof message) {
+        ssize_t got = read(pipe_fds[0], (char *) message + have, sizeof message - have);
+        if (got > 0) {
+            have += (size_t) got;
+        } else if (got == 0 || errno != EINTR) {
+            break;
+        }
+    }
+    close(pipe_fds[0]);
+    if (have > 0) {
+        int status;
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+        }
+        errno = have == sizeof message ? message[1] : EIO;
+        cox_spawn_failed(out, have == sizeof message ? message[0] : COX_STAGE_REPORT);
+        return -1;
+    }
+    out->pid = pid;
+    return 0;
+}
+
+/* Blocks until `pid` exits and leaves it unreaped: the zombie keeps the pid, and so the group id a later killpg
+ * targets, reserved until cox_reap takes it. Returns 0 or the errno that ended the wait. */
+int cox_wait_unreaped(int pid) {
+    for (;;) {
+        siginfo_t info;
+        memset(&info, 0, sizeof info);
+        if (waitid(P_PID, (id_t) pid, &info, WEXITED | WNOWAIT) == 0) return 0;
+        if (errno != EINTR) return errno;
+    }
+}
+
+/* Reaps `pid`, blocking until it exits. Returns 0 with *code set to its exit code, 128 plus the signal that ended it,
+ * or -1 when neither applies; otherwise the errno of the wait. */
+int cox_reap(int pid, int *code) {
+    int status = 0;
+    for (;;) {
+        if (waitpid(pid, &status, 0) == pid) break;
+        if (errno != EINTR) return errno;
+    }
+    if (WIFEXITED(status)) {
+        *code = WEXITSTATUS(status);
+    } else if (WIFSIGNALED(status)) {
+        *code = 128 + WTERMSIG(status);
+    } else {
+        *code = -1;
+    }
+    return 0;
+}
