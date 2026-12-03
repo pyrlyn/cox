@@ -1,0 +1,122 @@
+package cox.core
+
+import cox.protocol.CoreError
+import cox.protocol.Event
+import cox.protocol.Job
+import cox.protocol.Request
+import cox.protocol.StopReason
+import cox.protocol.TurnId
+import cox.protocol.Usage
+import cox.protocol.UsageRow
+import cox.tokens.estimate
+import kotlinx.coroutines.Deferred
+
+/**
+ * One provider call of a turn and the tool batch it asked for: the request, its context breakdown, the streamed
+ * answer, the ledger row.
+ */
+internal class Exchange(
+    private val live: Live,
+    private val turn: TurnId,
+    // Which provider call of the turn this is, from 1.
+    private val ordinal: Int,
+    private val interrupt: Deferred<Unit>,
+) {
+    private val setup = live.setup
+
+    /** The reason the turn stops here, or `null` when the model wants another call. */
+    suspend fun run(route: Route): StopReason? {
+        val request = request(route)
+        live.emit(Event.ContextBreakdown(turn, breakdown(route, request)))
+        val reply = Reply(live)
+        val asked = setup.timeSource.markNow()
+        val whole = interruptible(interrupt) { reply.collect(setup.provider.stream(request)) }
+        val failure = reply.error
+        return when {
+            whole == null -> {
+                reply.close()
+                StopReason.Interrupted
+            }
+
+            failure != null -> {
+                live.emit(Event.Error(CoreError.Provider(failure), fatal = false))
+                StopReason.Error
+            }
+
+            else -> {
+                val usage = reply.usage ?: unreported(request, asked.elapsedNow().inWholeMilliseconds)
+                settle(route, reply, usage)
+            }
+        }
+    }
+
+    private suspend fun request(route: Route): Request {
+        val moved = live.dial { routed != null }
+        val (messages, turnStart) = live.read { messages to turnStart }
+        // A turn moved to another tier must not replay the thinking of earlier turns: a signature binds a block
+        // to the model that wrote it. Only this request leaves them out; the history keeps them.
+        val sent =
+            if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
+        val around = Surroundings(setup.cwd, date = "", mode = live.mode())
+        return Context.assemble(sent, route, setup.tools.map { it.spec }, around)
+    }
+
+    // The window is the configured row of the model, else what the provider itself reports when that is a real
+    // number.
+    private suspend fun breakdown(
+        route: Route,
+        request: Request,
+    ): cox.protocol.ContextBreakdown {
+        val config = setup.config
+        val listed =
+            config.providers
+                .modelsFor(config.tiers[route.tier].provider)
+                .firstOrNull { it.id == route.model.value }
+                ?.contextWindow
+                ?.takeIf { it > 0 }
+        val reported =
+            setup.provider.capabilities.maxContext
+                .takeIf { it > 0 && it < Int.MAX_VALUE }
+        return Context.breakdown(request, estimate(request).tokens, listed ?: reported, live.dial { lastUsage })
+    }
+
+    // A provider that reports no usage still gets a ledger row, marked as an estimate.
+    private fun unreported(
+        request: Request,
+        latencyMs: Long,
+    ): Usage =
+        Usage(
+            inputTokens = estimate(request).tokens,
+            outputTokens = 0,
+            cacheReadTokens = 0,
+            cacheWriteTokens = 0,
+            estimated = true,
+            costUsd = 0.0,
+            latencyMs = latencyMs,
+        )
+
+    private suspend fun settle(
+        route: Route,
+        reply: Reply,
+        usage: Usage,
+    ): StopReason? {
+        val row = UsageRow(live.id, ordinal, Job.Main, route.tier, setup.provider.id, route.model, route.effort, usage)
+        setup.store.usageInsert(row)
+        live.dial {
+            lastUsage = usage
+            if (Budget.counts(route.tier, setup.config.budget.cheapCounts)) spentUsd += usage.costUsd
+        }
+        live.emit(Event.Usage(turn, usage))
+        live.emit(Event.ItemDone(reply.assistant))
+        return when {
+            reply.calls.isEmpty() -> {
+                reply.stop as? StopReason.Refusal ?: StopReason.EndTurn
+            }
+
+            else -> {
+                ToolBatch(live, interrupt).run(reply.calls)
+                if (interrupt.isCompleted) StopReason.Interrupted else null
+            }
+        }
+    }
+}
