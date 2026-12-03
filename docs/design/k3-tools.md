@@ -1,16 +1,22 @@
 # K3: tools, permissions, sandbox
 
-Status: **in progress**. The parts that need no new dependency are ported and tested: the permission engine with
-compound commands, path confinement with the symlink-swap guard, the sandbox profiles, the patch engine, text
-sanitizing and the tools that need neither a diff nor a process. The rest waits for the decisions listed under
-[What waits for a decision](#what-waits-for-a-decision). The exit check of K3 ("archive security and confinement
-regressions ported and green") is met for the permission and confinement regressions and **not** for the ones
-that need a running shell or sandbox, so K4 does not start.
+Status: **ported, without `web_fetch` and without Windows**. The permission engine with compound commands, path
+confinement with the symlink-swap guard, the sandbox on macOS and Linux applied to a real child, the patch engine,
+the search engine, the syntax trees and the tools `read`, `write`, `edit`, `apply_patch`, `bash`, `grep`, `glob`,
+`todo`, `ask_user`, `tool_search` and `expand` are in the build with the archive's tests. What is left is listed
+under [Not in K3](#not-in-k3).
 
-Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106). What is left open has its own issues:
-[#125](https://github.com/pyrlyn/cox/issues/125) (the library decisions and the tools behind them),
-[#126](https://github.com/pyrlyn/cox/issues/126) (the Windows side of the confined file access) and
-[#127](https://github.com/pyrlyn/cox/issues/127) (wiring the tools into a session, K5).
+The exit check of K3 is "archive security and confinement regressions ported and green". They are ported. They
+are green on macOS (`mise run check`); the Linux ones run only in CI, in two jobs that pin the sandbox backend
+(see [How to check](#how-to-check)).
+
+Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106). Open parts have their own issues:
+[#120](https://github.com/pyrlyn/cox/issues/120) (the HTTP engine `web_fetch` waits for),
+[#126](https://github.com/pyrlyn/cox/issues/126) (Windows),
+[#127](https://github.com/pyrlyn/cox/issues/127) (wiring the tools into a session, K5),
+[#128](https://github.com/pyrlyn/cox/issues/128) (wrapper flags in the shell classifier),
+[#129](https://github.com/pyrlyn/cox/issues/129) (the regex engine of `grep`) and
+[#130](https://github.com/pyrlyn/cox/issues/130) (how `bwrap` is found).
 
 ## What the archive had
 
@@ -28,26 +34,29 @@ Seven crates, 22,300 lines of Rust with their tests (commit `1e4aa23`):
 
 K3 covers the core tools, the permission engine, compound commands, path confinement and the sandbox. The later
 tools of `cox-tools` belong to the milestones that own their subject: checkpoints, `expand`'s store and memory to
-K4, `mcp_exec` to K5, deferred tools, repo map, LSP, worktrees and `send_message` to K8.
+K4, `mcp_exec` to K5, `workspace_files` to K6, deferred tools, repo map, LSP, worktrees, `send_message` and the
+gate runner of autonomous runs to K8.
 
 ## Modules
 
-| Module | Depends on | What is in it now | Archive source |
+| Module | Depends on | What is in it | Archive source |
 |---|---|---|---|
 | `:glob` | - | `Glob.compile`, `Glob.matches`: the pattern language of `globset` at its default options | `globset`, as `cox-permission` and `cox-search` used it |
 | `:core` | adds `:glob` | `Rule`, the compiled permission engine, the exec matrix; `Gate` decides through it. A question a tool asks goes out as `QuestionAsked` and comes back as `Submission.Answer` | `cox-permission`, and the question path of `cox-core` |
-| `:sanitize` | - | `sanitize`, `sanitizeWith`, `scrub`, `REDACTED` | `cox-sanitize` without `truncate` |
+| `:sanitize` | - | `sanitize`, `sanitizeWith`, `scrub`, `REDACTED`, `truncate`, `stripAnsi` | `cox-sanitize`, and `strip_ansi` of `cox-tools` |
 | `:patch` | `:protocol` | `V4a.parse`, `V4a.stage`, the `Patch` model | `cox-patch` |
-| `:sandbox` | `:protocol` | `confine` over a `PathProbe`, the policy-to-paths translation, the Seatbelt profile, the bubblewrap argv, backend selection; `ConfinedFiles`, the reads and writes that survive a symlink swap, with the macOS and Linux side over `platform.posix` | `cox-sandbox` without running a command, Landlock and seccomp |
-| `:sandbox-testkit` | `:protocol`, `:sandbox` | `FakeTree` (an in-memory tree with symbolic links), `FakeConfinedFiles`, `FakeHost` | the `tempfile` and `swap_fixture` setups of the archive tests |
-| `:tools` | `:protocol`, `:sandbox` | `TodoTool`, `ToolSearchTool`, `ExpandTool`, `WriteTool`, `AskUserTool`, the all-or-nothing rewrite of several files, the shell choice | `cox-tools`: `todo`, `tool_search`, `expand`, `write`, `ask_user`, `bash/shell` |
-| `:protocol` | - | adds `SandboxMode`, `LinuxBackend`, `SandboxConfig`, `SandboxPolicy`, the rule lists of `PermissionsConfig`, and `Workspace` and `Relay` on `ToolCx` | `cox-protocol` |
+| `:search` | `:glob` | The ignore-aware walk over a `SearchFiles` interface, `Grep` with ripgrep's output shape, `FileFinder` with the fuzzy rank | `cox-search` |
+| `:syntax` | - | `SyntaxParser` and `SyntaxNode` as interfaces, outlines over them; on the native targets `TreeSitterParser` over five grammars | `cox-syntax` |
+| `:sandbox` | `:protocol` | `confine` over a `PathProbe`; `ConfinedFiles`, the reads and writes that survive a symlink swap; the Seatbelt profile, the bubblewrap argv, the Landlock plan, backend selection; `CommandRunner`, and on macOS and Linux the runner that starts a command on a terminal and stops its process group | `cox-sandbox`, and the run loop of `cox-tools/bash` |
+| `:sandbox-testkit` | `:protocol`, `:sandbox` | `FakeTree` (an in-memory tree with symbolic links), `FakeConfinedFiles`, `FakeHost`, `FakeCommandRunner` | the `tempfile` and `swap_fixture` setups of the archive tests |
+| `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | `ReadTool`, `WriteTool`, `EditTool`, `ApplyPatchTool`, `BashTool`, `GrepTool`, `GlobTool`, `TodoTool`, `AskUserTool`, `ToolSearchTool`, `ExpandTool`; line anchors, unified diffs, the all-or-nothing rewrite of several files, the shell choice and the shell classifier | `cox-tools` |
+| `:protocol` | - | adds `SandboxMode`, `LinuxBackend`, `SandboxConfig`, `SandboxPolicy`, the rule lists of `PermissionsConfig`, `Workspace` and `Relay` on `ToolCx`, and the environment allowlist of a child | `cox-protocol` |
 
 `:glob` and `:sandbox-testkit` are new in the module table. The permission engine (in `:core`) and the file search
 (`:search`) must read a pattern the same way, and neither may depend on the other, so the matcher sits below both.
 `:patch` gains the `:protocol` edge because its failures are the `ToolError` the model reads, as in the archive.
-`:sandbox-testkit` holds the filesystem doubles apart from `:sandbox`, as `:provider-testkit` does for providers,
-so every module with a file tool tests against the same tree.
+`:sandbox-testkit` holds the doubles apart from `:sandbox`, as `:provider-testkit` does for providers, so every
+module with a tool tests against the same tree and the same scripted runner.
 
 ## Decisions
 
@@ -55,11 +64,10 @@ so every module with a file tool tests against the same tree.
 
 Common code cannot ask which system it runs on, read a file or look at the environment, and the JVM test target
 has no POSIX. So every fact about the host is a parameter: the permission engine is given the home directory and
-the working directory; `confine` is given a `PathProbe` (the real path of an existing path, whether a path exists,
-the home directory); backend selection is given the host kind and whether bubblewrap and Landlock work; the shell
-choice is given a lookup. The same logic is then tested on the JVM and on every native target against an
-in-memory tree with symbolic links, and the platform code that will answer those questions for real stays a few
-functions per system.
+the working directory; `confine` is given a `PathProbe`; backend selection is given a `HostProbe`; the shell
+choice is given a lookup; `bash` is given the environment it may pass on. The same logic is then tested on the
+JVM and on every native target against doubles, and the platform code that answers those questions for real
+(`PosixPathProbe`, `PosixHostProbe`, `PosixConfinedFiles`, `PosixCommandRunner`) stays a few files per system.
 
 ### One decision path
 
@@ -82,11 +90,11 @@ silence. The order of the decision is the archive's:
 
 ### A sandbox nobody applies confines nothing
 
-The exec cell of the matrix lets `on-failure` run a command without asking when a sandbox would hold it. No tool
-runs a command under a sandbox yet, so the gate judges with the mode in effect, not the configured one:
-`SessionSetup.confines` is false until the tools of a session really confine an exec call, and until then the
-decision is made as for `danger-full-access`, which asks. Whoever assembles a session (K5) sets it together with
-the tool that does the confining.
+The exec cell of the matrix lets `on-failure` run a command without asking when a sandbox would hold it. The gate
+therefore judges with the mode in effect, not the configured one: `SessionSetup.confines` is false by default, and
+then the decision is made as for `danger-full-access`, which asks. `BashTool` does confine its command now, but
+nothing assembles a session with it yet. Whoever does (K5, [#127](https://github.com/pyrlyn/cox/issues/127))
+sets the flag together with the tool, and only on a host where `Sandbox.active` names a backend.
 
 ### A call is told its workspace
 
@@ -102,20 +110,79 @@ A file tool never opens a path. It is constructed with a `ConfinedFiles` and cal
 of the opened descriptor is checked against the roots, and a write goes through a checked directory descriptor
 (`openat`, `mkdirat`, `renameat`), so a component swapped for a link after `confine` cannot redirect either.
 `FakeConfinedFiles` refuses the same cases over an in-memory tree, so the swap tests of every file tool run on the
-JVM too, and the real-filesystem tests of the archive run on the POSIX targets.
+JVM too, and the real-filesystem tests of the archive run on the POSIX targets. `grep` and `glob` walk through
+the same interface (`SearchConfined`), so the search cannot leave the roots through a link either.
 
 ### No `openat` wrapper in the platform libraries
 
-The Kotlin/Native platform libraries do not expose every descriptor-relative call, and adding a cinterop
-definition is a build change K3 did not need. On Linux none of `openat`, `mkdirat`, `renameat` and `unlinkat` is
-there, so they are made through `syscall(2)` with the `SYS_*` numbers of `platform.linux`: the same kernel calls.
-On macOS only `openat` is missing. It is rebuilt: the real path of the directory descriptor (`F_GETPATH`) plus
-the name is opened with `O_NOFOLLOW_ANY`, which refuses a symbolic link in any component, and the opened file
-must be the entry of that name in the descriptor's directory by device and inode. A rename that races in between
-fails the open instead of succeeding as `openat` would, and can leave an empty temp file at the directory's
-earlier real path, which was inside the roots when it was read. Nothing lands outside them.
+The Kotlin/Native platform libraries do not expose every descriptor-relative call. On Linux none of `openat`,
+`mkdirat`, `renameat` and `unlinkat` is there, so they are made through `syscall(2)` with the `SYS_*` numbers of
+`platform.linux`: the same kernel calls. On macOS only `openat` is missing. It is rebuilt: the real path of the
+directory descriptor (`F_GETPATH`) plus the name is opened with `O_NOFOLLOW_ANY`, which refuses a symbolic link
+in any component, and the opened file must be the entry of that name in the descriptor's directory by device and
+inode. A rename that races in between fails the open instead of succeeding as `openat` would, and can leave an
+empty temp file at the directory's earlier real path, which was inside the roots when it was read. Nothing lands
+outside them.
 
-The Linux side is compiled on every host and its tests run in CI on the Linux runner, not on a Mac.
+### A command is run in one place
+
+`CommandRunner` in `:sandbox` is the only way a process is started. A tool builds a `ChildCommand` (argv,
+directory, the exact environment, an optional Landlock plan) from `Sandbox.command`, and the runner starts it on
+a 40x120 terminal as the leader of a new session, hands the output over in chunks, and ends the whole process
+group with `SIGTERM`, two seconds of grace and `SIGKILL` on a timeout. The tests of `bash` run against
+`FakeCommandRunner` on virtual time on every target, and against the real runner on macOS and Linux.
+
+### C between fork and exec
+
+After `fork` in a process with several threads, only async-signal-safe code may run until `exec`. Kotlin/Native
+code allocates and takes the runtime's locks, so the child's side is plain C in a cinterop definition
+(`modules/sandbox/src/nativeInterop/cinterop/spawn.def`): stdio onto the terminal, a sweep that closes every
+other inherited descriptor, the directory, the signal state, Landlock and the network filter, the session and the
+controlling terminal, then `execve` with exactly the environment it was given. A failure at any step is reported
+to the parent through a close-on-exec pipe and becomes an I/O error of the call.
+
+Landlock and seccomp are raw system calls with their numbers and structures written out from the kernel headers,
+because the Kotlin/Native Linux sysroot ships 4.9 headers and both are newer. No library is involved.
+
+### An interrupt is a cancellation
+
+The archive's `bash` watched a cancellation token and returned a result that said `cancelled`. Here a call is a
+coroutine: when it is cancelled, the runner stops the process group (the same `SIGTERM`, grace and `SIGKILL`),
+reaps the child, and the cancellation propagates. There is no cancelled result; the session loop records the
+interrupt, as it does for every tool since K1. A `background` run is launched in a scope the session owns and
+archives its output under the call when it ends.
+
+### Syntax trees behind an interface
+
+`:syntax` exposes `SyntaxParser` and `SyntaxNode` and writes the outlines and the shell classifier's walk against
+them. The five grammars have no package for Kotlin/Native: `scripts/grammars.py` downloads their generated C at
+pinned commits, checks each file against a recorded SHA-256, and cinterop compiles them. cinterop exists on the
+native targets only, so the real parser, `TreeSitterParser`, does too, and the JVM tests use a hand-built tree.
+Without a parser the classifier calls every line an exec call that cannot be split, which asks.
+
+### A glob matcher and a search engine of our own
+
+The archive used `globset`, `ignore`, `grep-searcher` and `nucleo`. None has a maintained Kotlin Multiplatform
+port. `:glob` is a small token matcher held to the rows of `globset` 0.4.20's own test table for default options;
+a wrong match there is a permission bug. `:search` builds the gitignore rules on it, matches lines with
+`kotlin.text.Regex` and ranks paths with a small scorer. The regex engine is the weak part: it is not Rust's
+`regex`, it differs between the JVM and Kotlin/Native, and it backtracks
+([#129](https://github.com/pyrlyn/cox/issues/129)). `grep` skips a file that holds a NUL byte.
+
+### kotlin-kit is approved and not wired in
+
+`kotlin-kit:process`, `kotlin-kit:fs` and `displayWidth` of `kotlin-kit:icons` were approved for K3
+([#125](https://github.com/pyrlyn/cox/issues/125)). None is in the build:
+
+- `process` has no terminal, no session of its own and no streamed output, and those three are what the run loop
+  is made of. Everything it would do is in `PosixCommandRunner` already.
+- `fs` would add a second way to touch a file beside `ConfinedFiles`. The walk of `grep` and `glob` lists
+  directories through `ConfinedFiles`, which every listing must pass anyway.
+- `icons` has no JVM target, and every module here has a JVM test target. `truncate` takes the width function as
+  a parameter instead; the TUI (K6) passes the real one.
+
+How `pyrlyn/packages` is consumed ([dependencies.md](dependencies.md), section 5) is therefore still not decided
+by K3.
 
 ### A question is an event, its answer a submission
 
@@ -126,18 +193,12 @@ dismisses the question and the call fails; an interrupt withdraws it; an answer 
 A headless run gives the tool a fixed answer, or none, and then every question fails with a message that says
 why. The label of the asking subagent (`source`) arrives with subagents in K8.
 
-### A glob matcher of our own
-
-The archive used `globset`. There is no maintained Kotlin Multiplatform library with those semantics, a regular
-expression translation would behave differently on the JVM and on Kotlin/Native (their regex engines differ), and
-a wrong match here is a permission bug. `:glob` is therefore a small token matcher written for this project and
-held to the rows of `globset` 0.4.20's own test table for default options.
-
 ### Fixtures as trees
 
 The V4A golden corpus is 25 cases, each a patch with the tree before and the tree after. `scripts/
-archive_fixtures.py` copies such a corpus whole (`TREE_COPIES`), and `embeddedFixtures` now walks a directory and
-keys a file by its relative path, so the corpus runs against the pure engine with a map as the filesystem.
+archive_fixtures.py` copies such a corpus whole (`TREE_COPIES`), and `embeddedFixtures` walks a directory and
+keys a file by its relative path. The corpus runs against the pure engine with a map as the filesystem, and again
+through `ApplyPatchTool`. The 1000-line outline fixture comes the same way.
 
 ## Faults found on the way
 
@@ -149,56 +210,64 @@ Each got a failing test first.
 | A word boundary used Kotlin's whitespace set, which lacks U+0085 | K1 | `aWordBoundaryIsAnyUnicodeWhiteSpace` |
 | A tool was handed an empty root list when `core.workspaceRoots` was empty | K1 | `aSessionWithoutConfiguredRootsIsConfinedToItsWorkingDirectory` |
 | `on-failure` with a configured sandbox ran an exec call unasked while nothing confined it | K3, before it was committed | `onFailureAsksWhileNothingConfinesTheCall` |
+| `apply_patch` moving a file onto an existing one neither archived what was there nor restored it when a later change failed | K3, before it was committed | `applyPatchMoveOntoAnExistingFileKeepsWhatItHeld` |
+| `apply_patch` adding or moving onto a file that is not text replaced it without a word | K3, before it was committed | `applyPatchRefusesToReplaceAFileThatIsNotText` |
+| `apply_patch` with two changes to one file (two spellings of its path, or a delete and a move onto it) wrote it twice | K3, before it was committed | `applyPatchRefusesTwoChangesToOneFile` |
+| `glob` with a query reported the number of files walked, not of paths matched, and said nothing when none matched | archive | `aQueryCountsOnlyThePathsItMatches`, `aQueryThatMatchesNothingSaysSo` |
+| The network filter of the Landlock backend let `socket` and `connect` through when called by their x32 numbers | archive (`seccompiler`) | `landlockFilterCoversTheX32SystemCallNumbers` (Linux) |
+
+Found and not fixed: a wrapper flag that takes a value hides the wrapped command from the shell classifier
+([#128](https://github.com/pyrlyn/cox/issues/128)), as in the archive.
 
 ## Where K3 differs from the archive
 
 | Subject | Archive | Here | Why |
 |---|---|---|---|
 | Failures of `:patch` | `Result<_, ToolError>` | `ToolException` | The convention of every Kotlin module since K1 |
-| `truncate` in `:sanitize` | cut by terminal column width | not ported | Needs a display-width source; see below |
-| Whitespace in `scrub` | Rust `char::is_whitespace` | the same Unicode set, written out | Kotlin's `isWhitespace` differs (U+001C..U+001F, U+0085) and a secret scanner must stop where a reader sees a gap |
+| `truncate` in `:sanitize` | measures width with `unicode-width` | takes the width function as a parameter | No width source with a JVM target; see above |
+| Whitespace in `scrub`, anchors and `edit` | Rust `char::is_whitespace` | the same Unicode set, written out once in `:sanitize` | Kotlin's `isWhitespace` differs (U+001C..U+001F, U+0085) |
 | Order of staged changes | byte order of the path | UTF-16 order | Differs only for paths with characters above U+FFFF |
 | Tokens of `tool_search` | Rust `char::is_alphanumeric` | `isLetterOrDigit` plus letter and other numbers | The same for all text in the Basic Multilingual Plane |
 | Archive ids in `expand` | any case | upper-cased before parsing | The Kotlin `ArchiveId` accepts upper case only |
 | The file tools | free functions over `std::fs` | classes constructed with a `ConfinedFiles` | Common code has no filesystem, and the same tool then runs against the in-memory tree |
+| Input schemas | derived with `schemars` | written by hand | No derive of that kind in Kotlin; the wording of an input error differs with it |
+| `apply_patch` over several files | writes in order, undoes on failure | the same, and a target it replaces is archived and restored too; a repeated target and a target that is not text are refused | The faults above |
+| The regex of `grep` | Rust `regex` | `kotlin.text.Regex` | No port; [#129](https://github.com/pyrlyn/cox/issues/129) |
+| An interrupted `bash` or `ask_user` | returns a `cancelled` result | the coroutine is cancelled; the loop records it | An interrupt is a coroutine cancellation since K1 |
+| A streamed chunk of `bash` | decoded per chunk | the same; the final text is decoded whole | A character split across two chunks shows as U+FFFD on the surface only |
+| Descriptors of the parent in a child | close-on-exec only | every inherited descriptor is closed | Nothing of cox may reach a command |
+| A kernel without Landlock when the Landlock plan runs | the command ran unconfined | the spawn fails | A guard is never skipped in silence |
+| The network test of the sandbox | fetched `example.com` | a listener on `127.0.0.1` | No test reaches outside the machine, and the allowed run proves the listener was reachable |
 | `atomic_write_trusted` | writes the docs cache outside every root | not ported | Its only caller is the docs tool (K8) |
-| Cancelling `ask_user` | the tool watches a cancellation token and returns `Cancelled` | the call is a coroutine and is cancelled; the loop records `cancelled` | An interrupt is a coroutine cancellation since K1 |
 | `Relay.ask` | takes the asking subagent as `source` | no `source` yet | There are no subagents before K8 |
 | A real path of `PATH_MAX` bytes or more on Linux | read in full | refused as an I/O error | `readlink` cannot say a result was cut short, and a cut path must not pass the root check |
 
-## What waits for a decision
+Kept as the archive had it, and worth knowing: a run that ends on its own does not signal its process group, so
+a background job that stays quiet outlives the call (one that keeps writing is killed after half a second);
+Landlock skips a writable path that does not exist; `bwrap` is looked up on `PATH`
+([#130](https://github.com/pyrlyn/cox/issues/130)).
 
-No dependency is added without approval; the decisions are collected in
-[#125](https://github.com/pyrlyn/cox/issues/125). Versions were read from Maven Central
-(`https://repo1.maven.org/maven2/<group>/<artifact>/maven-metadata.xml`) on 2026-12-03; the published targets
-were read from the directory listing of the group.
+## Libraries
 
-| Need | Blocks | Candidate | Alternative |
-|---|---|---|---|
-| Unified diffs and the closest-line ratio | `edit`, `write`, `apply_patch` (their `diff` output and the "closest lines" hint) | `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 (2026-09-20; `macosArm64`, `linuxX64`, `mingwX64`, `jvm`) | A Myers diff of our own, about 150 lines |
-| SHA-256 | `read` and `edit` line anchors (`N:abc→line`) | `org.kotlincrypto.hash:sha2-256` 0.8.0 (2025-09-19; all targets) | A SHA-256 of our own, about 80 lines, checked against the FIPS 180-4 vectors |
-| The bash parse tree and outlines | `bash` risk classification and command splitting, `read` in outline mode | `io.github.tree-sitter:ktreesitter` 0.26.0 (2026-11-19; `macosArm64`, `linuxX64`, `mingwX64`, `jvm`), the official Kotlin binding, with the five grammars built from their C sources | Our own cinterop over vendored tree-sitter C, as rtok-kotlin does |
-| Child processes | `bash`, running a sandbox, the sandbox tests of the archive | `kotlin-kit:process` (capped output, deadline, kills the tree) plus a PTY (`forkpty`, ConPTY) written in `:sandbox` | Everything in `:sandbox` over `platform.posix` and `platform.windows` |
-| Reading and listing files | `read`, `glob`, `grep`, every file tool on Windows | `platform.posix` in `:sandbox` for the confined open and write (no dependency); a directory walk from `kotlin-kit:fs` or `kotlinx-io` 0.9.3 | The walk over `platform.posix` too |
-| Ignore-aware walk, regex search, fuzzy rank | `grep`, `glob` | Our own gitignore matcher on `:glob`, `kotlin.text.Regex`, and a small scorer | none found: there is no Kotlin Multiplatform port of `ignore`, `grep-searcher` or `nucleo` |
-| Terminal display width | `truncate` in `:sanitize` (first used by the TUI in K6) | `displayWidth` of `kotlin-kit:icons` | A width table generated by a script from the Unicode data files |
-| How `pyrlyn/packages` is consumed | every `kotlin-kit` row above | see [dependencies.md](dependencies.md), section 5 | |
+Approved in [#125](https://github.com/pyrlyn/cox/issues/125) and in the build; versions and sources are in
+[toolchain.md](../../toolchain.md) and [dependencies.md](dependencies.md):
 
-Two notes on the regex search: `kotlin.text.Regex` is a different engine on the JVM and on Kotlin/Native, and
-neither is Rust's `regex`, so "ripgrep-equivalent" would hold for common patterns only; the alternative is to run
-`rg` when it is installed and fall back otherwise. That is a product decision, not only a dependency.
+| Need | Library |
+|---|---|
+| Unified diffs and the closest-line hint of `edit` | `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 |
+| SHA-256 of the line anchors | `org.kotlincrypto.hash:sha2` 0.8.0 (the issue named `sha2-256`, which is not the published coordinate) |
+| The bash parse tree and outlines | `io.github.tree-sitter:ktreesitter` 0.26.0, native targets only |
 
-## Not in K3 yet
+## Not in K3
 
-- Running a command: the PTY, the process tree, Seatbelt and bubblewrap applied to a real child, Landlock and
-  seccomp. The profile, the argv and the Landlock plan are built and tested; nothing executes them.
-- The Windows side of `ConfinedFiles` and `PathProbe` (`mingwMain`). The common guard already knows Windows
-  paths (drive letters, UNC, reserved names) and is tested against a Windows-style tree.
-- `read`, `edit`, `apply_patch`, `grep`, `glob`, `bash`, `web_fetch`: each waits for a row of the table above
-  (`web_fetch` for the HTTP engine of K2).
-- The archive tests that need a shell or a running sandbox, and the subagent half of the question test (K8).
-- Nobody constructs the real tools yet: `WriteTool(PosixConfinedFiles)` and `AskUserTool` are wired into a
-  session by the session assembly of K5.
+- `web_fetch`: waits for the HTTP engine ([#120](https://github.com/pyrlyn/cox/issues/120)).
+- Windows ([#126](https://github.com/pyrlyn/cox/issues/126)): the `mingwMain` side of `ConfinedFiles` and
+  `PathProbe`, a command runner, and with it `bash`, which refuses on Windows as it did in the archive. The
+  common guard already knows Windows paths (drive letters, UNC, reserved names) and is tested against a
+  Windows-style tree.
+- A session with these tools ([#127](https://github.com/pyrlyn/cox/issues/127), K5): nobody constructs
+  `BashTool` with `PosixCommandRunner` and `posixBashHost()` or sets `SessionSetup.confines` yet.
+- The subagent half of the question test (K8).
 
 ## How to check
 
@@ -206,5 +275,11 @@ neither is Rust's `regex`, so "ripgrep-equivalent" would hold for common pattern
 mise run check
 ```
 
-Runs the script tests (the fixture import among them), `ktlint`, `detekt`, the module graph check and every
-module's tests on `jvm` and the host's native target.
+Runs the script tests (the fixture and grammar imports among them), `ktlint`, `detekt`, the module graph check
+and every module's tests on `jvm` and the host's native target. On a Mac that covers Seatbelt and the runner; the
+Linux code is compiled and linked there and never run.
+
+CI runs the Linux side twice (`ci/ci.cue`): the `check` job installs bubblewrap and runs everything, and the
+`sandbox-landlock` job removes it and runs the sandbox and tool tests on the Landlock fallback. Each sets
+`COX_EXPECT_SANDBOX`, and `picksTheBackendTheJobExpects` fails when the host picks another backend, so a refused
+bubblewrap cannot pass as Landlock.

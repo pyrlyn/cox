@@ -36,7 +36,7 @@ names are working names and may change in that milestone's design doc.
 | `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
 | `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
-| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links and the confined file access over it: what the tests of every file tool run against | K3 |
+| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
 | `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
@@ -71,10 +71,10 @@ names are working names and may change in that milestone's design doc.
   wires and the model catalog. See [k2-providers.md](k2-providers.md). `:provider-gemini` is not created: the
   archive served Gemini through the Chat wire of `:provider-openai`, and K2 ports that; a native wire is an open
   question.
-- `:glob`, `:sanitize`, `:patch`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3, in progress): the glob matcher,
-  terminal-safe text, the V4A engine, path confinement with the sandbox profiles, and the first tools. The
-  permission engine is in `:core`. See [k3-tools.md](k3-tools.md). `:search` and `:syntax` are not created: they
-  wait for the decisions listed there.
+- `:glob`, `:sanitize`, `:patch`, `:search`, `:syntax`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3): the glob
+  matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
+  confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
+  See [k3-tools.md](k3-tools.md).
 
 Every other row is filled by its milestone.
 
