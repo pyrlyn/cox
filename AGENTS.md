@@ -24,7 +24,8 @@ Tools come from `mise.toml`; run `mise install` once. Nothing is installed or sw
 ```bash
 mise run check                    # everything CI runs: ci:check, scripts:test, ./gradlew check
 mise exec -- ./gradlew check      # compile and link every target, host tests, ktlint, detekt, module graph
-mise exec -- ./gradlew :cli:macosArm64Test    # one module's tests on the host
+mise exec -- ./gradlew :cli:jvmTest           # one module's common tests, no native link: the fast loop
+mise exec -- ./gradlew :cli:macosArm64Test    # one module's tests as native code on the host
 mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
 mise exec -- ktlint --format "modules/**/*.kt"   # fix formatting
 ```
@@ -60,7 +61,10 @@ mise exec -- ktlint --format "modules/**/*.kt"   # fix formatting
   or needs an API key.
 - **Comments** say why, never what.
 - **English everywhere** in the repository: code, comments, docs, commits, pull requests.
-- **Tools through mise.** A version lives only in `mise.toml`. Scripts are Python.
+- **Tools through mise.** A tool version lives only in `mise.toml`; a library version only in
+  `gradle/libs.versions.toml`. Scripts are Python.
+- **No directory named `build` under `src`.** `.gitignore` hides it, so it would be missing from every other
+  checkout; `checkSourcesTracked` fails on it.
 - **Secrets.** Never create, change or print one.
 - **Ten attempts.** If the same error survives ten attempts, stop and describe what was tried.
 

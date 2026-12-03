@@ -67,10 +67,10 @@ Only `:cli` (K0): `cox --version` and `cox --help`. Every other row is filled by
 
 The `cox.module` convention plugin (in `build-logic/`) gives each module:
 
-- the targets `macosArm64`, `linuxX64` and `mingwX64`;
+- the targets `macosArm64`, `linuxX64` and `mingwX64`, and a `jvm` target that only runs tests;
 - explicit API mode, so what a module exposes to others is always written out;
 - warnings as errors;
-- `kotlin.test` for `commonTest`;
+- `kotlin.test` for `commonTest` (JUnit runs it on the JVM);
 - a `check` that compiles main and test code for every target and links every debug executable, so a break on
   another OS shows up on the host you build on.
 

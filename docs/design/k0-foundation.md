@@ -8,10 +8,12 @@ The design of the build, the toolchain, CI and the quality gates. Module boundar
 - One Gradle build. `settings.gradle.kts` includes every directory under `modules/` that has a
   `build.gradle.kts` as the module `:<name>`.
 - `build-logic/` is an included build with two convention plugins: `cox.module` (targets, explicit API, warnings
-  as errors, `kotlin.test`, compile and link every target in `check`) and `cox.root` (the repository-wide checks).
+  as errors, `kotlin.test`, a `jvm` test target, compile and link every target in `check`) and `cox.root` (the repository-wide checks).
 - Targets: `macosArm64`, `linuxX64`, `mingwX64`. A Mac compiles and links all three and runs the macOS tests;
   Linux compiles and links Linux and Windows and runs the Linux tests. Windows tests need a Windows host (K11).
-  The `jvm` test target is added when its test framework is approved.
+- A `jvm` target exists only to run the common tests without a native link (JUnit 6 through
+  `kotlin-test-junit5`). It is never shipped.
+- Library versions live in `gradle/libs.versions.toml`; tool versions do not (see below).
 - The version of cox is `version` in `gradle.properties`. `:cli` generates `BuildInfo.kt` from it, and
   `:cli:smokeTest` runs the linked binary of the host with `--version` to prove it starts and agrees.
 
@@ -35,11 +37,12 @@ To change a version: edit `mise.toml`, run `mise install`; for Gradle also
 | Gate | Task | What fails it |
 |---|---|---|
 | Compiler | `compileKotlin*`, `compileTestKotlin*`, `linkDebugExecutable*` | Any error or warning, on any target |
-| Tests | `allTests` | A failing test on the host target |
+| Tests | `allTests` | A failing test on the host target or on the JVM |
 | Formatting | `ktlint` | Any ktlint finding (`.editorconfig` holds the style) |
 | Static analysis | `detekt` | Any detekt finding. `MagicNumber` allows only `0`, `1` and `-1` outside tests (`config/detekt.yml`) |
 | Module graph | `checkModuleGraph`, `moduleGraphSelfTest` | An edge the table in `modules.md` does not allow, a module without a row, a cycle |
 | Toolchain | `checkToolchainPins` | A Gradle wrapper that differs from `mise.toml` |
+| Sources in git | `checkSourcesTracked` | A file under a `src` directory that `.gitignore` hides, such as a package directory named `build` |
 | Binary | `:cli:smokeTest` | `cox --version` not printing `cox <version>` |
 
 ## CI

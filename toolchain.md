@@ -25,6 +25,9 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | --- | --- | --- | --- |
 | `org.jetbrains.kotlin.multiplatform` 2.5.0 (plugin) | local | https://github.com/JetBrains/kotlin | Kotlin/Native targets and the build and test tasks |
 | `kotlin-test` (version follows the plugin) | local | https://github.com/JetBrains/kotlin/tree/master/libraries/kotlin.test | Unit tests |
+| `kotlin-test-junit5` (version follows the plugin) | local | https://github.com/JetBrains/kotlin/tree/master/libraries/kotlin.test | Runs `kotlin-test` on the JVM test target |
+| `org.junit.jupiter:junit-jupiter-engine` 6.1.3 | local | https://github.com/junit-team/junit-framework | Test engine of the JVM test target; test only |
+| `org.junit.platform:junit-platform-launcher` 6.1.3 | local | https://github.com/junit-team/junit-framework | Lets Gradle start the engine; test only |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
 
 ### GitHub Actions

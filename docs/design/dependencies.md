@@ -1,9 +1,9 @@
 # Dependency approval list
 
-**Status: waiting for Ivan's approval.** No library is added without it; the two exceptions are
+**Status: section 2 was approved by Ivan on 2026-12-03; section 3 is not approved yet.** No library is added
+without approval; the two exceptions are
 [pyrlyn/tessera](https://github.com/pyrlyn/tessera) (terminal UI) and [pyrlyn/kwa](https://github.com/pyrlyn/kwa)
-(WebAssembly plugins), which are required. Until a row in section 2 or 3 is approved, the modules use only the
-Kotlin standard library.
+(WebAssembly plugins), which are required. A row of section 3 is decided in its milestone's design doc and needs its own approval.
 
 Versions checked on Maven Central on 2026-12-03. A dependency is pinned in a Gradle version catalog
 (`gradle/libs.versions.toml`) in the pull request that first uses it, and gets a row in
@@ -21,13 +21,14 @@ The skeleton cannot exist without these. They are listed so the approval covers 
 | Tools from `mise.toml`: JDK (Temurin 25), Gradle, ktlint, detekt, CUE, actionlint, Python, uv | see `mise.toml` | Build, lint, CI generation and scripts; none is linked into cox |
 | GitHub Actions: `actions/checkout`, `jdx/mise-action`, `actions/cache` | pinned by commit in `ci/ci.cue` | Check out, install the pinned tools, cache downloads |
 
-## 2. Needed now
+## 2. Approved
 
-These block the end of K0 (the `jvm` test target) and the start of K1.
+Approved on 2026-12-03. Row 1 is in the build (K0); rows 2 to 4 are added by the K1 pull request that first
+uses them.
 
 | # | Library | Version | Used by | Why this one |
 |---|---|---|---|---|
-| 1 | JUnit, through `kotlin-test-junit5` | JUnit: latest stable 6.x | `jvm` test target of every module | Kotlin's test API needs a test framework on the JVM, so the `jvm` target the plan asks for cannot run a test without it. Test only, never shipped. Until it is approved the build has the three native targets and no `jvm` target |
+| 1 | JUnit, through `kotlin-test-junit5` | JUnit 6.1.3 | `jvm` test target of every module | Kotlin's test API needs a test framework on the JVM, so the `jvm` target the plan asks for cannot run a test without it. Test only, never shipped. `kotlin-test-junit5` is chosen by the Kotlin Gradle plugin; the engine and the launcher are pinned in `gradle/libs.versions.toml` |
 | 2 | `kotlinx-coroutines-core`, and `kotlinx-coroutines-test` for tests | 1.11.0 | `:core`, then every module that does I/O | Decision D2: the core is a pure reducer driven by one coroutine per session; interrupt and resume are coroutine cancellation. JetBrains' own library, all targets |
 | 3 | `kotlinx-serialization-json` and the Kotlin serialization compiler plugin | 1.13.0; the plugin follows Kotlin | `:protocol`, then rollouts, provider wires, `stream-json`, MCP and ACP | Every `Submission` and `Event` is written as a JSON line (rollouts) and read back (resume); provider wires, `stream-json`, MCP and ACP are JSON too. JetBrains' own library, all targets |
 | 4 | `kotlin-snapshot` from [pyrlyn/packages](https://github.com/pyrlyn/packages) | current `main` | Tests from K1 on | Reads insta's `.snap` format, so the archive's 169 snapshots are reused as they are. No dependencies of its own; targets include `mingwX64` and `jvm` |
