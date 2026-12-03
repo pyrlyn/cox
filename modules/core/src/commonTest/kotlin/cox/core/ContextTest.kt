@@ -1,0 +1,252 @@
+package cox.core
+
+import cox.protocol.Attachment
+import cox.protocol.CallId
+import cox.protocol.Content
+import cox.protocol.Effort
+import cox.protocol.Event
+import cox.protocol.ItemId
+import cox.protocol.ItemKind
+import cox.protocol.Job
+import cox.protocol.Level
+import cox.protocol.Message
+import cox.protocol.ModelId
+import cox.protocol.PermissionMode
+import cox.protocol.ProviderId
+import cox.protocol.Request
+import cox.protocol.Role
+import cox.protocol.StopReason
+import cox.protocol.Thinking
+import cox.protocol.Tier
+import cox.protocol.TurnId
+import cox.protocol.Usage
+import cox.tokens.IMAGE_TOKEN_ESTIMATE
+import cox.tokens.estimate
+import kotlinx.coroutines.test.runTest
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The request a provider call sends, and the fold that produces its messages. */
+class ContextTest {
+    private val route =
+        Route(
+            Tier.CODE,
+            ProviderId.Anthropic,
+            ModelId(CODE_MODEL),
+            Effort.MEDIUM,
+            Thinking.ADAPTIVE,
+            maxTokens = MAX_TOKENS,
+        )
+
+    private fun attach(
+        name: String,
+        mediaType: String,
+        bytes: ByteArray,
+    ): Attachment = Attachment(name, mediaType, Base64.encode(bytes))
+
+    private fun user(text: String): Message = Message(Role.USER, listOf(Content.Text(text)))
+
+    private fun assemble(
+        messages: List<Message>,
+        mode: PermissionMode = PermissionMode.DEFAULT,
+    ): Request =
+        Context.assemble(
+            messages,
+            route,
+            STUB_TOOLS.map {
+                it.spec
+            },
+            Surroundings(CWD, date = "2026-12-03", mode = mode),
+        )
+
+    @Test
+    fun theRequestCarriesTheRouteAndFourSystemBlocks() {
+        val request = assemble(listOf(user("hi")), PermissionMode.PLAN)
+
+        assertEquals(Job.Main to route.model, request.job to request.model)
+        assertEquals(
+            Triple(route.effort, route.thinking, route.maxTokens),
+            Triple(request.effort, request.thinking, request.maxTokens),
+        )
+        assertEquals(listOf("echo", "shell", "slow", "touch"), request.tools.map { it.name })
+        assertEquals(listOf(true, true, true, false), request.system.map { it.cache })
+        assertEquals(Context.PROMPT, request.system[1].text)
+        assertEquals("date=2026-12-03\ncwd=$CWD\npermission_mode=Plan\n", request.system.last().text)
+        assertTrue(request.system[0].text.startsWith("[{\"name\":\"echo\""), request.system[0].text)
+    }
+
+    @Test
+    fun everythingThatChangesSitsBehindTheLastSystemBreakpoint() {
+        val first = assemble(listOf(user("one")))
+        val later =
+            assemble(
+                listOf(user("one"), Message(Role.ASSISTANT, listOf(Content.Text("a"))), user("two")),
+                PermissionMode.AUTO,
+            )
+
+        // The cached prefix is byte for byte the same from call to call.
+        assertEquals(first.system.take(STABLE_BLOCKS), later.system.take(STABLE_BLOCKS))
+        assertEquals(listOf(2, 4), first.cacheBreakpoints)
+        assertEquals(listOf(2, 5, 6), later.cacheBreakpoints)
+        assertEquals(listOf(2), assemble(emptyList()).cacheBreakpoints)
+    }
+
+    @Test
+    fun aTextFileJoinsTheMessageAsATaggedBlockAfterTheText() {
+        val notes = attach("notes \"v2\".md", "Text/Markdown", "# hi".encodeToByteArray())
+        val shot = attach("shot.png", "image/PNG", PNG)
+
+        val content = Context.attachedContent("look", listOf(notes, shot))
+
+        assertEquals(
+            listOf(
+                Content.Image("image/png", shot.dataB64),
+                Content.Text("look"),
+                Content.Text(
+                    "<attachment name=\"notes \\\"v2\\\".md\" media_type=\"text/markdown\">\n# hi\n</attachment>",
+                ),
+            ),
+            content,
+        )
+    }
+
+    @Test
+    fun whatCannotBeSentIsHeldBackWithItsReason() {
+        val notes = attach("notes.md", "text/markdown", "# hi".encodeToByteArray())
+        val files =
+            listOf(attach("shot.png", "image/png", PNG), attach("a.bin", "application/octet-stream", NOT_UTF8), notes)
+
+        val (kept, held) = Context.admit(files)
+
+        assertEquals(listOf(notes), kept)
+        assertEquals(
+            listOf(
+                "attachment \"shot.png\" not sent: images are not supported yet",
+                "attachment \"a.bin\" not sent: application/octet-stream is neither " +
+                    "a png/jpeg/gif/webp image nor UTF-8 text",
+            ),
+            held,
+        )
+    }
+
+    @Test
+    fun aHeldAttachmentIsAWarningAndTheTextStillGoes() =
+        runTest {
+            val opened = open(scenario("text_only"))
+            val files =
+                listOf(
+                    attach("a.bin", "application/octet-stream", NOT_UTF8),
+                    attach("n.md", "text/markdown", "x".encodeToByteArray()),
+                )
+            opened.session.submit(userTurn("look", attachments = files))
+
+            val events = opened.session.events.drain()
+            val sent = events.filterIsInstance<Event.ItemStarted>().first().kind as ItemKind.UserMessage
+
+            assertEquals(listOf(files[1]), sent.attachments)
+            assertEquals(1, events.count { it is Event.Notice && it.level == Level.WARN && "a.bin" in it.text })
+            assertEquals(
+                2,
+                opened.session
+                    .history()
+                    .first()
+                    .content.size,
+            )
+            assertEquals(
+                opened.session.history(),
+                History.of(opened.store.rolloutRead(opened.session.id).events).messages,
+            )
+        }
+
+    @Test
+    fun theSplitSumsToTheEstimate() {
+        val result = Content.ToolResult(CallId.new(), "x".repeat(LONG_RESULT), isError = false)
+        val request = assemble(listOf(user("one"), Message(Role.USER, listOf(result))))
+        val total = estimate(request).tokens
+        val cached =
+            Usage(1, 1, cacheReadTokens = CACHED, cacheWriteTokens = 0, estimated = false, costUsd = 0.0, latencyMs = 0)
+
+        val split = Context.breakdown(request, total, window = CODE_WINDOW, lastUsage = cached)
+
+        assertEquals(total, split.system + split.tools + split.instructions + split.history)
+        assertTrue(split.system > 0 && split.tools > 0 && split.instructions > 0, "$split")
+        assertTrue(split.history > split.tools, "the long result dominates: $split")
+        assertEquals(Triple(total, CODE_WINDOW, CACHED), Triple(split.total, split.window, split.cached))
+    }
+
+    @Test
+    fun anImageIsChargedToTheConversation() {
+        val image = Message(Role.USER, listOf(Content.Image("image/png", Base64.encode(PNG))))
+        val without = assemble(listOf(user("one")))
+        val with = assemble(listOf(user("one"), image))
+
+        val before = Context.breakdown(without, estimate(without).tokens, window = null, lastUsage = null)
+        val after = Context.breakdown(with, estimate(with).tokens, window = null, lastUsage = null)
+
+        assertTrue(after.history - before.history >= IMAGE_TOKEN_ESTIMATE, "$before then $after")
+        assertEquals(after.total, after.system + after.tools + after.instructions + after.history)
+        assertEquals(null to 0, after.window to after.cached)
+    }
+
+    @Test
+    fun theFoldPutsEveryEventWhereTheModelWillReadIt() {
+        val user = ItemId.new()
+        val reply = ItemId.new()
+        val shown = ItemId.new()
+        val turn = TurnId.new()
+        val events =
+            listOf(
+                Event.TurnStarted(turn, seq = 3, Job.Main, Tier.CODE, ModelId(CODE_MODEL)),
+                Event.ItemStarted(user, ItemKind.UserMessage("hi", emptyList())),
+                Event.ItemDone(user),
+                Event.ItemStarted(shown, ItemKind.Thinking("", null)),
+                Event.ThinkingDelta(shown, "hm"),
+                Event.ItemDone(shown),
+                Event.ItemStarted(reply, ItemKind.AssistantMessage("")),
+                Event.TextDelta(reply, "hel"),
+                Event.TextDelta(reply, "lo"),
+                Event.Notice(Level.INFO, "not for the model"),
+                Event.ItemDone(reply),
+                Event.TurnDone(turn, StopReason.EndTurn),
+            )
+
+        val history = History.of(events)
+
+        assertEquals(listOf(user("hi"), Message(Role.ASSISTANT, listOf(Content.Text("hello")))), history.messages)
+        assertEquals(3, history.turns)
+        assertEquals(0, history.turnStart)
+        assertEquals(null, history.permissionMode)
+        // A background job's turn is not a turn of the conversation.
+        history.apply(Event.TurnStarted(TurnId.new(), seq = 9, Job.Title, Tier.CHEAP, ModelId("m")))
+        assertEquals(3, history.turns)
+    }
+
+    @Test
+    fun anItemThatNeverFinishedIsNotInTheConversation() {
+        val user = ItemId.new()
+        val reply = ItemId.new()
+        val turn = TurnId.new()
+        val events =
+            listOf(
+                Event.TurnStarted(turn, seq = 1, Job.Main, Tier.CODE, ModelId(CODE_MODEL)),
+                Event.ItemStarted(user, ItemKind.UserMessage("hi", emptyList())),
+                Event.ItemDone(user),
+                Event.ItemStarted(reply, ItemKind.AssistantMessage("")),
+                Event.TextDelta(reply, "half"),
+                Event.TurnDone(turn, StopReason.Error),
+            )
+
+        assertEquals(listOf(user("hi")), History.of(events).messages)
+    }
+
+    private companion object {
+        const val MAX_TOKENS = 1024
+        const val STABLE_BLOCKS = 3
+        const val LONG_RESULT = 4000
+        const val CACHED = 77
+        val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val NOT_UTF8 = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00)
+    }
+}
