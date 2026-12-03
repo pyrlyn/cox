@@ -23,3 +23,9 @@ Thumbs.db
 .env
 .env.*
 *.log
+
+# Agent worktrees
+.rtok/
+
+# Python
+__pycache__/

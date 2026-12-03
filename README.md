@@ -8,9 +8,10 @@ testable agent core with several ways to use it: an interactive terminal UI, hea
 editor integration through ACP, MCP tools for other agents, an app server and native desktop clients.
 
 > [!NOTE]
-> Status: planning. This repository holds the rewrite plan and its task list; no code has landed yet. The previous
-> implementation, in Rust, is archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the
-> behavioural reference.
+> Status: K0 Foundation. The build, toolchain, CI and quality gates are in place and a `cox` binary that answers
+> `--version` builds for macOS, Linux and Windows; the agent itself starts with K1. The previous implementation,
+> in Rust, is archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the behavioural
+> reference.
 
 ## Why a rewrite
 
@@ -39,12 +40,25 @@ can read and control. See [docs/archive-analysis.md](docs/archive-analysis.md).
 | Targets | `macosArm64`, `linuxX64`, `mingwX64` (plus `jvm` for tests) |
 | Build | Gradle (Kotlin DSL) with the wrapper pinned |
 | Tools | mise for every tool version; Python (uv) for scripts and evals |
-| CI | Generated from CUE (no CI configured yet) |
+| CI | Generated from CUE (`ci/*.cue`, `mise run ci:gen`), with a drift check |
 | Quality | detekt, ktlint, no magic numbers, a test for every bug, no network in tests |
 | Terminal UI | [pyrlyn/tessera](https://github.com/pyrlyn/tessera) is required; cox `:tui` is built on it |
 | Native interop | cinterop for SQLite, tree-sitter, sandbox and terminal APIs; a Kotlin/Native framework and C ABI for desktop clients |
 
 No library is added without approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the Terminal UI, which is required; the plan lists the other candidates.
+
+## Build
+
+Tools are pinned in `mise.toml`; run `mise install` once.
+
+```bash
+mise run check                                             # everything CI runs
+mise exec -- ./gradlew check                               # compile and link every target, tests, lint
+modules/cli/build/bin/macosArm64/debugExecutable/cox.kexe --version
+```
+
+How the build, the toolchain and CI fit together is in [docs/design/k0-foundation.md](docs/design/k0-foundation.md);
+module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
 
 ## Plan
 

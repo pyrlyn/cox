@@ -1,0 +1,39 @@
+# Toolchain
+
+Programs and packages cox actually uses. A tool or package gets a row in the pull request that starts using
+it; versions live in `mise.toml` and are repeated here only to say what was current.
+
+## Programs
+
+| Program | How to install | Why here | Source |
+| --- | --- | --- | --- |
+| JDK 25 (Temurin) | mise | Runs Gradle and the Kotlin compiler; never shipped | https://github.com/adoptium/temurin-build |
+| Kotlin 2.5.0 | mise pins the version; the Kotlin Gradle plugin downloads the Kotlin/Native compiler into `~/.konan` | Compiles every module to native code | https://github.com/JetBrains/kotlin |
+| Gradle 9.9.3 | The committed wrapper (`./gradlew`); mise holds the pin and regenerates the wrapper | Build and test runner | https://github.com/gradle/gradle |
+| ktlint 1.8.0 | mise | Formatting check in `./gradlew check` | https://github.com/ktlint/ktlint |
+| detekt 1.23.8 | mise (GitHub release) | Static analysis in `./gradlew check`, `MagicNumber` on | https://github.com/detekt/detekt |
+| CUE 0.18.0 | mise | Generates the CI workflows from `ci/*.cue` | https://github.com/cue-lang/cue |
+| actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
+| Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
+| uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |
+
+## Packages
+
+### Gradle
+
+| Package | Where | Source | Why here |
+| --- | --- | --- | --- |
+| `org.jetbrains.kotlin.multiplatform` 2.5.0 (plugin) | local | https://github.com/JetBrains/kotlin | Kotlin/Native targets and the build and test tasks |
+| `kotlin-test` (version follows the plugin) | local | https://github.com/JetBrains/kotlin/tree/master/libraries/kotlin.test | Unit tests |
+| `kotlin-test-junit5` (version follows the plugin) | local | https://github.com/JetBrains/kotlin/tree/master/libraries/kotlin.test | Runs `kotlin-test` on the JVM test target |
+| `org.junit.jupiter:junit-jupiter-engine` 6.1.3 | local | https://github.com/junit-team/junit-framework | Test engine of the JVM test target; test only |
+| `org.junit.platform:junit-platform-launcher` 6.1.3 | local | https://github.com/junit-team/junit-framework | Lets Gradle start the engine; test only |
+| `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
+
+### GitHub Actions
+
+| Package | Where | Source | Why here |
+| --- | --- | --- | --- |
+| `actions/checkout` v7.0.1 | CI | https://github.com/actions/checkout | Checks the repository out |
+| `jdx/mise-action` v5.5.0 | CI | https://github.com/jdx/mise-action | Installs the tools pinned in `mise.toml` |
+| `actions/cache` v6.1.0 | CI | https://github.com/actions/cache | Caches the Kotlin/Native compiler and Gradle downloads |

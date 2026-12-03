@@ -1,0 +1,78 @@
+# Modules
+
+cox is one Gradle build of Kotlin Multiplatform modules under `modules/`; a directory there with a
+`build.gradle.kts` is the module `:<name>`. This page gives each module its one-line reason and says what it may
+depend on. It maps the archive's 37 crates as [plan.md](../plan.md#32-rust-crates-to-kmp-modules) describes.
+
+## The rule
+
+- A module's main code may depend only on the modules its row allows. Test code is not restricted.
+- `:protocol` depends on nothing. `:core` reaches the outside world only through interfaces declared in
+  `:protocol`; if `:core` is about to open a socket, a file or a process, the code is in the wrong module.
+- `:cli` wires everything together, so nothing may depend on it.
+- The allowed graph has no cycles.
+
+`./gradlew checkModuleGraph` (part of `check`) reads the table below and fails on any other edge, on a module
+without a row and on a cycle. **The table is the only copy of the rules**: to add an edge, change the row in the
+same pull request that needs it and say why in the description.
+
+A row is a plan, not a promise that the module exists. Modules are created by the milestone that fills them;
+names are working names and may change in that milestone's design doc.
+
+## Table
+
+| Module | May depend on | Why it exists | Milestone |
+|---|---|---|---|
+| `:protocol` | - | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
+| `:core` | `:protocol`, `:models` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
+| `:models` | `:protocol` | The model catalog: context windows, prices, capabilities. Pure data | K2 |
+| `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
+| `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
+| `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
+| `:render` | `:protocol`, `:sanitize` | UI-neutral rendering model for markdown and diffs | K6 |
+| `:patch` | - | The V4A patch engine: parse and stage, no filesystem | K3 |
+| `:search` | - | The grep and glob engine: ignore-aware walk, match and rank | K3 |
+| `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
+| `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
+| `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
+| `:provider` | `:protocol`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
+| `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
+| `:provider-openai` | `:protocol`, `:models`, `:provider` | The OpenAI Responses and Chat Completions wires | K2 |
+| `:provider-gemini` | `:protocol`, `:models`, `:provider` | The Gemini wire | K2 |
+| `:provider-testkit` | `:protocol`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
+| `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
+| `:memory` | `:protocol`, `:store` | Cross-session memory; vector memory behind a measured gate | K4 |
+| `:mcp` | `:protocol` | MCP client and server over stdio and HTTP, OAuth, elicitation | K5 |
+| `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
+| `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads); pure so guest SDKs can build on it | K7 |
+| `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize` | The WebAssembly plugin host on kwa; the only module that depends on kwa | K7 |
+| `:target` | - | Run targets over ssh, Docker, Lima and Colima: the argv rules are a trust guard with one owner | K5 |
+| `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
+| `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
+| `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage | K5 |
+| `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
+| `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
+| `:acp` | `:protocol`, `:app`, `:session` | Agent Client Protocol server for Zed and JetBrains | K5 |
+| `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
+| `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
+| `:weft` | - | Weft UI model and agent control API. Deferred with K9 | K9 |
+| `:cli` | any module | The `cox` executable: command surface and dispatch, nothing else | K0 |
+
+## What exists today
+
+Only `:cli` (K0): `cox --version` and `cox --help`. Every other row is filled by its milestone.
+
+## Conventions every module gets
+
+The `cox.module` convention plugin (in `build-logic/`) gives each module:
+
+- the targets `macosArm64`, `linuxX64` and `mingwX64`, and a `jvm` target that only runs tests;
+- explicit API mode, so what a module exposes to others is always written out;
+- warnings as errors;
+- `kotlin.test` for `commonTest` (JUnit runs it on the JVM);
+- a `check` that compiles main and test code for every target and links every debug executable, so a break on
+  another OS shows up on the host you build on.
+
+Platform code goes in `appleMain`, `linuxMain` and `mingwMain`; a shared `posixMain` (macOS plus Linux) is added
+by the first module that needs it.

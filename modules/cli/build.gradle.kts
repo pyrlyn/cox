@@ -1,0 +1,51 @@
+// The `cox` executable: the command surface and nothing else.
+import cox.buildlogic.GenerateBuildInfo
+import cox.buildlogic.SmokeTest
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.konan.target.HostManager
+
+plugins {
+    id("cox.module")
+}
+
+val generateBuildInfo =
+    tasks.register<GenerateBuildInfo>("generateBuildInfo") {
+        packageName.set("cox.cli")
+        version.set(project.version.toString())
+        outputDirectory.set(layout.buildDirectory.dir("generated/buildInfo/commonMain/kotlin"))
+    }
+
+kotlin {
+    targets.withType<KotlinNativeTarget>().configureEach {
+        binaries.executable {
+            baseName = "cox"
+            entryPoint = "cox.cli.main"
+        }
+    }
+
+    sourceSets.commonMain {
+        kotlin.srcDir(generateBuildInfo.map { it.outputDirectory })
+    }
+}
+
+// End to end: the binary linked for this host must start and report the version of the build.
+val hostExecutable =
+    kotlin.targets
+        .withType<KotlinNativeTarget>()
+        .single { it.konanTarget == HostManager.host }
+        .binaries
+        .getExecutable(NativeBuildType.DEBUG)
+
+val smokeTest =
+    tasks.register<SmokeTest>("smokeTest") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Runs the linked cox executable of the host target with --version."
+        executable.fileProvider(hostExecutable.linkTaskProvider.map { it.outputFile.get() })
+        arguments.set(listOf("--version"))
+        expectedOutput.set("cox ${project.version}\n")
+    }
+
+tasks.named("check") {
+    dependsOn(smokeTest)
+}

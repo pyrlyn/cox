@@ -1,0 +1,45 @@
+# Tool versions for cox. This file is the only place a tool version lives:
+# - the Gradle build reads the Kotlin version from here (build-logic/build.gradle.kts);
+# - `./gradlew check` fails when the Gradle wrapper differs from the `gradle` pin (checkToolchainPins);
+# - ktlint and detekt are the command-line tools pinned here, run by `./gradlew check`.
+#
+# Run `mise install` once in this folder, then either activate mise in your shell or prefix
+# commands with `mise exec --`, e.g. `mise exec -- ./gradlew check`.
+
+min_version = "2026.12.1"
+
+[tools]
+java = "temurin-25" # runs Gradle and the Kotlin compiler; never shipped
+kotlin = "2.5.0" # the Kotlin version of the whole build (Gradle plugin, Kotlin/Native compiler)
+gradle = "9.9.3" # regenerates the wrapper (`gradle wrapper`); builds go through ./gradlew
+ktlint = "1.8.0" # formatting check, `./gradlew ktlint`
+"github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" } # static analysis with MagicNumber on, `./gradlew detekt`
+cue = "0.18.0" # the CI workflows are generated from ci/*.cue
+actionlint = "1.7.12" # lints the generated workflows in `mise run ci:check`
+python = "3.15.2" # scripts/ (standard library only)
+uv = "0.13.9" # runs the Python scripts and their tests
+
+[settings]
+# `mise run` must not auto-install tools from the global config before a task.
+task.run_auto_install = false
+
+[tasks."ci:gen"]
+description = "Regenerate .github/workflows/*.yml from ci/*.cue"
+run = "uv run --no-project scripts/ci_gen.py"
+dir = "{{config_root}}"
+
+[tasks."ci:check"]
+description = "Fail when .github/workflows/*.yml differs from ci/*.cue, then lint the workflows"
+run = ["uv run --no-project scripts/ci_gen.py --check", "actionlint"]
+dir = "{{config_root}}"
+
+[tasks."scripts:test"]
+description = "Unit tests of the Python scripts (standard library unittest, no network)"
+run = "uv run --no-project python -m unittest discover --start-directory scripts --pattern 'test_*.py'"
+dir = "{{config_root}}"
+
+[tasks.check]
+description = "Everything CI runs: generated CI drift, script tests, then ./gradlew check"
+depends = ["ci:check", "scripts:test"]
+run = "./gradlew check --console=plain"
+dir = "{{config_root}}"
