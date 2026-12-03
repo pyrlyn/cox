@@ -167,19 +167,76 @@ public data class ProviderModel(
     public val contextWindow: Int = 0,
     /** The effort levels it accepts; empty means any. */
     public val efforts: List<Effort> = emptyList(),
+    /** What a person calls the model; a reader shows the id when this is not set. */
+    public val displayName: String? = null,
+    /**
+     * Whether the model takes the Chat Completions `reasoning_effort` field. Not set means not declared, and a
+     * chat section then sends no effort at all: the field is opt-in per model, not per wire.
+     */
+    public val reasoningEffort: Boolean? = null,
+    /**
+     * Whether the model takes image input. Read by a chat section, where one server hosts vision and text-only
+     * models: not set means not declared, and an attached image is then held back with a notice.
+     */
+    public val images: Boolean? = null,
 )
 
-/** One provider section, as far as routing reads it. */
+/** Where a section's API lives and how patiently it is called. */
+public data class Transport(
+    /** API base URL. */
+    public val baseUrl: String,
+    /** The environment variable holding the key; the keyring entry `cox/<section>` is the fallback. */
+    public val apiKeyEnv: String,
+    /** The longest silence on an open connection, in seconds: a gap between bytes, not a cap on the whole call. */
+    public val timeoutS: Int,
+    /** Attempts after the first for a failure worth retrying. */
+    public val maxRetries: Int,
+)
+
+/**
+ * One provider section. Every section has the same shape; a key a section's wire does not read is ignored.
+ */
 public data class ProviderSection(
     /** The model every tier pointed at this section sends, when not empty. */
     public val model: String = "",
     /** The models the section lists. */
     public val models: List<ProviderModel> = emptyList(),
-)
+    /** API base URL, without the path of a call. */
+    public val baseUrl: String = "",
+    /** The environment variable holding the key; empty means the section needs none. */
+    public val apiKeyEnv: String = "",
+    /** The API shape an OpenAI-shaped section speaks: [API_RESPONSES] or [API_CHAT]. */
+    public val api: String = API_CHAT,
+    /** The context window of a model the section does not list; 0 means the section does not say. */
+    public val contextWindow: Int = DEFAULT_CONTEXT_WINDOW,
+    public val timeoutS: Int = DEFAULT_TIMEOUT_S,
+    public val maxRetries: Int = DEFAULT_MAX_RETRIES,
+    /** Anthropic only: the prompt cache lifetime, `5m` or `1h`. */
+    public val cacheTtl: String = DEFAULT_CACHE_TTL,
+    /** Anthropic only: whether to ask for the server-side model fallback. */
+    public val fallbacks: Boolean = false,
+    /** LM Studio only: load the model at session start when the server has it downloaded but not loaded. */
+    public val load: Boolean = false,
+) {
+    /** The section's transport knobs as one value. */
+    public fun transport(): Transport = Transport(baseUrl.trimEnd('/'), apiKeyEnv, timeoutS, maxRetries)
+
+    public companion object {
+        public const val API_RESPONSES: String = "responses"
+        public const val API_CHAT: String = "chat"
+        public const val DEFAULT_CONTEXT_WINDOW: Int = 32_768
+        public const val DEFAULT_TIMEOUT_S: Int = 120
+
+        /** A local model can spend minutes on the prompt before its first byte. */
+        public const val LOCAL_TIMEOUT_S: Int = 600
+        public const val DEFAULT_MAX_RETRIES: Int = 4
+        public const val DEFAULT_CACHE_TTL: String = "5m"
+    }
+}
 
 /** The provider sections, by name. */
 public data class Providers(
-    /** Every section: the built-in ones and any OpenAI-compatible section the user added. */
+    /** The sections the configuration names: built-in ones it changes and any OpenAI-compatible one it adds. */
     public val sections: Map<String, ProviderSection> = emptyMap(),
     /** Sections served by a plugin; a name here wins over a built-in section of the same name. */
     public val abi: Set<String> = emptySet(),
@@ -187,11 +244,58 @@ public data class Providers(
     /** The models the section [name] lists; empty for a section that does not exist. */
     public fun modelsFor(name: String): List<ProviderModel> = sections[name]?.models.orEmpty()
 
+    /** The section [name]: as configured, else as built in; `null` for a name nobody defined. */
+    public fun section(name: String): ProviderSection? = sections[name] ?: BUILTIN[name]
+
     public companion object {
         public const val ANTHROPIC: String = "anthropic"
         public const val OPENAI: String = "openai"
         public const val LOCAL: String = "local"
         public const val LMSTUDIO: String = "lmstudio"
         public const val TYPESAFE: String = "typesafe"
+
+        private const val TYPESAFE_TIMEOUT_S = 30
+        private const val TYPESAFE_MAX_RETRIES = 2
+
+        /** The sections cox knows without any configuration. */
+        public val BUILTIN: Map<String, ProviderSection> =
+            mapOf(
+                ANTHROPIC to
+                    ProviderSection(
+                        baseUrl = "https://api.anthropic.com",
+                        apiKeyEnv = "ANTHROPIC_API_KEY",
+                        contextWindow = 0,
+                        fallbacks = true,
+                    ),
+                OPENAI to
+                    ProviderSection(
+                        baseUrl = "https://api.openai.com/v1",
+                        apiKeyEnv = "OPENAI_API_KEY",
+                        api = ProviderSection.API_RESPONSES,
+                        contextWindow = 0,
+                    ),
+                LOCAL to
+                    ProviderSection(
+                        model = "qwen3-coder",
+                        baseUrl = "http://localhost:11434/v1",
+                        timeoutS = ProviderSection.LOCAL_TIMEOUT_S,
+                    ),
+                LMSTUDIO to
+                    ProviderSection(
+                        baseUrl = "http://localhost:1234",
+                        apiKeyEnv = "LM_API_TOKEN",
+                        contextWindow = 0,
+                        timeoutS = ProviderSection.LOCAL_TIMEOUT_S,
+                    ),
+                TYPESAFE to
+                    ProviderSection(
+                        model = "jev-latest",
+                        baseUrl = "https://api.typesafe.ai",
+                        apiKeyEnv = "TYPESAFE_API_KEY",
+                        contextWindow = 0,
+                        timeoutS = TYPESAFE_TIMEOUT_S,
+                        maxRetries = TYPESAFE_MAX_RETRIES,
+                    ),
+            )
     }
 }
