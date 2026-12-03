@@ -141,8 +141,12 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
 
 
 # Golden corpora copied whole, because a case is a directory tree: (directory in the archive, directory here).
-# fixtures/v4a holds, per case, a patch, the tree before it and the tree it must produce.
-TREE_COPIES: tuple[tuple[Path, Path], ...] = ((Path("fixtures/v4a"), Path("fixtures/v4a")),)
+# fixtures/v4a holds, per case, a patch, the tree before it and the tree it must produce; fixtures/outline the
+# source files whose outlines `read` is held to.
+TREE_COPIES: tuple[tuple[Path, Path], ...] = (
+    (Path("fixtures/v4a"), Path("fixtures/v4a")),
+    (Path("fixtures/outline"), Path("fixtures/outline")),
+)
 
 
 def to_json(toml_text: str) -> str:
