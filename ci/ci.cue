@@ -12,8 +12,8 @@ _actions: {
 // Minutes after which a hung job is cancelled.
 _timeoutMinutes: 45
 
-// Every tool version lives in mise.toml, so it keys every cache.
-_toolchainHash: "${{ hashFiles('mise.toml', 'gradle/wrapper/gradle-wrapper.properties') }}"
+// Tool versions live in mise.toml and library versions in the catalog, so together they key every cache.
+_toolchainHash: "${{ hashFiles('mise.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}"
 
 workflows: ci: {
 	name: "ci"
