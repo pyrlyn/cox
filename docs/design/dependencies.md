@@ -1,0 +1,78 @@
+# Dependency approval list
+
+**Status: waiting for Ivan's approval.** No library is added without it; the two exceptions are
+[pyrlyn/tessera](https://github.com/pyrlyn/tessera) (terminal UI) and [pyrlyn/kwa](https://github.com/pyrlyn/kwa)
+(WebAssembly plugins), which are required. Until a row in section 2 or 3 is approved, the modules use only the
+Kotlin standard library.
+
+Versions checked on Maven Central on 2026-12-03. A dependency is pinned in a Gradle version catalog
+(`gradle/libs.versions.toml`) in the pull request that first uses it, and gets a row in
+[toolchain.md](../../toolchain.md).
+
+## 1. Already in the build (K0)
+
+The skeleton cannot exist without these. They are listed so the approval covers them too.
+
+| What | Version | Why |
+|---|---|---|
+| Kotlin Gradle plugin (`org.jetbrains.kotlin.multiplatform`) | 2.5.0, from the `kotlin` pin in `mise.toml` | The Kotlin Multiplatform build itself, and the Kotlin/Native compiler it downloads |
+| `kotlin-test` | follows the plugin | Kotlin's own test API for `commonTest`; ships with Kotlin |
+| Gradle `kotlin-dsl` plugin | bundled with Gradle 9.9.3 | Compiles the convention plugins in `build-logic/` |
+| Tools from `mise.toml`: JDK (Temurin 25), Gradle, ktlint, detekt, CUE, actionlint, Python, uv | see `mise.toml` | Build, lint, CI generation and scripts; none is linked into cox |
+| GitHub Actions: `actions/checkout`, `jdx/mise-action`, `actions/cache` | pinned by commit in `ci/ci.cue` | Check out, install the pinned tools, cache downloads |
+
+## 2. Needed now
+
+These block the end of K0 (the `jvm` test target) and the start of K1.
+
+| # | Library | Version | Used by | Why this one |
+|---|---|---|---|---|
+| 1 | JUnit, through `kotlin-test-junit5` | JUnit: latest stable 6.x | `jvm` test target of every module | Kotlin's test API needs a test framework on the JVM, so the `jvm` target the plan asks for cannot run a test without it. Test only, never shipped. Until it is approved the build has the three native targets and no `jvm` target |
+| 2 | `kotlinx-coroutines-core`, and `kotlinx-coroutines-test` for tests | 1.11.0 | `:core`, then every module that does I/O | Decision D2: the core is a pure reducer driven by one coroutine per session; interrupt and resume are coroutine cancellation. JetBrains' own library, all targets |
+| 3 | `kotlinx-serialization-json` and the Kotlin serialization compiler plugin | 1.13.0; the plugin follows Kotlin | `:protocol`, then rollouts, provider wires, `stream-json`, MCP and ACP | Every `Submission` and `Event` is written as a JSON line (rollouts) and read back (resume); provider wires, `stream-json`, MCP and ACP are JSON too. JetBrains' own library, all targets |
+| 4 | `kotlin-snapshot` from [pyrlyn/packages](https://github.com/pyrlyn/packages) | current `main` | Tests from K1 on | Reads insta's `.snap` format, so the archive's 169 snapshots are reused as they are. No dependencies of its own; targets include `mingwX64` and `jvm` |
+
+## 3. Needed later
+
+Decided at the milestone's design doc; listed now so nothing arrives as a surprise. Preference order, from the
+plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third parties.
+
+| Milestone | Need | Candidate | Notes |
+|---|---|---|---|
+| K1 | Files (rollouts, scenario fixtures) | `kotlin-kit:fs` | Crash-safe writes over POSIX and Win32 through cinterop, no third-party dependency. Alternative: `kotlinx-io` 0.9.3 |
+| K2 | HTTP and SSE | `kotlin-kit:http` with `kotlin-kit:http-ktor` | Brings the Ktor client 3.6.2 (Darwin, Curl and WinHttp engines) and with it `kotlinx-io`; the Curl engine needs libcurl on Linux |
+| K3 | Child processes and PTY | `kotlin-kit:process`, plus cinterop in `:sandbox` | `forkpty`, ConPTY and job objects have no library; they are cinterop definitions in this repository |
+| K3 | Outlines and the bash risk parser | tree-sitter with five grammars (bash, rust, typescript, python, go) | Vendored C sources through cinterop, as rtok-kotlin does |
+| K4 | SQLite with FTS5 | `kotlin-kit:db` with `db-room` (macOS, Linux) and `db-native` (Windows) | `db-room` brings `androidx.sqlite` with bundled SQLite; `db-native` builds SQLite with Conan for `mingwX64`. FTS5 support has to be confirmed in both before K4 starts |
+| K5 | Command line | `kotlin-kit:cli` | clap 4.6 semantics with byte-identical help, errors, completions and man pages, which is what the archive's `trycmd` fixtures pin |
+| K5 | Config and front matter | `kotlin-kit:toml`, `toml-aot`, `yaml-aot`, `semver` | `toml` builds on `kotlinx-serialization-json` (row 3); `toml-aot` keeps comments for `cox config set` |
+| K5 | MCP | rtok-kotlin's MCP code, or the official MCP Kotlin SDK | The plan prefers sharing rtok-kotlin's code; the SDK would bring Ktor server pieces. Decided in the K5 design doc |
+| K6 | Terminal UI | tessera | Required. It has no `mingwX64` target yet, so `:tui` builds for macOS and Linux until tessera gains one |
+| K6 | Markdown parsing for `:render` | `org.jetbrains:markdown` 0.7.18 | JetBrains' multiplatform parser. Alternative: a small parser of our own for the subset the archive rendered |
+| K7 | WebAssembly plugins | kwa | Required. It decodes and validates but does not execute yet; K7 opens with a readiness check |
+| K8 | Token counts | Estimates only, or vendored tokenizer data | The archive used `tiktoken-rs`; there is no maintained Kotlin/Native port. Decided with the K8 bench |
+| K10 | Voice input | whisper.cpp | C++ through cinterop, off by default as in the archive |
+| K11 | Telemetry | none | OTLP/HTTP is written by hand over the HTTP client; no SDK |
+
+## 4. Not proposed
+
+| What | Why not |
+|---|---|
+| detekt and ktlint Gradle plugins, or `shared-settings` from pyrlyn/packages | The command-line tools pinned in `mise.toml` do the same job and keep every tool version in one file. `shared-settings` stays an option if cox should lint exactly like the other pyrlyn builds |
+| An LLM framework or a provider SDK | Decision D3: cox keeps its own thin provider layer |
+| A second WebAssembly engine or terminal toolkit | kwa and tessera are required |
+| Kotest, MockK | `kotlin.test`, scripted providers and hand-written fakes are enough |
+
+## 5. Open question: how the pyrlyn builds are consumed
+
+tessera, kwa and the packages in `pyrlyn/packages` are not published anywhere; `pyrlyn/packages` is consumed as a
+Gradle included build found in a `packages/` directory above the project. For cox that means CI has to check
+those repositories out too. Options:
+
+1. Included builds found above the project, as the other pyrlyn builds do, with CI checking each repository out
+   at a commit recorded in one file of this repository. No new infrastructure; reproducible through the pins.
+2. Git submodules under `third_party/`, pinned by commit. Self-contained clones; submodule upkeep.
+3. Publishing the libraries (GitHub Packages or Maven Central) and depending on versions. The cleanest for
+   users, and the most work.
+
+Recommendation: option 1 now, option 3 before the first release (K11).
