@@ -1,0 +1,12 @@
+{
+  "turn": [
+    {
+      "tool_calls": [
+        {
+          "name": "slow",
+          "input": {}
+        }
+      ]
+    }
+  ]
+}

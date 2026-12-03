@@ -1,0 +1,77 @@
+---
+source: crates/cox-core/tests/it/turn.rs
+expression: value
+---
+[
+  {
+    "type": "session_started",
+    "session": "<id>",
+    "config_digest": "",
+    "cwd": "/tmp/cox-turn"
+  },
+  {
+    "type": "turn_started",
+    "turn": "<id>",
+    "seq": 1,
+    "job": "main",
+    "tier": "code",
+    "model": "claude-sonnet-5"
+  },
+  {
+    "type": "item_started",
+    "item": "<id>",
+    "kind": {
+      "type": "user_message",
+      "text": "provider_error",
+      "attachments": []
+    }
+  },
+  {
+    "type": "item_done",
+    "item": "<id>"
+  },
+  {
+    "type": "context_breakdown",
+    "turn": "<id>",
+    "breakdown": {
+      "window": 1000000,
+      "total": 0,
+      "system": 0,
+      "tools": 0,
+      "instructions": 0,
+      "history": 0,
+      "cached": 0
+    }
+  },
+  {
+    "type": "item_started",
+    "item": "<id>",
+    "kind": {
+      "type": "assistant_message",
+      "text": ""
+    }
+  },
+  {
+    "type": "text_delta",
+    "item": "<id>",
+    "text": "partial"
+  },
+  {
+    "type": "error",
+    "error": {
+      "type": "provider",
+      "error": {
+        "type": "bad_request",
+        "message": "boom"
+      }
+    },
+    "fatal": false
+  },
+  {
+    "type": "turn_done",
+    "turn": "<id>",
+    "stop": {
+      "type": "error"
+    }
+  }
+]

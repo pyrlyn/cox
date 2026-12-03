@@ -1,0 +1,29 @@
+{
+  "turn": [
+    {
+      "text": "first write",
+      "tool_calls": [
+        {
+          "name": "touch",
+          "input": {
+            "path": "a"
+          }
+        }
+      ]
+    },
+    {
+      "text": "second write to the same subject",
+      "tool_calls": [
+        {
+          "name": "touch",
+          "input": {
+            "path": "a"
+          }
+        }
+      ]
+    },
+    {
+      "text": "done"
+    }
+  ]
+}

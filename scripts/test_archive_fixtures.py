@@ -1,0 +1,129 @@
+"""Tests of archive_fixtures.py. Every test works in a temporary directory."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import archive_fixtures  # noqa: E402
+
+SCENARIO = """\
+# a comment the JSON twin does not keep
+[[turn]]
+text = "echoing"
+tool_calls = [{ name = "echo", input = { text = "hi" } }]
+
+[[turn]]
+text = "done"
+"""
+
+REQUEST = '{ "request": {}, "input_tokens": 12 }\n'
+
+
+class ToJsonTest(unittest.TestCase):
+    def test_keeps_turn_order_and_nested_input(self) -> None:
+        turns = json.loads(archive_fixtures.to_json(SCENARIO))["turn"]
+
+        self.assertEqual(["echoing", "done"], [turn["text"] for turn in turns])
+        self.assertEqual([{"name": "echo", "input": {"text": "hi"}}], turns[0]["tool_calls"])
+
+    def test_keeps_text_outside_ascii(self) -> None:
+        self.assertIn("привет", archive_fixtures.to_json('[[turn]]\ntext = "привет"\n'))
+
+    def test_ends_with_one_newline(self) -> None:
+        self.assertTrue(archive_fixtures.to_json(SCENARIO).endswith("}\n"))
+
+
+class DriftTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.directory / "one_tool.toml").write_text(SCENARIO, encoding="utf-8")
+
+    def test_generated_directory_has_no_drift(self) -> None:
+        self.assertEqual(["one_tool.json"], archive_fixtures.generate(self.directory))
+
+        self.assertEqual([], archive_fixtures.drift(self.directory))
+        self.assertEqual([], archive_fixtures.generate(self.directory))
+
+    def test_missing_json_is_drift(self) -> None:
+        self.assertEqual(["one_tool.json: missing"], archive_fixtures.drift(self.directory))
+
+    def test_edited_json_is_drift(self) -> None:
+        archive_fixtures.generate(self.directory)
+        (self.directory / "one_tool.json").write_text("{}\n", encoding="utf-8")
+
+        self.assertEqual(["one_tool.json: differs from its .toml"], archive_fixtures.drift(self.directory))
+
+    def test_json_without_toml_is_drift(self) -> None:
+        archive_fixtures.generate(self.directory)
+        (self.directory / "stray.json").write_text("{}\n", encoding="utf-8")
+
+        self.assertEqual(["stray.json: no .toml to generate it from"], archive_fixtures.drift(self.directory))
+
+
+class ImportTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.archive = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.target = Path(self.enterContext(tempfile.TemporaryDirectory())) / "scenarios"
+        source = self.archive / archive_fixtures.ARCHIVE_SCENARIOS
+        source.mkdir(parents=True)
+        for name in archive_fixtures.SCENARIO_NAMES:
+            (source / f"{name}.toml").write_text(SCENARIO, encoding="utf-8")
+        for name in archive_fixtures.SNAPSHOT_NAMES:
+            (source / f"{name}{archive_fixtures.SNAPSHOT_SUFFIX}").write_text("---\n---\n[]\n", encoding="utf-8")
+        (source / "not_listed.toml").write_text(SCENARIO, encoding="utf-8")
+
+    def test_copies_only_the_listed_files_byte_for_byte(self) -> None:
+        copied = archive_fixtures.import_from(self.archive, self.target)
+
+        self.assertEqual(sorted(copied), sorted(path.name for path in self.target.iterdir()))
+        self.assertNotIn("not_listed.toml", copied)
+        self.assertEqual(SCENARIO, (self.target / "one_tool.toml").read_text(encoding="utf-8"))
+
+    def test_a_listed_file_missing_from_the_archive_stops_the_import(self) -> None:
+        (self.archive / archive_fixtures.ARCHIVE_SCENARIOS / "one_tool.toml").unlink()
+
+        with self.assertRaises(SystemExit) as raised:
+            archive_fixtures.import_from(self.archive, self.target)
+
+        self.assertIn("one_tool.toml", str(raised.exception))
+
+
+class ImportCountTokensTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.archive = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.target = Path(self.enterContext(tempfile.TemporaryDirectory())) / "count_tokens"
+        source = self.archive / archive_fixtures.ARCHIVE_COUNT_TOKENS
+        source.mkdir(parents=True)
+        for name in archive_fixtures.COUNT_TOKENS_NAMES:
+            (source / f"{name}.json").write_text(REQUEST, encoding="utf-8")
+        (source / "06_not_listed.json").write_text(REQUEST, encoding="utf-8")
+
+    def test_copies_only_the_listed_requests_byte_for_byte(self) -> None:
+        copied = archive_fixtures.import_count_tokens(self.archive, self.target)
+
+        self.assertEqual(sorted(copied), sorted(path.name for path in self.target.iterdir()))
+        self.assertEqual(REQUEST, (self.target / "01_short_text.json").read_text(encoding="utf-8"))
+
+    def test_a_missing_request_stops_the_import_before_anything_is_copied(self) -> None:
+        (self.archive / archive_fixtures.ARCHIVE_COUNT_TOKENS / "05_unicode.json").unlink()
+
+        with self.assertRaises(SystemExit) as raised:
+            archive_fixtures.import_count_tokens(self.archive, self.target)
+
+        self.assertIn("05_unicode.json", str(raised.exception))
+        self.assertFalse(self.target.exists())
+
+
+class ListsTest(unittest.TestCase):
+    def test_every_snapshot_has_a_scenario(self) -> None:
+        self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
+
+
+if __name__ == "__main__":
+    unittest.main()

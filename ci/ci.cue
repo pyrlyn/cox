@@ -63,6 +63,10 @@ workflows: ci: {
 				run:  "mise run ci:check"
 			},
 			{
+				name: "Scenario fixtures are up to date"
+				run:  "mise run fixtures:check"
+			},
+			{
 				name: "Script tests"
 				run:  "mise run scripts:test"
 			},
