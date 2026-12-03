@@ -1,6 +1,90 @@
 # cox
 
-A modular terminal coding agent, rewritten from scratch in Kotlin Multiplatform and Kotlin/Native.
+A modular terminal coding agent with a safe, event-driven core, rewritten from scratch in
+**Kotlin Multiplatform** with **Kotlin/Native** as the runtime.
 
-The full description and the rewrite plan arrive through a pull request. The original Rust implementation is archived at
-[pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox).
+cox is named for the coxswain: it steers the work while models, tools and extensions row. It is one reliable,
+testable agent core with several ways to use it: an interactive terminal UI, headless automation (`cox run -p`),
+editor integration through ACP, MCP tools for other agents, an app server and native desktop clients.
+
+> [!NOTE]
+> Status: planning. This repository holds the rewrite plan and its task list; no code has landed yet. The previous
+> implementation, in Rust, is archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the
+> behavioural reference.
+
+## Why a rewrite
+
+The Rust implementation grew to 37 crates and a SwiftUI desktop app, but it never shipped a signed release, never
+ran on Windows, and kept separate UI logic per surface. The rewrite keeps its design decisions and its tests as the
+parity bar, and adds what it lacked: one code base for macOS, Linux and Windows, and a native UI layer that agents
+can read and control. See [docs/archive-analysis.md](docs/archive-analysis.md).
+
+## Design principles
+
+- **One event stream.** `Submission` values enter a pure core state machine and typed `Event` values leave it.
+  Every surface consumes the same events.
+- **Safe by default.** Permission decisions are centralized, model paths stay inside the workspace, and shell
+  commands run in a sandbox unless the user deliberately chooses otherwise.
+- **Lossless context.** Full tool output is archived before it is shortened for the model, and stays retrievable.
+- **Visible costs.** Provider usage is recorded per request; routing between cheap, code and think tiers is explicit.
+- **Agent-readable UI.** Screens are described in [Weft](https://github.com/pyrlyn-archive/weft), an open UI format
+  that an agent can read, validate, patch and drive, rendered natively on each OS.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Language | Kotlin, Kotlin Multiplatform |
+| Runtime | Kotlin/Native executables and libraries; JVM only for fast tests and tooling, never shipped |
+| Targets | `macosArm64`, `linuxX64`, `mingwX64` (plus `jvm` for tests) |
+| Build | Gradle (Kotlin DSL) with the wrapper pinned |
+| Tools | mise for every tool version; Python (uv) for scripts and evals |
+| CI | Generated from CUE (no CI configured yet) |
+| Quality | detekt, ktlint, no magic numbers, a test for every bug, no network in tests |
+| Terminal UI | [pyrlyn/tessera](https://github.com/pyrlyn/tessera) is required; cox `:tui` is built on it |
+| Native interop | cinterop for SQLite, tree-sitter, sandbox and terminal APIs; a Kotlin/Native framework and C ABI for desktop clients |
+
+No library is added without approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the Terminal UI, which is required; the plan lists the other candidates.
+
+## Plan
+
+The full plan is in [docs/plan.md](docs/plan.md):
+
+1. Goals and non-goals
+2. Decisions carried over from the archive (D1-D16)
+3. Module structure: targets, the mapping from Rust crates to KMP modules, dependency direction
+4. Technology choices and risks (async, HTTP, processes, sandbox, SQLite, vector memory, TUI, WASM, FFI)
+5. Engineering rules
+6. Native UI embedding with Weft (macOS, Windows, Linux)
+7. Milestones K0-K11 with exit checks
+8. How tasks are tracked
+
+| Milestone | Scope |
+|---|---|
+| K0 | Foundation: build, toolchain, CI, conventions |
+| K1 | Protocol and core loop |
+| K2 | Providers |
+| K3 | Tools, permissions, sandbox |
+| K4 | Storage, archive, memory |
+| K5 | Surfaces: CLI, headless, MCP, ACP, app server, run targets |
+| K6 | TUI |
+| K7 | Extensions and plugins |
+| K8 | Context economy, routing, subagents |
+| K9 | Native UI embedding (Weft) |
+| K10 | Desktop clients |
+| K11 | Release, Windows parity, quality |
+
+## Tasks
+
+Every task is a GitHub issue; [docs/tasks.md](docs/tasks.md) lists them all. Labels:
+
+- `status:done`: implemented in the archive; the issue is closed and links the archive source. The rewrite still
+  re-implements it in the named milestone.
+- `status:todo`: left open in the archive (todo cards, open pull requests, open issues).
+- `status:new`: work the rewrite needs that the archive never had.
+- `area:*`: the part of the code base a task touches.
+
+## License
+
+GNU General Public License v3.0; see [LICENSE](LICENSE). The archive also offered a royalty-free license option;
+whether the rewrite keeps it is tracked as an open task.
