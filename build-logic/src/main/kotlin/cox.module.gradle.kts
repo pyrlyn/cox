@@ -1,5 +1,6 @@
 // Convention for every cox module: the shipped Kotlin/Native targets, a JVM target for fast tests, explicit API,
 // warnings as errors, kotlin.test.
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
 import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
 
@@ -19,6 +20,20 @@ kotlin {
 
     // Never shipped: it runs the common tests without a native link, which is the fast loop while developing.
     jvm()
+
+    // macOS and Linux share the POSIX calls (descriptors, `realpath`, `stat`), so their code is written once in
+    // posixMain, above macosMain and linuxMain; Windows stays apart in mingwMain.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("native") {
+                group("posix") {
+                    group("macos")
+                    group("linux")
+                }
+            }
+        }
+    }
 
     compilerOptions {
         allWarningsAsErrors.set(true)
