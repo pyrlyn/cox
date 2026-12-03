@@ -41,9 +41,10 @@ can read and control. See [docs/archive-analysis.md](docs/archive-analysis.md).
 | Tools | mise for every tool version; Python (uv) for scripts and evals |
 | CI | Generated from CUE (no CI configured yet) |
 | Quality | detekt, ktlint, no magic numbers, a test for every bug, no network in tests |
+| Terminal UI | [pyrlyn/tessera](https://github.com/pyrlyn/tessera) is required; cox `:tui` is built on it |
 | Native interop | cinterop for SQLite, tree-sitter, sandbox and terminal APIs; a Kotlin/Native framework and C ABI for desktop clients |
 
-No library is added without approval; the plan lists the candidates.
+No library is added without approval, except [pyrlyn/tessera](https://github.com/pyrlyn/tessera) for the Terminal UI, which is required; the plan lists the other candidates.
 
 ## Plan
 

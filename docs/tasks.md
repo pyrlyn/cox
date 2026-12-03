@@ -4,6 +4,15 @@ Every task of the rewrite is a GitHub issue in this repository. Fine-grained arc
 issue per archive phase (with a checklist), and new work into one issue per milestone, so the tracker stays
 readable. Milestones K0-K11 are described in [plan.md](plan.md#7-milestones).
 
+## K6 TUI
+
+The Terminal UI MUST be implemented with [pyrlyn/tessera](https://github.com/pyrlyn/tessera). cox `:tui` is the
+agent UI on top of tessera's modules (`tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets`); do not
+build a custom TUI stack. Gaps against K6 — a Windows (`mingwX64`) terminal backend, and accessibility (screen
+readers and reduced motion) — are tasks for tessera. The rewrite checklist is
+[#109](https://github.com/pyrlyn/cox/issues/109); open archive TUI work is
+[#7](https://github.com/pyrlyn/cox/issues/7).
+
 | Group | Label | Issues | Items inside |
 |---|---|---|---|
 | Done in the archive (closed) | `status:done` | 75 | 659 done cards |
