@@ -8,10 +8,10 @@ testable agent core with several ways to use it: an interactive terminal UI, hea
 editor integration through ACP, MCP tools for other agents, an app server and native desktop clients.
 
 > [!NOTE]
-> Status: K0 Foundation. The build, toolchain, CI and quality gates are in place and a `cox` binary that answers
-> `--version` builds for macOS, Linux and Windows; the agent itself starts with K1. The previous implementation,
-> in Rust, is archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the behavioural
-> reference.
+> Status: K1 Protocol and core loop. The session loop runs turns, calls tools, asks permission, can be interrupted
+> and resumes from its rollout, against a scripted provider and the archive's scenarios; it talks to no real
+> model yet (K2) and the `cox` binary still only answers `--version`. The previous implementation, in Rust, is
+> archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the behavioural reference.
 
 ## Why a rewrite
 
@@ -59,7 +59,7 @@ modules/cli/build/bin/macosArm64/debugExecutable/cox.kexe --version
 ```
 
 How the build, the toolchain and CI fit together is in [docs/design/k0-foundation.md](docs/design/k0-foundation.md);
-module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
+the session loop is in [docs/design/k1-core-loop.md](docs/design/k1-core-loop.md); module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
 
 ## Plan
 

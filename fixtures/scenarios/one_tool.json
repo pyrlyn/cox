@@ -1,0 +1,18 @@
+{
+  "turn": [
+    {
+      "text": "echoing",
+      "tool_calls": [
+        {
+          "name": "echo",
+          "input": {
+            "text": "hi"
+          }
+        }
+      ]
+    },
+    {
+      "text": "done"
+    }
+  ]
+}

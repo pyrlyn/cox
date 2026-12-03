@@ -38,8 +38,23 @@ description = "Unit tests of the Python scripts (standard library unittest, no n
 run = "uv run --no-project python -m unittest discover --start-directory scripts --pattern 'test_*.py'"
 dir = "{{config_root}}"
 
+[tasks."fixtures:gen"]
+description = "Rewrite every fixtures/scenarios/*.json from its .toml"
+run = "uv run --no-project scripts/archive_fixtures.py"
+dir = "{{config_root}}"
+
+[tasks."fixtures:import"]
+description = "Copy the listed fixtures from an archive checkout, then regenerate: mise run fixtures:import -- <dir>"
+run = "uv run --no-project scripts/archive_fixtures.py --archive"
+dir = "{{config_root}}"
+
+[tasks."fixtures:check"]
+description = "Fail when a fixtures/scenarios/*.json differs from its .toml"
+run = "uv run --no-project scripts/archive_fixtures.py --check"
+dir = "{{config_root}}"
+
 [tasks.check]
-description = "Everything CI runs: generated CI drift, script tests, then ./gradlew check"
-depends = ["ci:check", "scripts:test"]
+description = "Everything CI runs: generated CI and fixture drift, script tests, then ./gradlew check"
+depends = ["ci:check", "fixtures:check", "scripts:test"]
 run = "./gradlew check --console=plain"
 dir = "{{config_root}}"

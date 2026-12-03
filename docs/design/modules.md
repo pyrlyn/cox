@@ -24,7 +24,8 @@ names are working names and may change in that milestone's design doc.
 | Module | May depend on | Why it exists | Milestone |
 |---|---|---|---|
 | `:protocol` | - | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
-| `:core` | `:protocol`, `:models` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
+| `:tokens` | `:protocol` | The byte-count estimate of a request. Below `:core` and the providers because both size a request and neither may depend on the other | K1 |
+| `:core` | `:protocol`, `:tokens`, `:models` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
 | `:models` | `:protocol` | The model catalog: context windows, prices, capabilities. Pure data | K2 |
 | `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
@@ -35,11 +36,11 @@ names are working names and may change in that milestone's design doc.
 | `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
 | `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
-| `:provider` | `:protocol`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
+| `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
 | `:provider-openai` | `:protocol`, `:models`, `:provider` | The OpenAI Responses and Chat Completions wires | K2 |
 | `:provider-gemini` | `:protocol`, `:models`, `:provider` | The Gemini wire | K2 |
-| `:provider-testkit` | `:protocol`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
+| `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
 | `:memory` | `:protocol`, `:store` | Cross-session memory; vector memory behind a measured gate | K4 |
 | `:mcp` | `:protocol` | MCP client and server over stdio and HTTP, OAuth, elicitation | K5 |
@@ -61,7 +62,11 @@ names are working names and may change in that milestone's design doc.
 
 ## What exists today
 
-Only `:cli` (K0): `cox --version` and `cox --help`. Every other row is filled by its milestone.
+- `:cli` (K0): `cox --version` and `cox --help`.
+- `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
+  provider. See [k1-core-loop.md](k1-core-loop.md).
+
+Every other row is filled by its milestone.
 
 ## Conventions every module gets
 

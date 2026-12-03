@@ -1,0 +1,202 @@
+---
+source: crates/cox-core/tests/it/turn.rs
+expression: value
+---
+[
+  {
+    "type": "session_started",
+    "session": "<id>",
+    "config_digest": "",
+    "cwd": "/tmp/cox-turn"
+  },
+  {
+    "type": "turn_started",
+    "turn": "<id>",
+    "seq": 1,
+    "job": "main",
+    "tier": "code",
+    "model": "claude-sonnet-5"
+  },
+  {
+    "type": "item_started",
+    "item": "<id>",
+    "kind": {
+      "type": "user_message",
+      "text": "three_parallel",
+      "attachments": []
+    }
+  },
+  {
+    "type": "item_done",
+    "item": "<id>"
+  },
+  {
+    "type": "context_breakdown",
+    "turn": "<id>",
+    "breakdown": {
+      "window": 1000000,
+      "total": 0,
+      "system": 0,
+      "tools": 0,
+      "instructions": 0,
+      "history": 0,
+      "cached": 0
+    }
+  },
+  {
+    "type": "item_started",
+    "item": "<id>",
+    "kind": {
+      "type": "assistant_message",
+      "text": ""
+    }
+  },
+  {
+    "type": "usage",
+    "turn": "<id>",
+    "usage": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "estimated": true,
+      "cost_usd": 0.0,
+      "latency_ms": 0
+    }
+  },
+  {
+    "type": "item_done",
+    "item": "<id>"
+  },
+  {
+    "type": "tool_call_requested",
+    "call": {
+      "id": "<id>",
+      "name": "echo",
+      "input": {
+        "text": "a"
+      },
+      "risk": "read_only",
+      "subject": "a"
+    }
+  },
+  {
+    "type": "tool_call_requested",
+    "call": {
+      "id": "<id>",
+      "name": "echo",
+      "input": {
+        "text": "b"
+      },
+      "risk": "read_only",
+      "subject": "b"
+    }
+  },
+  {
+    "type": "tool_call_requested",
+    "call": {
+      "id": "<id>",
+      "name": "echo",
+      "input": {
+        "text": "c"
+      },
+      "risk": "read_only",
+      "subject": "c"
+    }
+  },
+  {
+    "type": "tool_call_done",
+    "call_id": "<id>",
+    "result": {
+      "ok": true,
+      "visible": "a",
+      "archive": {
+        "id": "<id>",
+        "bytes": 1
+      },
+      "bytes": 1,
+      "duration_ms": 0,
+      "diff": null
+    }
+  },
+  {
+    "type": "tool_call_done",
+    "call_id": "<id>",
+    "result": {
+      "ok": true,
+      "visible": "b",
+      "archive": {
+        "id": "<id>",
+        "bytes": 1
+      },
+      "bytes": 1,
+      "duration_ms": 0,
+      "diff": null
+    }
+  },
+  {
+    "type": "tool_call_done",
+    "call_id": "<id>",
+    "result": {
+      "ok": true,
+      "visible": "c",
+      "archive": {
+        "id": "<id>",
+        "bytes": 1
+      },
+      "bytes": 1,
+      "duration_ms": 0,
+      "diff": null
+    }
+  },
+  {
+    "type": "context_breakdown",
+    "turn": "<id>",
+    "breakdown": {
+      "window": 1000000,
+      "total": 0,
+      "system": 0,
+      "tools": 0,
+      "instructions": 0,
+      "history": 0,
+      "cached": 0
+    }
+  },
+  {
+    "type": "item_started",
+    "item": "<id>",
+    "kind": {
+      "type": "assistant_message",
+      "text": ""
+    }
+  },
+  {
+    "type": "text_delta",
+    "item": "<id>",
+    "text": "all three"
+  },
+  {
+    "type": "usage",
+    "turn": "<id>",
+    "usage": {
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cache_read_tokens": 0,
+      "cache_write_tokens": 0,
+      "estimated": true,
+      "cost_usd": 0.0,
+      "latency_ms": 0
+    }
+  },
+  {
+    "type": "item_done",
+    "item": "<id>"
+  },
+  {
+    "type": "turn_done",
+    "turn": "<id>",
+    "stop": {
+      "type": "end_turn"
+    }
+  }
+]

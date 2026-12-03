@@ -1,0 +1,17 @@
+{
+  "turn": [
+    {
+      "tool_calls": [
+        {
+          "name": "echo",
+          "input": {
+            "text": "1"
+          }
+        }
+      ]
+    },
+    {
+      "text": "should not be reached"
+    }
+  ]
+}

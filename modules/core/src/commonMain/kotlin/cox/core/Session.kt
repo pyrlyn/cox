@@ -1,0 +1,262 @@
+package cox.core
+
+import cox.protocol.Archive
+import cox.protocol.Config
+import cox.protocol.CoreError
+import cox.protocol.Event
+import cox.protocol.Level
+import cox.protocol.Message
+import cox.protocol.Provider
+import cox.protocol.Rollout
+import cox.protocol.SessionId
+import cox.protocol.SessionRow
+import cox.protocol.Store
+import cox.protocol.StoreError
+import cox.protocol.StoreException
+import cox.protocol.Submission
+import cox.protocol.Tier
+import cox.protocol.Tool
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+import kotlin.time.TimeSource
+
+/** What a session runs on. Every part can be a test double, so the loop itself never does I/O. */
+public data class SessionSetup(
+    public val config: Config,
+    /** Answers every main turn. */
+    public val provider: Provider,
+    /** The tools the model may call. */
+    public val tools: List<Tool>,
+    public val store: Store,
+    /** Keeps the full output of every tool call. */
+    public val archive: Archive,
+    /** The working directory, as the model is told and as relative paths are read. */
+    public val cwd: String,
+    /** The tier main turns run on until a submission changes it. */
+    public val tier: Tier = Tier.CODE,
+    /** Measures how long a thought and a tool call took. */
+    public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    public val clock: Clock = Clock.System,
+)
+
+/**
+ * One conversation with a model: submissions go in, events come out.
+ *
+ * [submit] with a user turn runs the turn and returns when it is over; while it runs, other coroutines submit
+ * the interrupt and the approvals it waits for. Turns run one at a time. Everything the session does is told
+ * through [events] and written to the rollout first, and its state is the fold of those events, so [resume]
+ * brings back a session that sends the same request the live one would have.
+ */
+public class Session private constructor(
+    private val live: Live,
+) {
+    private val turns = Mutex()
+
+    /** The session's id. */
+    public val id: SessionId get() = live.id
+
+    /**
+     * The events of the session, in order. The stream is bounded: a turn waits when nobody reads it, so read it
+     * while a turn runs.
+     */
+    public val events: ReceiveChannel<Event> get() = live.events
+
+    /** Takes [submission]. A user turn returns when the turn is done. */
+    public suspend fun submit(submission: Submission) {
+        when (submission) {
+            is Submission.UserTurn -> {
+                runTurn(submission)
+            }
+
+            Submission.Interrupt -> {
+                interrupt()
+            }
+
+            is Submission.Approve -> {
+                approve(submission)
+            }
+
+            is Submission.SetEffort -> {
+                live.dial { overrides = overrides.copy(effort = submission.effort) }
+                live.emit(Event.StateChanged(live.mode(), submission.effort))
+            }
+
+            is Submission.SetPermissionMode -> {
+                live.emit(Event.StateChanged(submission.mode, live.dial { overrides.effort }))
+            }
+
+            is Submission.RevokeGrant -> {
+                revoke(submission)
+            }
+
+            is Submission.SwitchModel -> {
+                switchModel(submission)
+            }
+
+            Submission.Shutdown -> {}
+
+            else -> {
+                live.emit(Event.Notice(Level.WARN, "${submission::class.simpleName} is not supported yet"))
+            }
+        }
+    }
+
+    /** Stops the turn that is running: the provider stream, a pending approval and the running tools. */
+    public suspend fun interrupt() {
+        live.dial { interrupt }.complete(Unit)
+    }
+
+    /**
+     * Ends the session for good: interrupts the running turn, waits for it, shuts the tools down and closes
+     * [events]. Calling it again does nothing.
+     */
+    public suspend fun end() {
+        val already = live.dial { ended.also { ended = true } }
+        if (already) return
+        withContext(NonCancellable) {
+            interrupt()
+            // The running turn, if there is one, ends on the interrupt; no other can start any more.
+            turns.withLock { }
+            live.setup.tools.forEach { it.shutdown() }
+            live.close()
+        }
+    }
+
+    /** The conversation the next request will send. */
+    public suspend fun history(): List<Message> = live.read { messages }
+
+    /** The session-wide grants in force. */
+    public suspend fun grants(): List<Grant> = live.read { grants }
+
+    private suspend fun runTurn(input: Submission.UserTurn) {
+        turns.withLock {
+            // A fresh signal: an interrupt that came between turns stopped nothing and must not stop this one.
+            val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
+            if (signal != null) Turn(live, signal).run(input)
+        }
+    }
+
+    private suspend fun approve(answer: Submission.Approve) {
+        val waiter = live.dial { waiting.remove(answer.callId) }
+        if (waiter == null) {
+            live.emit(Event.Notice(Level.WARN, "no approval pending for call ${answer.callId}"))
+        } else {
+            waiter.complete(answer.decision)
+        }
+    }
+
+    private suspend fun revoke(grant: Submission.RevokeGrant) {
+        val held = live.read { grants.any { it.tool == grant.tool && it.subject == grant.subject } }
+        live.emit(
+            if (held) {
+                Event.GrantRevoked(grant.tool, grant.subject)
+            } else {
+                Event.Notice(Level.WARN, "no session grant ${grant.tool} ${grant.subject}")
+            },
+        )
+    }
+
+    // Main turns move to the tier, on the given model or on the tier's own. The switch is checked before it is
+    // made: a tier that cannot be routed leaves the session where it was.
+    private suspend fun switchModel(switch: Submission.SwitchModel) {
+        val before = live.dial { overrides }
+        val model = switch.model
+        val models = if (model != null) before.models + (switch.tier to model) else before.models - switch.tier
+        val after = before.copy(mainTier = switch.tier, models = models)
+        val from = live.routeWith(before, confirmThink = true)
+        val to = live.routeWith(after, confirmThink = true)
+        if (from is Routed.To && to is Routed.To) {
+            live.dial { overrides = after }
+            live.emit(Event.ModelSwitched(switch.tier, from.route.model, to.route.model))
+        } else {
+            val refused = listOf(from, to).filterIsInstance<Routed.Refused>().first().error
+            live.emit(Event.Error(CoreError.Config(TIERS_KEY, refused.notice()), fatal = false))
+        }
+    }
+
+    public companion object {
+        private const val TIERS_KEY = "tiers"
+        private const val TRUNCATED = "last rollout line was truncated and dropped"
+        private const val PATH_SEPARATOR = '/'
+
+        /** A new session: its row in the store, then its first event. */
+        public suspend fun open(setup: SessionSetup): Session {
+            val id = SessionId.new()
+            setup.store.sessionCreate(row(setup, id, parent = null))
+            val session = Session(Live(id, setup, History()))
+            session.live.emit(started(setup, id))
+            session.live.emit(Event.StateChanged(setup.config.permissions.mode), Reach.ROLLOUT)
+            return session
+        }
+
+        /**
+         * A session that starts from [seed], the events [Lineage] made out of [parent]. They open the rollout
+         * of the child after its own first event, and are not sent to [events]: they are the past, not news.
+         */
+        public suspend fun child(
+            setup: SessionSetup,
+            parent: SessionId,
+            seed: List<Event>,
+        ): Session {
+            val id = SessionId.new()
+            setup.store.sessionCreate(row(setup, id, parent))
+            (listOf(started(setup, id)) + seed).forEach { setup.store.rolloutAppend(id, it) }
+            return reopened(setup, id, seed, truncated = false)
+        }
+
+        private fun row(
+            setup: SessionSetup,
+            id: SessionId,
+            parent: SessionId?,
+        ): SessionRow =
+            SessionRow(
+                id = id,
+                createdAt = Rollout.timestamp(setup.clock.now().toEpochMilliseconds()),
+                cwd = setup.cwd,
+                projectSlug = setup.cwd.trimEnd(PATH_SEPARATOR).substringAfterLast(PATH_SEPARATOR),
+                parentId = parent,
+                rolloutPath = "",
+            )
+
+        /**
+         * Session [id] as its rollout left it. A last line cut short by a crash is dropped, and the session says
+         * so; anything else unreadable is an error of the store.
+         */
+        public suspend fun resume(
+            setup: SessionSetup,
+            id: SessionId,
+        ): Session {
+            val rollout = setup.store.rolloutRead(id)
+            if (rollout.events.isEmpty()) throw StoreException(StoreError.NotFound)
+            return reopened(setup, id, rollout.events, rollout.truncated)
+        }
+
+        // The mode a session opens in is recorded every time it opens, so a later resume never falls back to a
+        // wider mode than the one the session last ran under. A rollout from before that record opens in the
+        // configured mode.
+        private suspend fun reopened(
+            setup: SessionSetup,
+            id: SessionId,
+            events: List<Event>,
+            truncated: Boolean,
+        ): Session {
+            val history = History.of(events)
+            val mode = history.permissionMode ?: setup.config.permissions.mode
+            val session = Session(Live(id, setup, history))
+            session.live.emit(Event.StateChanged(mode), Reach.ROLLOUT)
+            session.live.emit(started(setup, id), Reach.STREAM)
+            if (truncated) session.live.emit(Event.Notice(Level.WARN, TRUNCATED), Reach.STREAM)
+            return session
+        }
+
+        private fun started(
+            setup: SessionSetup,
+            id: SessionId,
+        ): Event = Event.SessionStarted(id, configDigest = "", cwd = setup.cwd)
+    }
+}

@@ -1,0 +1,185 @@
+package cox.protocol
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.json.JsonElement
+
+// The seams of the core loop. The loop reaches a model, a tool, a database and a hook runner only through these,
+// so every one of them can be a test double and the loop itself never opens a socket, a file or a process.
+
+/** A model backend. */
+public interface Provider {
+    /** Which backend this is; the usage ledger records it. */
+    public val id: ProviderId
+
+    /** What the backend can do. */
+    public val capabilities: Caps
+
+    /** Whether [model] takes image content on this backend. */
+    public fun acceptsImages(model: ModelId): Boolean = false
+
+    /**
+     * One call, as a cold flow of its events. Collecting it makes the call; cancelling the collector cancels the
+     * call. A failure is a [ProviderException], or a [ProviderEvent.Error] as the last event. The usage of the
+     * call arrives as a [ProviderEvent.Usage].
+     */
+    public fun stream(request: Request): Flow<ProviderEvent>
+
+    /** The size of [request] in tokens: the backend's own count when it has one, an estimate otherwise. */
+    public suspend fun countTokens(request: Request): Int
+}
+
+/** One tool the model may call. */
+public interface Tool {
+    /** The tool's advertised shape. */
+    public val spec: ToolSpec
+
+    /** What permission rules match on for this input: a path, a command line, a URL. */
+    public fun subject(input: JsonElement): String
+
+    /** The simple commands a shell subject splits into; `null` means the subject is one unit. */
+    public fun segments(input: JsonElement): Segments? = null
+
+    /** The risk of this call; a tool may rate one input higher than another. */
+    public fun risk(input: JsonElement): Risk = spec.risk
+
+    /**
+     * The paths this call writes, so two calls on the same file never run at once. `null` means the tool cannot
+     * say, and a call that is not read-only then runs alone.
+     */
+    public fun touches(input: JsonElement): List<String>? = null
+
+    /**
+     * Runs the call. Cancelling the caller is the interrupt: release what the call holds in `finally`. A failure
+     * the model should read is a [ToolException] or an output with [ToolOutput.isError] set.
+     */
+    public suspend fun call(
+        input: JsonElement,
+        cx: ToolCx,
+    ): ToolOutput
+
+    /** Releases what the tool keeps between calls. Called once, when the session ends. */
+    public suspend fun shutdown() {}
+}
+
+/** What a running tool call may use. */
+public class ToolCx(
+    /** The session the call runs in. */
+    public val session: SessionId,
+    /** The call itself. */
+    public val call: CallId,
+    /** The session's working directory. */
+    public val cwd: String,
+    /** The workspace roots a path must stay under. */
+    public val roots: List<String>,
+    /** Where a tool stores output it does not hand back. */
+    public val archive: Archive,
+    /** Streams one chunk of output to the surface while the call runs. */
+    public val output: suspend (String) -> Unit,
+)
+
+/** The tool-output archive: full outputs live here, the model reads a pointer. */
+public interface Archive {
+    /** Stores one output and returns its id. */
+    public suspend fun put(put: ArchivePut): ArchiveId
+
+    /** Returns the bytes stored under [id]. */
+    public suspend fun get(id: ArchiveId): ByteArray
+}
+
+/** The session database, as far as the loop writes to it. Every failure is a [StoreException]. */
+public interface Store {
+    /** Records a new session. */
+    public suspend fun sessionCreate(row: SessionRow)
+
+    /** Appends one event to the session's rollout and returns its sequence number, from 1. */
+    public suspend fun rolloutAppend(
+        session: SessionId,
+        event: Event,
+    ): Long
+
+    /** Every event of the session's rollout, in order. */
+    public suspend fun rolloutRead(session: SessionId): RolloutRead
+
+    /** Records one provider call in the usage ledger. */
+    public suspend fun usageInsert(row: UsageRow)
+}
+
+/** A hook runner: user-configured programs that may watch or veto what the loop does. */
+public interface Hook {
+    /** Whether any hook listens for [event]; lets the loop skip building a payload nobody reads. */
+    public fun interested(event: HookEvent): Boolean
+
+    /** Runs the hooks for [event]. A hook that fails to run comes back as [HookOutcome.Failed], never thrown. */
+    public suspend fun run(
+        event: HookEvent,
+        payload: JsonElement,
+    ): HookOutcome
+}
+
+/** The row of one session. */
+public data class SessionRow(
+    /** The session's id. */
+    public val id: SessionId,
+    /** RFC 3339 creation time. */
+    public val createdAt: String,
+    /** The working directory the session started in. */
+    public val cwd: String,
+    /** The project slug memory and config are looked up by. */
+    public val projectSlug: String,
+    /** The session's title, once it has one. */
+    public val title: String? = null,
+    /** The session this one was forked or handed off from, or the parent of a subagent. */
+    public val parentId: SessionId? = null,
+    /** Where the session's JSONL rollout lives. */
+    public val rolloutPath: String,
+)
+
+/** The ledger row of one provider call. A cost that is not a row here does not exist. */
+public data class UsageRow(
+    /** The session the call belongs to. */
+    public val session: SessionId,
+    /** The call's number within the session, from 1. */
+    public val turn: Int,
+    /** The job the call served. */
+    public val job: Job,
+    /** The tier it was routed to. */
+    public val tier: Tier,
+    /** The backend that served it. */
+    public val provider: ProviderId,
+    /** The model that served it. */
+    public val model: ModelId,
+    /** The effort the router settled on, after clamping to what the model supports. */
+    public val effort: Effort?,
+    /** Tokens, cost and latency. */
+    public val usage: Usage,
+)
+
+/** One output on its way into the archive: the full bytes, before the model sees a shortened form. */
+public class ArchivePut(
+    /** The session the call ran in. */
+    public val session: SessionId,
+    /** The call the output belongs to. */
+    public val call: CallId,
+    /** The tool's name. */
+    public val tool: String,
+    /** The call's subject, if any. */
+    public val subject: String?,
+    /** The full output. */
+    public val bytes: ByteArray,
+)
+
+/** A provider failure in flight. */
+public class ProviderException(
+    public val error: ProviderError,
+    cause: Throwable? = null,
+) : Exception(error.describe(), cause)
+
+/** A tool failure in flight. */
+public class ToolException(
+    public val error: ToolError,
+) : Exception(error.describe())
+
+/** A store failure in flight. */
+public class StoreException(
+    public val error: StoreError,
+) : Exception(error.describe())
