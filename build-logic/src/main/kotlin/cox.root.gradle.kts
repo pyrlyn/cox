@@ -32,6 +32,9 @@ val ktlint =
         inputs.files(kotlinSources).withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.file(".editorconfig")
         outputs.file(marker)
+        // ktlint walks the whole tree before it applies the exclusions, build output included, and dies when a
+        // file vanishes under it. So it never runs beside a task that writes there.
+        mustRunAfter(subprojects.map { it.tasks })
         commandLine(
             "ktlint",
             "--relative",
