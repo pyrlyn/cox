@@ -124,7 +124,8 @@ Each of these has a test.
 
 Kept as the archive had it, and still open:
 
-- an interrupted tool batch leaves a `tool_use` without a `tool_result` (gap 2);
+- an interrupted tool batch leaves a `tool_use` without a `tool_result` (gap 2,
+  [#118](https://github.com/pyrlyn/cox/issues/118));
 - an interrupted stream writes no usage row, because the provider reported none;
 - resume restores the permission mode and the grants, not the model and effort overrides or the money spent.
   The budget needs the usage ledger (`:store`, K4).
