@@ -1,0 +1,20 @@
+# detekt runs with --build-upon-default-config, so this file lists only what differs from the defaults.
+# There is no baseline: every finding fails the build.
+
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: true
+
+style:
+  MagicNumber:
+    active: true
+    # Only 0, 1 and -1 are free. Every other number is a named constant or an enum value.
+    ignoreNumbers: ['-1', '0', '1']
+    ignoreNamedArgument: false
+    ignoreExtensionFunctions: false
+    ignoreEnums: true
+    # One-off numbers in assertions are fine in tests, whatever the source set is called.
+    excludes: ['**/*Test/**']

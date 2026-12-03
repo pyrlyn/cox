@@ -1,0 +1,60 @@
+package cox.cli
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class CliTest {
+    private class RecordingConsole : Console {
+        val out = mutableListOf<String>()
+        val err = mutableListOf<String>()
+
+        override fun out(line: String) {
+            out += line
+        }
+
+        override fun err(line: String) {
+            err += line
+        }
+    }
+
+    private fun run(vararg arguments: String): Pair<Int, RecordingConsole> {
+        val console = RecordingConsole()
+        return runCli(arguments.toList(), console) to console
+    }
+
+    @Test
+    fun versionFlagsPrintTheBuildVersion() {
+        for (flag in listOf("--version", "-V")) {
+            val (exit, console) = run(flag)
+            assertEquals(EXIT_OK, exit)
+            assertEquals(listOf("cox $COX_VERSION"), console.out)
+            assertEquals(emptyList(), console.err)
+        }
+    }
+
+    @Test
+    fun helpFlagsAndABareCommandPrintTheUsage() {
+        for (arguments in listOf(listOf("--help"), listOf("-h"), emptyList())) {
+            val (exit, console) = run(*arguments.toTypedArray())
+            assertEquals(EXIT_OK, exit)
+            assertEquals(listOf(USAGE), console.out)
+            assertEquals(emptyList(), console.err)
+        }
+    }
+
+    @Test
+    fun anUnknownArgumentIsAUsageError() {
+        val (exit, console) = run("--frobnicate")
+        assertEquals(EXIT_USAGE, exit)
+        assertEquals(emptyList(), console.out)
+        assertEquals(listOf("cox: unexpected argument '--frobnicate'", "Try 'cox --help'."), console.err)
+    }
+
+    @Test
+    fun anArgumentAfterAFlagIsAUsageError() {
+        val (exit, console) = run("--version", "extra")
+        assertEquals(EXIT_USAGE, exit)
+        assertEquals(emptyList(), console.out)
+        assertEquals("cox: unexpected argument 'extra'", console.err.first())
+    }
+}
