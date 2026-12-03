@@ -88,7 +88,8 @@ internal class Turn(
         input: Submission.UserTurn,
         route: Route,
     ) {
-        val (kept, held) = Context.admit(input.attachments)
+        val images = setup.provider.acceptsImages(route.model)
+        val (kept, held) = Context.admit(input.attachments, route.model, images)
         start(route.tier, route.model)
         val item = ItemId.new()
         live.emit(Event.ItemStarted(item, ItemKind.UserMessage(input.text, kept)))

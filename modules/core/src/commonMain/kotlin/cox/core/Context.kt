@@ -4,8 +4,10 @@ import cox.protocol.Attachment
 import cox.protocol.Content
 import cox.protocol.ContextBreakdown
 import cox.protocol.CoxJson
+import cox.protocol.Images
 import cox.protocol.Job
 import cox.protocol.Message
+import cox.protocol.ModelId
 import cox.protocol.PermissionMode
 import cox.protocol.Request
 import cox.protocol.SystemBlock
@@ -51,8 +53,6 @@ public object Context {
     // conversation, so the newest turn extends a cached prefix instead of replacing it.
     private const val MAX_BREAKPOINTS = 3
     private const val TAIL_BREAKPOINTS = 2
-
-    private val IMAGE_TYPES = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
 
     /** The request for [messages] on [route]. [tools] are the specs the session offers; deferred ones are left out. */
     public fun assemble(
@@ -116,33 +116,57 @@ public object Context {
 
     /**
      * Splits [attachments] into the ones a user message carries and the reason each of the others is held back.
-     * A text file must be UTF-8. An image needs a model that takes images and checks this version does not make
-     * yet, so it is held back; the text of the turn goes either way.
+     * A text file must be UTF-8. An image must pass the one image check, and [model] must take images on its
+     * provider, which [images] says. The text of the turn goes either way.
      */
-    public fun admit(attachments: List<Attachment>): Pair<List<Attachment>, List<String>> {
+    public fun admit(
+        attachments: List<Attachment>,
+        model: ModelId,
+        images: Boolean,
+    ): Pair<List<Attachment>, List<String>> {
         val kept = ArrayList<Attachment>()
         val held = ArrayList<String>()
         for (attachment in attachments) {
-            val name = debugQuote(attachment.name)
-            when {
-                isImage(attachment) -> {
-                    held += "attachment $name not sent: images are not supported yet"
-                }
-
-                textBody(attachment) != null -> {
-                    kept += attachment
-                }
-
-                else -> {
-                    held += "attachment $name not sent: ${attachment.mediaType.lowercase()} is neither a " +
-                        "png/jpeg/gif/webp image nor UTF-8 text"
-                }
-            }
+            val refusal = refusal(attachment, model, images)
+            if (refusal == null) kept += attachment else held += refusal
         }
         return kept to held
     }
 
-    private fun isImage(attachment: Attachment): Boolean = attachment.mediaType.lowercase() in IMAGE_TYPES
+    private fun refusal(
+        attachment: Attachment,
+        model: ModelId,
+        images: Boolean,
+    ): String? {
+        val name = debugQuote(attachment.name)
+        // A broken image is refused whatever the model takes: the user learns the file is bad, not the route.
+        val broken = if (isImage(attachment)) Images.validate(attachment) else null
+        return when {
+            !isImage(attachment) && textBody(attachment) != null -> {
+                null
+            }
+
+            !isImage(attachment) -> {
+                "attachment $name not sent: ${attachment.mediaType.lowercase()} is neither a " +
+                    "png/jpeg/gif/webp image nor UTF-8 text"
+            }
+
+            broken != null -> {
+                "attachment $name dropped: ${broken.describe()}"
+            }
+
+            images -> {
+                null
+            }
+
+            else -> {
+                "attachment $name not sent: ${model.value} does not take images on this provider " +
+                    "(a chat-api model opts in with `images = true` on its `models` entry)"
+            }
+        }
+    }
+
+    private fun isImage(attachment: Attachment): Boolean = attachment.mediaType.lowercase() in Images.TYPES
 
     private fun textBody(attachment: Attachment): String? =
         try {

@@ -118,18 +118,69 @@ class ContextTest {
         val files =
             listOf(attach("shot.png", "image/png", PNG), attach("a.bin", "application/octet-stream", NOT_UTF8), notes)
 
-        val (kept, held) = Context.admit(files)
+        val (kept, held) = Context.admit(files, ModelId("qwen3"), images = false)
 
         assertEquals(listOf(notes), kept)
         assertEquals(
             listOf(
-                "attachment \"shot.png\" not sent: images are not supported yet",
+                "attachment \"shot.png\" not sent: qwen3 does not take images on this provider " +
+                    "(a chat-api model opts in with `images = true` on its `models` entry)",
                 "attachment \"a.bin\" not sent: application/octet-stream is neither " +
                     "a png/jpeg/gif/webp image nor UTF-8 text",
             ),
             held,
         )
     }
+
+    @Test
+    fun anImageGoesWhenTheModelTakesImages() {
+        val files =
+            listOf(
+                attach("shot.png", "image/PNG", PNG),
+                attach("notes.md", "text/markdown", "# hi".encodeToByteArray()),
+            )
+
+        val (kept, held) = Context.admit(files, route.model, images = true)
+
+        assertEquals(files to emptyList(), kept to held)
+    }
+
+    // A broken image is refused even on a wire that takes images, and the notice names the file and the reason.
+    @Test
+    fun anImageTheCheckRefusesIsDroppedWithItsReason() {
+        val files =
+            listOf(attach("fake.png", "image/png", JPEG), attach("text.png", "image/png", "hello".encodeToByteArray()))
+
+        val (kept, held) = Context.admit(files, route.model, images = true)
+
+        assertEquals(emptyList(), kept)
+        assertEquals(
+            listOf(
+                "attachment \"fake.png\" dropped: declared image/png, but the bytes are image/jpeg",
+                "attachment \"text.png\" dropped: not a PNG, JPEG, GIF or WebP image",
+            ),
+            held,
+        )
+    }
+
+    @Test
+    fun anAttachedImageLeadsTheMessageTheProviderGets() =
+        runTest {
+            val opened = open(scenario("text_only"))
+            val shot = attach("shot.png", "image/png", PNG)
+            opened.session.submit(userTurn("look", attachments = listOf(shot)))
+
+            val events = opened.session.events.drain()
+
+            assertEquals(0, events.count { it is Event.Notice })
+            assertEquals(
+                listOf(Content.Image("image/png", shot.dataB64), Content.Text("look")),
+                opened.session
+                    .history()
+                    .first()
+                    .content,
+            )
+        }
 
     @Test
     fun aHeldAttachmentIsAWarningAndTheTextStillGoes() =
@@ -247,6 +298,7 @@ class ContextTest {
         const val LONG_RESULT = 4000
         const val CACHED = 77
         val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
         val NOT_UTF8 = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00)
     }
 }
