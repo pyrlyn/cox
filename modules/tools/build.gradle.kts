@@ -9,6 +9,11 @@ kotlin {
         commonMain.dependencies {
             api(project(":protocol"))
             api(project(":sandbox"))
+            implementation(project(":patch"))
+            implementation(project(":search"))
+            implementation(project(":syntax"))
+            implementation(libs.kotlin.multiplatform.diff)
+            implementation(libs.kotlincrypto.hash.sha2)
         }
         commonTest.dependencies {
             implementation(project(":sandbox-testkit"))
