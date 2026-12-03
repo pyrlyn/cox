@@ -15,8 +15,9 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
 /**
- * Writes a Kotlin object that holds every file of [source] as a string, keyed by file name. Kotlin/Native tests
- * have no resources and common code has no file API, so fixtures reach a test as source instead.
+ * Writes a Kotlin object that holds every file under [source] as a string, keyed by its path relative to
+ * [source]. Kotlin/Native tests have no resources and common code has no file API, so fixtures reach a test as
+ * source instead.
  */
 abstract class EmbedFixtures : DefaultTask() {
     @get:InputDirectory
@@ -34,17 +35,18 @@ abstract class EmbedFixtures : DefaultTask() {
 
     @TaskAction
     fun generate() {
+        val root = source.get().asFile
+        // A golden corpus is a tree, so a file is keyed by its path under the directory, `/` on every host.
         val files =
-            source
-                .get()
-                .asFile
-                .listFiles { file -> file.isFile }
-                .orEmpty()
-                .sortedBy { it.name }
+            root
+                .walkTopDown()
+                .filter { it.isFile }
+                .associateBy { it.relativeTo(root).invariantSeparatorsPath }
+                .toSortedMap()
         val packageDirectory = packageName.get().replace('.', '/')
         val target = outputDirectory.get().asFile.resolve("$packageDirectory/${objectName.get()}.kt")
         target.parentFile.mkdirs()
-        target.writeText(render(packageName.get(), objectName.get(), files.associate { it.name to literal(it) }))
+        target.writeText(render(packageName.get(), objectName.get(), files.mapValues { literal(it.value) }))
     }
 
     private fun literal(file: java.io.File): String {
