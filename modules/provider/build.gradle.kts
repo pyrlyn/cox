@@ -1,0 +1,27 @@
+// What every wire shares: the HTTP seam, SSE framing, retry, error mapping and credential lookup. A wire module
+// adds the two things that are its own: the request body and the stream state machine.
+import cox.buildlogic.embeddedFixtures
+
+plugins {
+    id("cox.module")
+    id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":protocol"))
+            // The price table costs a call where it is made, so no caller looks prices up itself.
+            api(project(":models"))
+        }
+        commonTest {
+            // The model list a live LM Studio server answered with.
+            kotlin.srcDir(embeddedFixtures("fixtures/lmstudio", "cox.provider.lmstudio", "LmStudioFixtures"))
+            dependencies {
+                // The scripted transport lives with the other test doubles, which build on this module.
+                implementation(project(":provider-testkit"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
+        }
+    }
+}
