@@ -215,6 +215,7 @@ Each got a failing test first.
 | `apply_patch` with two changes to one file (two spellings of its path, or a delete and a move onto it) wrote it twice | K3, before it was committed | `applyPatchRefusesTwoChangesToOneFile` |
 | `glob` with a query reported the number of files walked, not of paths matched, and said nothing when none matched | archive | `aQueryCountsOnlyThePathsItMatches`, `aQueryThatMatchesNothingSaysSo` |
 | The network filter of the Landlock backend let `socket` and `connect` through when called by their x32 numbers | archive (`seccompiler`) | `landlockFilterCoversTheX32SystemCallNumbers` (Linux) |
+| Under the Landlock backend a command could not write to `/dev/null`, so a line with `2>/dev/null` failed; Seatbelt and bubblewrap allow it | archive | `aCommandMayDiscardOutput`, `landlockLetsACommandDiscardOutput` (Linux), `landlockLetsACommandWriteToTheDevicesSeatbeltNames` |
 
 Found and not fixed: a wrapper flag that takes a value hides the wrapped command from the shell classifier
 ([#128](https://github.com/pyrlyn/cox/issues/128)), as in the archive.
