@@ -239,7 +239,11 @@ created. A missing or unknown shell is a usage error (exit 2).
   mingwX64.
 - **`:jsonrpc`.** The peer (requests matched by id, each incoming request in its own coroutine, notifications in
   order, cancellation with a configurable method, every waiter failed when the transport ends), the newline
-  framing and process stdio. MCP and ACP both run on it, so neither protocol depends on the other.
+  framing and process stdio. MCP and ACP both run on it, so neither protocol depends on the other and neither keeps
+  a copy: `:mcp` passes `notifications/cancelled` as the cancellation method, `:acp` passes `$/cancel_request`, and
+  the in-process `ChannelTransport.pair()` is what the MCP and ACP tests of every module run their peers over. The
+  readers of one member of a peer's JSON (`text`, `flag`, `obj`; the wrong type reads as absent) are shared too, and
+  an error answer whose `code` or `message` has the wrong type fails only its request instead of the reader.
 - **Server** (`AcpServer`): `initialize` (loadSession, image prompts, no MCP transports, no auth methods),
   `authenticate`, `session/new`, `session/load` of a session the server holds, `session/prompt` and
   `session/cancel`. Every cox event becomes the archive's `session/update`s (`updatesFor`): message and thought
