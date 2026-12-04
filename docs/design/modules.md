@@ -57,7 +57,7 @@ names are working names and may change in that milestone's design doc.
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
 | `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
-| `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
+| `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:tools` for the unified diff an agent's whole-file edit becomes | K5 |
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |

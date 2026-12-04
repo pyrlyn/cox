@@ -16,6 +16,8 @@ kotlin {
             // Model and tool text reaches the terminal only through the trust guard; its column measure is in the
             // state's API.
             api(project(":sanitize"))
+            // The pickers rank with the fuzzy scorer `glob` uses, as the archive's picker shared nucleo's config.
+            implementation(project(":search"))
         }
         named("posixMain") {
             dependencies {

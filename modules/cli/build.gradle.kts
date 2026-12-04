@@ -32,6 +32,9 @@ kotlin {
             // `cox run`: the assembled session, and the one redaction every printed event passes through.
             implementation(project(":session"))
             implementation(project(":sanitize"))
+            // The terminal UI, whose terminal is POSIX only (tessera has no Windows target, so Windows keeps the
+            // message); `cox sessions` indents a child session as its `/resume` picker does on every target.
+            implementation(project(":tui"))
         }
     }
     sourceSets.nativeMain.dependencies {
@@ -46,12 +49,6 @@ kotlin {
         // `cox acp`: the ACP server and the stdio it speaks over.
         implementation(project(":acp"))
         implementation(project(":jsonrpc"))
-    }
-    // The terminal UI and the terminal it draws on; tessera has no Windows target, so Windows keeps the message.
-    sourceSets.named("posixMain") {
-        dependencies {
-            implementation(project(":tui"))
-        }
     }
     sourceSets.nativeTest {
         // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.

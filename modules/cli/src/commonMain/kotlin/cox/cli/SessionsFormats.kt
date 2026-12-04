@@ -21,9 +21,6 @@ internal fun duration(secs: Long): String {
     return "${secs / SECONDS_PER_HOUR}h${two(minutes)}m${two(secs % SECONDS_PER_MINUTE)}s"
 }
 
-/** How a session [depth] levels below a root is indented: none for a root, `└ ` under its parent, then two more. */
-internal fun treePrefix(depth: Int): String = if (depth <= 0) "" else "  ".repeat(depth - 1) + "└ "
-
 /** The listing's CWD column: `⧉ ` marks a worktree session. */
 internal fun cwdCell(row: Row): String =
     if (row.worktree) {

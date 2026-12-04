@@ -4,9 +4,6 @@ import cox.render.Line
 import cox.render.Style
 import cox.sanitize.sanitize
 
-/** Picker rows shown at once; the picker slice brings the archive's scrolling list. */
-private const val PICKER_ROWS = 8
-
 /**
  * The band an open modal draws above the composer, enough to answer it: what is asked and the keys that answer.
  * Overlays draw over the transcript instead, so they have no band. The modal and picker slices replace these rows
@@ -46,16 +43,4 @@ private fun questionLines(
 private fun pickerLines(
     state: State,
     picker: Picker,
-): List<Line> {
-    val g = state.glyphs
-    val rows =
-        picker.matches.take(PICKER_ROWS).mapIndexed { i, row ->
-            if (i == picker.selected) {
-                Line.styled(" ${g.cursor} ${sanitize(row)}", Style(fg = state.theme.selection))
-            } else {
-                Line.raw("   ${sanitize(row)}")
-            }
-        }
-    val title = " ${picker.kind.prefix}${sanitize(picker.query)}"
-    return listOf(Line.styled(title, Style.BOLD)) + rows
-}
+): List<Line> = picker.lines(state.glyphs, state.theme)

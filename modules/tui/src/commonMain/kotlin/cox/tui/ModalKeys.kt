@@ -90,6 +90,7 @@ private fun pickerKey(
     picker: Picker,
     key: Key,
 ): List<Cmd> {
+    if (picker.kind == PickerKind.Themes) return themeKey(state, picker, key)
     when (val pick = picker.key(key)) {
         Pick.Open -> state.modal = Modal.Choose(picker)
         Pick.Closed -> closed(state, picker, key)
@@ -109,7 +110,7 @@ private fun closed(
 ) {
     val sigilPicker = picker.kind == PickerKind.Files || picker.kind == PickerKind.Commands
     when {
-        key.code == KeyCode.Named.Backspace -> {
+        key.code == KeyCode.Named.Backspace && picker.kind != PickerKind.Shell -> {
             state.composer.key(key, state.status.busy)
         }
 
@@ -140,5 +141,12 @@ private fun chosen(
             val id = state.sessions.firstOrNull { it.second == row }?.first ?: row
             notice(state, Level.INFO, "to resume: cox --resume $id")
         }
+
+        PickerKind.Shell -> {
+            completeShell(state, row)
+        }
+
+        // The theme picker answers its own keys (themeKey) and never gets here.
+        PickerKind.Themes -> {}
     }
 }

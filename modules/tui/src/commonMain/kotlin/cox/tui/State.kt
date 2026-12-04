@@ -12,6 +12,7 @@ import cox.render.Highlighter
 import cox.render.Look
 import cox.render.SyntaxTheme
 import cox.render.Theme
+import cox.render.ThemeFile
 import cox.sanitize.DisplayWidth
 
 /**
@@ -45,6 +46,21 @@ public class State(
 
     /** The `/` palette's names, the built-in commands first. */
     public var commands: List<String> = cox.protocol.COMMANDS.map { it.name }
+
+    /** Branches `Tab` offers after `git checkout` and the other subcommands that take one; the runtime lists them. */
+    public var gitBranches: List<String> = emptyList()
+
+    /** `/theme`'s rows in picker order: the names in [themes], then any `syntax: ` rows. */
+    public var themeRows: List<String> = emptyList()
+
+    /** The themes a name can apply: the built-ins and the user's theme files, as the runtime read them. */
+    public var themes: List<Pair<String, ThemeFile>> = emptyList()
+
+    /** Whether the theme in use is drawn for a dark background. */
+    public var dark: Boolean = true
+
+    /** What was drawn before `/theme` opened, which the picker's `Esc` puts back. */
+    internal var themePrev: ThemeLook? = null
 
     /** A first idle `Ctrl+C` arms; the second quits. */
     public var ctrlCArmed: Boolean = false
