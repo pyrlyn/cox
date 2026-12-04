@@ -114,9 +114,9 @@ names are working names and may change in that milestone's design doc.
   vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]` settings
   (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). Since K6p the pickers rank through `:search`. `cox` without `run` opens it on a session, and on Windows
-  says it is not built yet; `cox sessions` shares its tree prefix, so `:cli` depends on it from common code. Modals
-  and overlays come with the next slices. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and
-  [k6-tui.md](k6-tui.md#pickers-k6p).
+  says it is not built yet; `cox sessions` shares its tree prefix, so `:cli` depends on it from common code. The
+  `Ctrl+G` diff view and the rewind timeline since K6v. Modals and overlays come with the next slices. See
+  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
 

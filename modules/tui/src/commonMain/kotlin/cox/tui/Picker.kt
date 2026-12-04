@@ -38,6 +38,8 @@ public enum class PickerKind(
     Commands("/"),
     History("history: "),
     Sessions("resume: "),
+    Rewind("rewind to: "),
+    RewindWhat("restore: "),
 
     /** `Tab` on a `git` line: a subcommand, a branch or a path. */
     Shell("complete: "),
