@@ -15,6 +15,7 @@ import cox.store.testkit.withHome
 import cox.store.testkit.withStore
 import kotlinx.io.files.Path
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -76,6 +77,14 @@ class StatsTest {
         assertEquals(190, value.getValue("context_token_turns").jsonPrimitive.int)
         val group = value.getValue("by_tier_job").jsonArray[0].jsonObject
         assertEquals("code", group.getValue("tier").jsonPrimitive.content)
+    }
+
+    /** Scripts read the archive's numbers, which serde_json wrote with ryu: `0.0001`, never Kotlin's `1.0E-4`. */
+    @Test
+    fun costsInTheJsonAreWrittenAsTheArchiveWroteThem() {
+        val summary = summarize(SessionId.new(), listOf(row(Job.Main, Tier.CODE, 1, 100, SMALL_COST)))
+        val text = PrettyJson.encodeToString(JsonElement.serializer(), summaryJson(summary))
+        assertTrue("\"cost_usd\": 0.0001" in text, text)
     }
 
     /** Ported from `stats_csv_starts_with_a_header_row`. */
@@ -179,5 +188,6 @@ class StatsTest {
         const val SMALL_OUTPUT = 5
         const val LARGE_OUTPUT = 100
         const val COST_TOLERANCE = 1e-9
+        const val SMALL_COST = 0.0001
     }
 }
