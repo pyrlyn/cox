@@ -44,7 +44,7 @@ fun screen(
     rows: Int = VIEWPORT,
 ): Buffer {
     val app = CoxApp(state) {}
-    val above = app.takeFinished(cols)
+    val above = app.takeFinished(cols).map { it.rows }
     val height = above.sumOf { it.height }
     val out = Buffer(cols, height + rows)
     var y = 0

@@ -2,6 +2,7 @@ package cox.tui
 
 import tessera.core.Buffer
 import tessera.core.Position
+import tessera.terminal.Hyperlinks
 import tessera.terminal.MouseEvent
 
 /** What the loop hands the UI: input, the animation tick, and messages from outside (session events, answers). */
@@ -63,15 +64,24 @@ public sealed interface TerminalEffect {
     public data object Quit : TerminalEffect
 }
 
+/** Rows for the terminal, and the OSC 8 targets of their linked cells; `null` links nothing. */
+public class Linked(
+    public val rows: Buffer,
+    public val links: Hyperlinks? = null,
+)
+
 /** The UI the loop runs: an update function over [LoopInput], the finished lines, and the live region's view. */
 public interface LoopApp<M> {
     public fun update(input: LoopInput<M>): List<TerminalEffect>
 
-    /** Finished lines for the scrollback, each taken once, drawn [width] columns wide. */
-    public fun takeFinished(width: Int): List<Buffer> = emptyList()
+    /** Finished lines for the scrollback, each taken once, drawn [width] columns wide, with their links. */
+    public fun takeFinished(width: Int): List<Linked> = emptyList()
 
     /** Draws the live region into [frame]; the cursor, or `null` to hide it. */
     public fun view(frame: Buffer): Position?
+
+    /** The OSC 8 targets of the frame [view] drew last; the loop writes them only where the terminal links. */
+    public fun links(): Hyperlinks? = null
 }
 
 /**

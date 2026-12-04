@@ -149,6 +149,31 @@ class TuiRunTest {
             assertEquals(3, terminal.starts, terminal.output)
         }
 
+    /** `/fork` closes the session and the UI starts again on its child, which says whose child it is. */
+    @Test
+    fun forkOpensAChildOfTheSession() =
+        withHome { root ->
+            val fork = keys("/") + KeyEvent(KeyCode.Escape) + keys("fork") + KeyEvent(KeyCode.Enter)
+            val terminal = DrivenTerminal("hello again", fork)
+            val (exit, console) = Scratch(root).run("hi", terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertEquals(3, terminal.starts, terminal.output)
+            assertTrue("fork at the latest turn: session" in terminal.output, terminal.output)
+        }
+
+    /** `/handoff` starts a child that carries the objective; with no summariser yet it says it has no summary. */
+    @Test
+    fun handoffOpensAChildWithTheObjective() =
+        withHome { root ->
+            val handoff = keys("/") + KeyEvent(KeyCode.Escape) + keys("handoff ship it") + KeyEvent(KeyCode.Enter)
+            val terminal = DrivenTerminal("hello again", handoff)
+            val (exit, console) = Scratch(root).run("hi", terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertEquals(3, terminal.starts, terminal.output)
+            assertTrue("handoff (no summary: the summariser returned nothing): session" in terminal.output)
+            assertTrue("Objective: ship it" in terminal.output, terminal.output)
+        }
+
     /** A sibling session's record in the home: the poll reads it and the status line counts it, waiting. */
     @Test
     fun aSiblingSessionOfTheFolderIsCountedOnTheStatusLine() =

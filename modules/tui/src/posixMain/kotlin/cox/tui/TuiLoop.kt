@@ -108,9 +108,10 @@ public class TuiLoop<M>(
         screen: InlineScreen,
         app: LoopApp<M>,
     ) {
-        app.takeFinished(screen.size.width).forEach { screen.insertAbove(it) }
+        app.takeFinished(screen.size.width).forEach { screen.insertAbove(it.rows, it.links.takeIf { caps.osc8 }) }
         val frame = Buffer(screen.size.width, screen.size.height)
-        screen.draw(frame, app.view(frame))
+        val cursor = app.view(frame)
+        screen.draw(frame, cursor, app.links().takeIf { caps.osc8 })
     }
 
     /** Leaves the terminal usable whatever happened; tessera's `stop` pops the keyboard flags and the modes. */

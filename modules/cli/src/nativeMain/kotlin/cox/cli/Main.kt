@@ -54,6 +54,7 @@ public fun main(arguments: Array<String>) {
                     platformKeyring(environment),
                     opener = BrowserOpener(environment::get),
                     targets = ProcessRunner,
+                    tty = systemTty(),
                 ),
         )
     exitProcess(runBlocking { runCli(arguments.toList(), host) })

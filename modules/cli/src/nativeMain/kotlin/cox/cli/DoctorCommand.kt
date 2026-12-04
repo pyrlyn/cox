@@ -52,16 +52,18 @@ internal suspend fun runDoctor(
     val machine = hostMachine()
     val mcp = place.mcpHost()
     val servers = McpServers(config, place.places(), machine, mcp).discovered().servers
+    val ui = terminalUiRows(loaded, place)
     val rows =
-        listOf(
+        listOfNotNull(
             homeWritable(place.home, environment),
             database(place.home),
             // Provider keys come from the environment only in this build, as `cox run` reads them.
             checkApiKeys(config, Credentials({ environment[it] }, { null })),
             checkSandbox(machine.host, config),
             git(),
-            terminal(environment),
+            terminal(environment, ui.details),
             CheckResult.ok("voice", "not built in this cox"),
+            ui.keybindings,
             checkMcpSandbox(servers),
         ) +
             servers.filterValues { it.url != null }.keys.sorted().map {
@@ -159,11 +161,14 @@ private suspend fun git(): CheckResult {
     }
 }
 
-// The size, the theme query and the capability probes come with the terminal UI.
-private fun terminal(environment: Map<String, String>): CheckResult {
+/** `TERM` and the colour, then what the terminal UI adds ([details]: the size, the theme, the capabilities). */
+private fun terminal(
+    environment: Map<String, String>,
+    details: List<String>,
+): CheckResult {
     val term =
         environment["TERM"]
             ?: return CheckResult.warn("terminal", "TERM not set", "set TERM=xterm-256color or your terminal's type")
     val colour = if (environment["COLORTERM"] != null) "true colour detected" else "true colour unknown"
-    return CheckResult.ok("terminal", "TERM=$term, $colour")
+    return CheckResult.ok("terminal", (listOf("TERM=$term", colour) + details).joinToString(", "))
 }

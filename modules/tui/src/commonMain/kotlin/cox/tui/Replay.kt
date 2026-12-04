@@ -9,6 +9,16 @@ import cox.protocol.Role
 import cox.protocol.SandboxMode
 import cox.sanitize.DisplayWidth
 
+/**
+ * Where a resumed session's main turn [seq] starts in its history ([index], a message index) and how many files it
+ * checkpointed: the core's turn mark, as the UI takes it.
+ */
+public data class ResumedTurn(
+    val seq: Int,
+    val index: Int,
+    val files: Int,
+)
+
 /** Rebuilding cells from what a session stored, so a resumed session does not open blank. */
 public object Replay {
     /**
@@ -26,17 +36,28 @@ public object Replay {
 
     /**
      * The conversation the session will send next ([Session.history]'s messages) as finished cells: the user's text,
-     * the replies and the thoughts. Tool calls and results are not in it as cards; the history keeps no turn marks,
-     * so the rewind timeline starts empty.
+     * the replies and the thoughts. Tool calls and results are not in it as cards. [turns] are the session's turn
+     * marks; a user message a turn starts at becomes a row of the rewind timeline, so `/rewind` and `/fork` reach the
+     * turns from before the resume too.
      */
     public fun seed(
         state: State,
         history: List<Message>,
+        turns: List<ResumedTurn> = emptyList(),
     ) {
-        for (message in history) {
+        val starts = turns.associateBy { it.index }
+        history.forEachIndexed { index, message ->
             when (message.role) {
-                Role.USER -> userText(message).takeIf { it.isNotEmpty() }?.let { state.transcript += Cell.User(it) }
-                Role.ASSISTANT -> message.content.mapNotNullTo(state.transcript, ::assistantCell)
+                Role.USER -> {
+                    userText(message).takeIf { it.isNotEmpty() }?.let { text ->
+                        starts[index]?.let { state.turns += TurnRow(it.seq, text, it.files, state.transcript.size) }
+                        state.transcript += Cell.User(text)
+                    }
+                }
+
+                Role.ASSISTANT -> {
+                    message.content.mapNotNullTo(state.transcript, ::assistantCell)
+                }
             }
         }
     }

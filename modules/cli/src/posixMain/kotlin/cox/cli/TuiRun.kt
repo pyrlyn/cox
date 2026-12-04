@@ -2,6 +2,7 @@ package cox.cli
 
 import cox.config.LoadedConfig
 import cox.core.Router
+import cox.core.turnMarks
 import cox.protocol.Event
 import cox.protocol.Level
 import cox.protocol.ProviderException
@@ -12,8 +13,10 @@ import cox.render.SyntaxHighlighter
 import cox.sanitize.sanitize
 import cox.sanitize.scrub
 import cox.session.Opened
+import cox.session.Origin
 import cox.session.SessionException
 import cox.syntax.TreeSitterHighlights
+import cox.tui.Ask
 import cox.tui.Caps
 import cox.tui.CapsProbe
 import cox.tui.Cell
@@ -22,6 +25,7 @@ import cox.tui.CoxApp
 import cox.tui.LoopSettings
 import cox.tui.Msg
 import cox.tui.Replay
+import cox.tui.ResumedTurn
 import cox.tui.State
 import cox.tui.TERMINAL_COLUMNS
 import cox.tui.TuiLoop
@@ -49,7 +53,8 @@ private const val POLL_SECONDS = 2
 /**
  * Runs the terminal UI on [terminal] until the user quits: a session opened like `cox run`'s, its events folded
  * into the state, and the commands the state returns performed here. `/clear` closes the session and opens a new
- * one. The loop blocks its thread, so it runs on the IO dispatcher and the session's work on the default one.
+ * one; `/fork` and `/handoff` close it and open its child. The loop blocks its thread, so it runs on the IO dispatcher
+ * and the session's work on the default one.
  */
 internal suspend fun runTui(
     start: TuiStart,
@@ -65,14 +70,13 @@ internal suspend fun runTui(
         val setup = TuiSetup(TuiSettings.of(loaded.tree["tui"]), place, loaded, terminal)
         var next: TuiStart? = start
         while (next != null) {
-            val opened = place.open(loaded.config, null, next.resume, detached)
-            val cleared =
+            val (opened, said) = place.openNext(loaded, next, detached)
+            next =
                 try {
-                    session(setup, opened, next)
+                    session(setup, opened, next.prompt, said)
                 } finally {
                     opened.close()
                 }
-            next = if (cleared) TuiStart(null, null) else null
         }
         EXIT_OK
     } catch (e: Refused) {
@@ -88,39 +92,103 @@ internal suspend fun runTui(
     }
 }
 
-/** One session in the loop; `true` when it ended with `/clear`. */
+/**
+ * The session [start] asks for, with what the user should be told about it. A child that cannot be opened leaves the
+ * user in its parent, as the archive did: the parent was closed first, so it is resumed, with a warning.
+ */
+private suspend fun RunPlace.openNext(
+    loaded: LoadedConfig,
+    start: TuiStart,
+    detached: CoroutineScope,
+): Pair<Opened, Cell.Notice?> {
+    val origin = start.origin ?: return open(loaded.config, null, start.resume, detached) to null
+    val what = origin.what()
+    var failed = ""
+    val child =
+        try {
+            open(loaded.config, null, null, detached, origin)
+        } catch (e: SessionException) {
+            null.also { failed = e.error.message }
+        } catch (e: StoreException) {
+            null.also { failed = e.message.orEmpty() }
+        } catch (e: ProviderException) {
+            null.also { failed = e.message.orEmpty() }
+        }
+    return child?.let { it to Cell.Notice(Level.INFO, "$what: session ${it.session.id}, child of ${origin.parent}") }
+        ?: (
+            open(loaded.config, null, origin.parent, detached) to
+                Cell.Notice(Level.WARN, sanitize(scrub("$what failed: $failed; still in ${origin.parent}")))
+        )
+}
+
+// The archive's announcement. There is no summariser before compaction lands, so a handoff carries none and says so.
+private fun Origin.Child.what(): String =
+    when (this) {
+        is Origin.Fork -> turn?.let { "fork at T$it" } ?: "fork at the latest turn"
+        is Origin.Handoff -> if (summary == null) "handoff (no summary: the summariser returned nothing)" else "handoff"
+    }
+
+/** The session a command that leaves the loop asks for next, or `null` for any other command. */
+private fun leaving(
+    cmd: Cmd,
+    parent: SessionId,
+): TuiStart? =
+    when (cmd) {
+        Cmd.Clear -> TuiStart(null, null)
+        is Cmd.Fork -> TuiStart(null, null, Origin.Fork(parent, cmd.turn))
+        is Cmd.Handoff -> TuiStart(null, null, Origin.Handoff(parent, cmd.objective))
+        else -> null
+    }
+
+/**
+ * One session in the loop, its history replayed first (empty for a new one) and [said] after the setup's notices;
+ * what it asked to open next, or `null` when the user quit.
+ */
 private suspend fun session(
     setup: TuiSetup,
     opened: Opened,
-    start: TuiStart,
-): Boolean {
+    prompt: String?,
+    said: Cell.Notice?,
+): TuiStart? {
     val session = opened.session
     val state = setup.state(opened)
-    if (start.resume != null) Replay.seed(state, session.history())
+    Replay.seed(state, session.history(), session.turnMarks().map { ResumedTurn(it.seq, it.index, it.files) })
+    said?.let { state.transcript += it }
     state.files = atFiles(state.cwd)
     state.gitBranches = gitBranches(state.cwd)
     state.sessions = projectSessions(setup.place.home, state.cwd, Clock.System.now().epochSeconds)
     val inbox = Channel<Msg>(Channel.UNLIMITED)
-    var cleared = false
+    var next: TuiStart? = null
     coroutineScope {
         val work = CoroutineScope(coroutineContext + Dispatchers.Default + Job(coroutineContext[Job]))
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
+        val script =
+            if (setup.statusLine.command.isEmpty()) {
+                null
+            } else {
+                state.startStatusLine(setup.statusLine, setup.statusLineHost(opened), work, inbox)
+            }
         // The records are files, read on the IO dispatcher so a slow disk never holds up the session's work.
         work.launch(Dispatchers.IO) { pollSiblings(opened, inbox) }
-        start.prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
+        prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
         val fetcher = TuiFetch(state.cwd, setup.place.home, opened::rolloutOf)
         val app =
             CoxApp(state) { cmd ->
-                if (cmd == Cmd.Clear) cleared = true
-                perform(cmd, work, inbox, fetcher) { session.submit(it) }
+                val ask = (cmd as? Cmd.Fetch)?.ask
+                val leaves = leaving(cmd, session.id)
+                when {
+                    ask is Ask.StatusLine -> script?.trySend(ask)
+                    leaves != null -> next = leaves
+                    else -> perform(cmd, work, inbox, fetcher) { session.submit(it) }
+                }
             }
         withContext(Dispatchers.IO) {
             TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
         }
         work.cancel()
     }
-    return cleared
+    return next
 }
 
 /** A command the state asked for, off the loop's thread so the UI never waits on the session or on git. */
@@ -142,11 +210,6 @@ private fun perform(
 
         is Cmd.PersistConfig -> {
             fetcher.persist(cmd, work, inbox)
-        }
-
-        is Cmd.Fork, is Cmd.Handoff -> {
-            val said = "a child session is not built into the terminal UI yet; use `cox run --resume`"
-            inbox.trySend(Msg.Session(Event.Notice(Level.INFO, said)))
         }
 
         else -> {}

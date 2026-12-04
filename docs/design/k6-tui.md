@@ -19,6 +19,7 @@ grows with each pull request of the milestone.
 | K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | |
+| K6e | Terminal extras: OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows, fork and handoff into child sessions, turn marks on resume | |
 | K6x | All of the above in one tree and the exit check | |
 
 K6r and K6t share no file, so they run side by side; everything after them builds on both.
@@ -246,8 +247,6 @@ placed. All 22 corrected snapshots differ only in the status row.
 - The modal, picker and overlay slices: the 30 snapshots not drawn yet (approval and question modals with their
   diffs, the file, command, session and theme pickers with ranking, the diff view, rewind, the agents and context
   overlays, the theme editor) and user theme files.
-- OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows for capabilities and keymap
-  conflicts, and fork and handoff into child sessions.
 - tessera changes worth proposing: a separator style or an ellipsis parameter for `statusLine`, a muted style for
   the spaces after a `railCard` rail, and a wake-up from another thread for `poll()`.
 
@@ -488,6 +487,62 @@ record in the home is counted on the status line. No snapshot changes: the overl
   `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are the same fields the overlays slice adds.
 - `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
 - `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
+
+## Terminal extras (K6e)
+
+These close the K6c gaps that are not screens; the K6c differences about OSC 8, OSC 11, turn marks, the
+`status_line` command and fork and handoff no longer hold. No tessera change was made: tessera's `Hyperlinks`
+already carries OSC 8 for `InlineScreen.draw` and `insertAbove`.
+
+### Ported
+
+- Turn marks: `:core` keeps a public `TurnMark` per main turn (its number, where it starts in the history, the files
+  its checkpoint holds) and `Session.turnMarks()`. `Replay.seed` takes them, so a resumed session lists its turns
+  and `/fork N` and `/rewind` reach turns from before the resume.
+- OSC 11: with `tui.theme = "auto"` and outside tmux, the start-up probe asks for the background before its device
+  attributes backstop, in the same round trip and within the archive's 100 ms. Dark or light comes from the reply,
+  dark without one. The syntax theme follows the resolved background. The terminal is injected, so tests never
+  touch a tty.
+- OSC 8: `Paint` records the links of the spans it draws (`:render`'s marked and linked spans, and the subject of a
+  file tool's card), and `FrameLinks` resolves them into tessera's `Hyperlinks` for the frame and for each finished
+  cell printed into the scrollback. The gate is the archive's: `Caps.osc8` (the terminals the archive listed) or
+  `[tui.caps] osc8`. A target outside the workspace, or a link cut by the right edge, stays plain; without OSC 8 a
+  link that hides its target is underlined. The archive's `osc8` test is ported.
+- `tui.status_line`: `/bin/sh -c <command>` under the session's sandbox, read-only and offline unless the session
+  is danger-full-access, and never bare: a host that cannot wrap it gets one warning, `tui.status_line is off: …`,
+  and no row. Its stdin is the status JSON under Claude Code's field names plus `session_id`, `cwd`, `workspace` and
+  `version`; it sees only `CHILD_ENV_ALLOWLIST` and `COLUMNS` and runs in the first workspace root. stdout is capped
+  at 4 KiB, stderr is dropped, `timeout_ms` kills it, and the first line is sanitized and trimmed; a failure blanks
+  the row. A 300 ms debounce, a newer input that kills the run in flight, and `refresh_s` re-runs, as the archive's
+  runner did. It runs off the loop thread through pyrlyn-kit `process` (`spawnPipes`). The archive's tests are ported.
+- `cox doctor`: the terminal row adds the size, what `theme = "auto"` resolves to and whether OSC 11 answered, each
+  capability with what decided it (`config`, `query` or `env`) and how notifications are written; a `keybindings`
+  row warns about skipped bindings and keys two actions claim. The terminal it asks is injected through `Devices`.
+  Windows keeps only the `TERM` row.
+- Fork and handoff: `:session`'s `SessionSpec.origin` is `Origin.Resume`, `Origin.Fork` or `Origin.Handoff`; a
+  child is built with `:core`'s `Session.child` and `Lineage`, the parent's rollout is only read, and the child's row
+  names its parent. `/fork [N]` and `/handoff <objective>` leave the loop; the parent is closed, the child opened and
+  replayed with the archive's announcement (`fork at T2: session …, child of …`). A child that cannot be opened
+  leaves the user in the parent, resumed, with `… failed: …; still in …`.
+
+### Differences from the archive
+
+- A handoff carries no summary: there is no summariser before compaction (K8), so the child says "(no summary: the
+  summariser returned nothing)", the archive's own text for an empty summary.
+- On a Linux host whose only sandbox is Landlock the status line does not run (one warning): a child started
+  through pyrlyn-kit `process` cannot apply Landlock between fork and exec, which the archive did.
+- The newest status input replaces one still waiting; the archive dropped the newer one when its queue of four was
+  full.
+- stdout past the 4 KiB cap is read and dropped, so a command that prints more and exits 0 still shows its first
+  line; the archive stopped reading, and such a command blocked until its timeout.
+- The OSC 11 query rides the capability probe instead of being a query of its own.
+
+### Left for later slices
+
+- The handoff summary, with compaction (K8).
+- The status line on Landlock hosts, once a child started through `process` can be confined there.
+- The plugin OSC 8 snapshots stay with K7. This slice draws no snapshot: with K6v, K6m, K6o and
+  K6p merged the ledger stays at 43 drawn, 37 corrected, 27 deferred and none not drawn yet.
 
 ## Highlighting
 

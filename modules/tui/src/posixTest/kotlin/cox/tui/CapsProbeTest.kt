@@ -23,6 +23,19 @@ class CapsProbeTest {
     }
 
     @Test
+    fun autoAsksForTheBackgroundInTheSameRoundTrip() {
+        val terminal = HeadlessTerminal(quitWhenIdle = false)
+        terminal.send(
+            TerminalReplyEvent("\u001b]11;rgb:fdfd/f6f6/e3e3\u001b\\"),
+            TerminalReplyEvent("\u001b[?62;c"),
+        )
+        val queried = CapsProbe.query(terminal, background = true, clock = SteppingClock())
+        assertEquals(false, queried.dark, "a light background")
+        assertTrue(terminal.output.contains(CapsQuery.probe(background = true)))
+        assertFalse(terminal.started)
+    }
+
+    @Test
     fun aSilentTerminalKeepsTheGuess() {
         val terminal = HeadlessTerminal(quitWhenIdle = false)
         assertEquals(Queried(), CapsProbe.query(terminal, clock = SteppingClock()))
