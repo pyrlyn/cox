@@ -28,11 +28,10 @@ private fun scrolled(
     diff: Modal.Diff,
     key: Key,
 ): Modal? {
-    val last = (diff.text.lines().size - 1).coerceAtLeast(0)
     return when {
         closes(key) || (key.ctrl && key.char == "g") -> null
-        key.code == KeyCode.Named.PageDown -> diff.copy(scroll = (diff.scroll + PAGE_LINES).coerceAtMost(last))
-        key.code == KeyCode.Named.PageUp -> diff.copy(scroll = (diff.scroll - PAGE_LINES).coerceAtLeast(0))
+        key.code == KeyCode.Named.PageDown -> diff.scrolledBy(PAGE_LINES)
+        key.code == KeyCode.Named.PageUp -> diff.scrolledBy(-PAGE_LINES)
         else -> diff
     }
 }
