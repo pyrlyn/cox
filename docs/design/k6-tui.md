@@ -29,6 +29,9 @@ as events). The other 28 exist only because of a later feature, and the ledger d
 | K8 | 9: `/mode architect`, the `[architect]` badge, subagent messages, approvals and questions relayed from a subagent, `@agent` in the picker, `/refine`, the worktree marker and last-message line on agent cards | subagents, modes, worktrees, `/refine` |
 | K10 | 1: the push-to-talk status row | voice |
 
+Decided by Ivan on 2026-12-04: the exit check covers the K6 screens, and the deferred ones are the debts of the
+milestones named above.
+
 The MCP elicitation question (`question_modal_labels_mcp_server`) is K6's: the modal is a K6 widget and
 elicitation exists since K5.
 
@@ -83,6 +86,8 @@ redrawn. tessera draws a whole screen (alternate screen, absolute positions). [t
 custom TUI stack and makes tessera's gaps tessera's work, so the inline viewport is a tessera change: an inline mode
 that keeps a live region of a given height at the bottom and prints lines above it into the scrollback. cox pins the
 commit that has it ([dependencies.md](dependencies.md) section 5) until that change is merged in tessera.
+Decided by Ivan on 2026-12-04: the change is pushed as a branch of pyrlyn/tessera, and cox pins that branch's
+commit until Ivan merges it.
 
 The archive's loop selected over input, the session's events, a 100 ms tick and a feed of answers to the UI's
 questions. tessera's terminal blocks in `poll()` and has no wake-up from another thread, so the `:tui` loop polls
