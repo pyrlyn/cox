@@ -33,7 +33,7 @@ private const val WORK = "/work"
 private val NO_KEY = Credentials({ null }, { null })
 private const val HELLO = """{"turn":[{"text":"hello from scripted"}]}"""
 
-private object NoShells : ShellLookup {
+internal object NoShells : ShellLookup {
     override fun isFile(path: String): Boolean = false
 
     override fun onPath(name: String): String? = null

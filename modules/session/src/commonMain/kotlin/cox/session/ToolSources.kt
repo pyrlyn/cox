@@ -38,11 +38,12 @@ public class ToolSources(
 /**
  * Every built-in tool this machine can back, then `tool_search` over them, so the deferred ones can be found. A
  * tool whose part the machine lacks is left out: on a host without confined files there is no `read`, and the model
- * is never offered a tool that can only fail.
+ * is never offered a tool that can only fail. [extra] (the MCP servers' tools) joins before the index is built.
  */
 public fun builtinTools(
     machine: Machine,
     sources: ToolSources,
+    extra: List<Tool> = emptyList(),
 ): List<Tool> {
     val files = machine.files
     val shell = machine.shell
@@ -72,5 +73,6 @@ public fun builtinTools(
                 MemoryGetTool(sources.memory),
             )
     }
+    tools += extra
     return tools + ToolSearchTool(tools.map { it.spec })
 }

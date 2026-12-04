@@ -4,12 +4,15 @@ import cox.core.ExecPath
 import cox.core.Session
 import cox.core.SessionSetup
 import cox.core.notice
+import cox.mcp.Connections
+import cox.mcp.McpClient
 import cox.memory.memoryHome
 import cox.protocol.Config
 import cox.protocol.Level
 import cox.protocol.Provider
 import cox.protocol.SandboxMode
 import cox.protocol.SessionId
+import cox.protocol.Tool
 import cox.provider.Credentials
 import cox.sandbox.backend
 import cox.store.Claim
@@ -56,15 +59,22 @@ public class Opened internal constructor(
     public val session: Session,
     /** [SessionSpec.config] with the defaults [openSession] filled in. */
     public val config: Config,
+    /**
+     * What was skipped while the session was built, in order: an MCP server that did not start or could not be
+     * sandboxed. The session runs without it; the surface decides how to show it.
+     */
+    public val warnings: List<String>,
     private val store: SqliteStore,
     private val lock: SessionLock,
+    private val mcp: List<McpClient>,
 ) {
-    /** Ends the session, then releases its lock and the store; safe to call twice. */
+    /** Ends the session, stops its MCP servers, then releases its lock and the store; safe to call twice. */
     public suspend fun close() {
         withContext(NonCancellable) {
             try {
                 session.end()
             } finally {
+                mcp.forEach { it.close() }
                 lock.release()
                 store.close()
             }
@@ -73,14 +83,16 @@ public class Opened internal constructor(
 }
 
 /**
- * Opens the store under the cox home, picks the provider, builds the tools this machine can back and starts (or
- * reopens) the session. A session another process drives is refused: one writer per rollout.
+ * Opens the store under the cox home, picks the provider, builds the tools this machine can back, connects the MCP
+ * servers [mcp] reaches unless `--no-mcp` said otherwise, and starts (or reopens) the session. A session another
+ * process drives is refused: one writer per rollout.
  */
 public suspend fun openSession(
     spec: SessionSpec,
     machine: Machine,
     credentials: Credentials,
     detached: CoroutineScope,
+    mcp: McpHost? = null,
 ): Opened {
     val shell = machine.shell
     // A host where nothing runs commands has nothing to confine either, so it raises no notice.
@@ -93,41 +105,63 @@ public suspend fun openSession(
     val places = spec.places
     val store = SqliteStore.open(places.home)
     var lock: SessionLock? = null
+    var servers: Connections? = null
     var opened = false
     try {
         spec.resume?.let { lock = claim(store, it, spec.surface) }
-        val files = machine.files
-        val tools =
-            builtinTools(machine, ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached))
-        val setup =
-            SessionSetup(
-                config = config,
-                provider = provider,
-                tools = tools,
-                store = store,
-                archive = store,
-                cwd = places.cwd,
-                home = places.userHome,
-                confines = approval != null && approval.notice == null,
-                checkpointer = files?.let { machine.checkpoints?.invoke(places.home.toString(), it) },
-            )
-        val session = spec.resume?.let { Session.resume(setup, it) } ?: Session.open(setup)
+        // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
+        if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
+        val sources = ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached)
+        val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
+        val session = start(spec, config, SessionParts(provider, tools, store, approval, machine))
         val held = lock ?: claim(store, session.id, spec.surface)
         approval?.notice?.let { session.notice(Level.SECURITY, it) }
         // The surface keeps this line up while commands run with the sandbox off.
         if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
             session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
         }
-        return Opened(session, config, store, held).also { opened = true }
+        val warnings = servers?.notices.orEmpty()
+        return Opened(session, config, warnings, store, held, servers?.clients.orEmpty()).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
         if (!opened) {
             withContext(NonCancellable) {
+                servers?.clients?.forEach { it.close() }
                 lock?.release()
                 store.close()
             }
         }
     }
+}
+
+private class SessionParts(
+    val provider: Provider,
+    val tools: List<Tool>,
+    val store: SqliteStore,
+    val approval: EffectiveApproval?,
+    val machine: Machine,
+)
+
+private suspend fun start(
+    spec: SessionSpec,
+    config: Config,
+    parts: SessionParts,
+): Session {
+    val places = spec.places
+    val files = parts.machine.files
+    val setup =
+        SessionSetup(
+            config = config,
+            provider = parts.provider,
+            tools = parts.tools,
+            store = parts.store,
+            archive = parts.store,
+            cwd = places.cwd,
+            home = places.userHome,
+            confines = parts.approval != null && parts.approval.notice == null,
+            checkpointer = files?.let { parts.machine.checkpoints?.invoke(places.home.toString(), it) },
+        )
+    return spec.resume?.let { Session.resume(setup, it) } ?: Session.open(setup)
 }
 
 // An empty `core.workspace_roots` means the git checkout of the working directory, else the directory itself.

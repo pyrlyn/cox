@@ -13,6 +13,8 @@ kotlin {
             api(project(":store"))
             api(project(":sandbox"))
             api(project(":provider"))
+            // MCP servers become tools of the session; the machine carries the MCP platform, so it is API.
+            api(project(":mcp"))
             implementation(project(":models"))
             implementation(project(":provider-anthropic"))
             implementation(project(":provider-openai"))
