@@ -1,0 +1,49 @@
+package cox.cli
+
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.writeString
+
+/** One `cox` line run in a scratch home: the exit code and what it printed. */
+internal class Ran(
+    val exit: Int,
+    val out: List<String>,
+    val err: List<String>,
+)
+
+/** A scratch home with a working folder in it, so a line never reads the developer's own `~/.cox`. */
+internal class Scratch(
+    root: Path,
+) {
+    val home: Path = Path(root, "home")
+    val cwd: Path = Path(root, "work")
+
+    init {
+        SystemFileSystem.createDirectories(home)
+        SystemFileSystem.createDirectories(cwd)
+    }
+
+    fun cox(
+        vararg arguments: String,
+        environment: Map<String, String> = emptyMap(),
+    ): Ran = cox(arguments.toList(), environment)
+
+    fun cox(
+        arguments: List<String>,
+        environment: Map<String, String> = emptyMap(),
+    ): Ran {
+        val console = RecordingConsole()
+        val env = mapOf("COX_HOME" to home.toString(), "HOME" to home.toString()) + environment
+        val exit = runBlockingTest { runCli(arguments, Host(console, env, cwd)) }
+        return Ran(exit, console.out, console.err)
+    }
+
+    fun write(
+        path: Path,
+        text: String,
+    ) {
+        path.parent?.let { SystemFileSystem.createDirectories(it) }
+        SystemFileSystem.sink(path).buffered().use { it.writeString(text) }
+    }
+}
