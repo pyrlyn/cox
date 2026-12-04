@@ -41,7 +41,7 @@ public class ResponsesStream : StreamMachine {
 
             "response.completed" -> completed(frame)
 
-            "error" -> throw ProviderException(known(ResponsesWire.error(frame)).let { VendorErrors.responses(it.code, it.message) })
+            "error" -> throw ProviderException(failure(frame))
 
             // Lifecycle frames, content parts, done events, pings and anything new: a stray frame never fails a call.
             else -> emptyList()
@@ -81,6 +81,9 @@ public class ResponsesStream : StreamMachine {
         }
         return listOf(ProviderEvent.Stop(StopReason.EndTurn))
     }
+
+    private fun failure(frame: JsonElement): ProviderError =
+        known(ResponsesWire.error(frame)).let { VendorErrors.responses(it.code, it.message) }
 
     private fun <T : Any> known(value: T?): T = value ?: throw ProviderException(ProviderError.Parse(frames))
 }
