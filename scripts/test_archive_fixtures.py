@@ -209,6 +209,16 @@ class ListsTest(unittest.TestCase):
             twin = archive_fixtures.ROOT / archive_fixtures.THEMES / Path(name).with_suffix(".json")
             self.assertTrue(twin.is_file(), twin.name)
 
+    def test_the_plugin_schemas_are_copied_and_are_json_schemas(self) -> None:
+        names = next(
+            names for _, target, names in archive_fixtures.WIRE_COPIES if target == archive_fixtures.PLUGIN_SCHEMAS
+        )
+        self.assertEqual(set(archive_fixtures.PLUGIN_SCHEMA_NAMES), set(names))
+        for name in names:
+            schema = json.loads((archive_fixtures.ROOT / archive_fixtures.PLUGIN_SCHEMAS / name).read_text("utf-8"))
+            self.assertTrue(schema["$schema"].startswith("https://json-schema.org/"), name)
+            self.assertTrue(schema["$defs"], name)
+
     def test_every_snapshot_has_a_scenario(self) -> None:
         self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
 

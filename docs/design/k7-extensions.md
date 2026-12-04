@@ -14,7 +14,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7a | This design, the kwa readiness check, the decisions below | this pull request |
 | K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
 | K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | |
-| K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | |
+| K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | |
 | K7h | The cox host functions (`cox:host/v1`) | |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | |
@@ -242,3 +242,71 @@ kwa's platform klibs.
 | `:plugin-api` | `cox-plugin-api` | every target and `jvm` |
 | `:plugin-host` | `cox-plugin` | macOS and Linux, where kwa builds |
 | `:cloud-agents` | `cox-cursor-cloud` | every target |
+
+## The plugin contract (K7i)
+
+`:plugin-api` ports `cox-plugin-api` (`abi.rs`, `manifest.rs`, `ui.rs`, `lib.rs`) at `1e4aa23`. It depends on no other
+module and does no I/O, so a guest SDK can build on it. It holds the `plugin.toml` manifest and its validation, the
+ABI `api = 1` payloads and the widget tree.
+
+### Ported
+
+- The manifest: `PluginManifest` and every table the archive has: `limits`, `capabilities` (events, hooks, tools,
+  `invoke`, `context`, `kv`, `model`, `net`, `fs`, `decide`, `ui`, `terminal`, `desktop` and the Kerf `ide` classes),
+  `[[provider]]`, `[[models]]`, `[[mcp]]`, `[[language_servers]]`, `[[debug_adapters]]`, `[[external_agents]]`,
+  `[[cloud_agents]]`, `[[agents]]` and `[[skills]]`. `parseManifest` takes a JSON tree and refuses an unknown key at
+  every level; `parseManifestToml` reads the text with `pyrlyn.kit:toml` (native targets).
+- `PluginManifest.validate()` with the archive's checks in its order, and each `ManifestError` with the archive's
+  message: the id rule, tool, server and agent names once prefixed, `net` host patterns, `fs` roots, render targets,
+  the `[[mcp]]` transport, `key_env` and env names, the data-only rule for a package without `wasm`, duplicate and
+  unrouted servers, agent files and skill folders, `surfaces` and the surface tables. `Capabilities.netAllows`,
+  `terminalKeys`, `IdeCaps.grantLines`, `isPluginId` and `isPackagePath` are public, as they were.
+- The ABI payloads: init, events and effects, hooks, tools, commands (a closed `CommandOut` with no submission
+  variant), render, provider and model calls, `cox_http`, the decision points with batched questions, `AbiError`,
+  and the desktop parts (inspector, toolbar, palette, notices and the canvas with its caps and checks). `AbiJson` is the
+  Json they are read and written with.
+- The widget tree and its caps (512 nodes, depth 8, 16 KiB of text) and the link rule.
+- The archive's tests for the crate, ported: the manifest tests (twice: over trees on every target, and over the
+  archive's own TOML text on native), the ABI, canvas and widget tests.
+- The two schemas, `docs/plugin.schema.json` and `docs/plugin-abi.schema.json`, vendored by
+  `scripts/archive_fixtures.py` into `data/plugin-schema/` like the other archive files. `SchemaDriftTest` holds the
+  Kotlin serializers' descriptors to them: the set of types, every field and its wire name, whether it is required,
+  whether it may be null, the type and number width (`u16`, `u32`, `u64`), enum values, the variants of each tagged
+  union and the defaults. It was checked to fail when a field is renamed or retyped.
+
+### Differences from the archive
+
+- The archive's drift tests generated the schemas from the Rust types and compared them with the files. There is no
+  generator here, so the test reads the files and compares them with the serializers' descriptors instead. A change
+  to a schema now fails a Kotlin test, and so does a change to a Kotlin type; it does not regenerate the file.
+- The third archive test, `plugin_api_reference_covers_both_schemas` (the field index in `docs/plugins.md`), is not
+  ported: cox has no copy of that page yet.
+- Parse errors say `Encountered an unknown key 'x'` (kotlinx) where the archive's figment said `unknown field`. The
+  tests check for the key's name.
+- `validate()` returns the first `ManifestError` or `null` where Rust returned `Result`; a bad tree raises
+  `ManifestParseException`.
+- Names that clash with Kotlin: `Widget.SelectList` is the archive's `Widget::List` (wire tag `list`), and
+  `CallTarget.Own` is `CallTarget::OwnProvider`. `CommandOut.Notice` carries `level` and `text` itself, which is how
+  serde flattened the archive's newtype variant, and `toNotice()` gives the `PluginNotice`. `DecideOut.Reply` holds the
+  archive's `DecideOut::Advice(Option<Advice>)`. `Surface.name()` and `CloudBackend.name()` are `wireName`.
+- Unsigned fields keep their width (`UInt`, `UShort`, `ULong`) so a negative or oversize number is refused as it was.
+  `selected: Option<usize>` is `ULong?`.
+- `serde_json::Value` is `JsonElement`. The archive's `Value` sorted object keys on output (serde_json without
+  `preserve_order`); a `JsonElement` keeps the order it was built in. Headers and env maps are written in key order
+  as the archive's `BTreeMap` was.
+- `ProviderCall.base_url` is left out of the JSON when absent and every other optional field is written as `null`,
+  which is what the archive's serializer did.
+- Lengths that were `str::len` (HTML, text caps, links) count UTF-8 bytes, and those that were `chars().count()`
+  (titles, selections, cuts to 80) count Unicode scalar values, not UTF-16 units. A `{:?}` of a string in an error is
+  quoted with the escapes of a quote, a backslash, `\n`, `\r`, `\t`, NUL and control characters; Rust also escapes some
+  other non-printable characters.
+- The wire tag of `Answer::Noul` is still `noul`: the archive's tests pin it.
+
+### Left for later slices
+
+- `:protocol` does not re-export `:plugin-api` as the archive's `cox-protocol` did. That would make `:protocol` depend
+  on it; the host slices (K7k and K7d), which are the ones that convert `JsonElement` fields into protocol values,
+  decide where the re-export belongs.
+- Reading `plugin.toml` from a file, checking that `id` matches its directory and confining paths under the package
+  stay with the loader (K7g).
+- Floats are written the Kotlin way (`1.0E-7`), not as `1e-7`. No payload the archive pins holds one.
