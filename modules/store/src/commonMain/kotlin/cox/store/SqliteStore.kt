@@ -167,10 +167,18 @@ internal class RolloutFiles(
             decode(file, text)
         }
 
-    /** The next line number of an existing file. */
+    /**
+     * The next line number of an existing file. A last line a crash cut short is dropped from the file first: left
+     * in place, the next line would follow it and turn a recoverable tail into damage in the middle.
+     */
     private fun resume(file: Path): Long {
         val text = StoreFiles.bytesOrNull(file)?.decodeToString() ?: return 1
-        return decode(file, text).events.size + 1L
+        val read = decode(file, text)
+        if (read.truncated) {
+            val kept = text.trimEnd(LINE_END_CHAR).substringBeforeLast(LINE_END_CHAR, "")
+            StoreFiles.writeAtomically(file, (if (kept.isEmpty()) "" else kept + LINE_END).encodeToByteArray())
+        }
+        return read.events.size + 1L
     }
 
     private fun decode(
@@ -186,5 +194,6 @@ internal class RolloutFiles(
     private companion object {
         const val EXTENSION = ".jsonl"
         const val LINE_END = "\n"
+        const val LINE_END_CHAR = '\n'
     }
 }

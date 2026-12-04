@@ -54,6 +54,28 @@ class RolloutTest {
             }
         }
 
+    /**
+     * The archive appended after a cut-short line, so the next line was glued to it and the damage moved from the
+     * tail, where it is recoverable, into the middle, where it is not.
+     */
+    @Test
+    fun anAppendAfterATruncatedTailKeepsTheRolloutReadable() =
+        withHome { home ->
+            val kept = Event.TitleSet("kept")
+            withStore(home) { store ->
+                store.rolloutAppend(session, kept)
+                store.rolloutAppend(session, turnDone())
+                truncate(store, TRUNCATED_BYTES)
+            }
+            val next = turnDone()
+            withStore(home) { store ->
+                assertEquals(2L, store.rolloutAppend(session, next))
+                val read = store.rolloutRead(session)
+                assertEquals(listOf(kept, next), read.events)
+                assertFalse(read.truncated)
+            }
+        }
+
     private fun truncate(
         store: SqliteStore,
         bytes: Int,
