@@ -52,8 +52,10 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:http`, `pyrlyn.kit:http-ktor` (`pyrlyn/packages` 97f3980) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The HTTP client behind `KitTransport`; brings the Ktor client 3.6.0 with its Darwin, Curl and WinHttp engines; native targets only |
 | `pyrlyn.kit:loopback` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | A local HTTP/1.1 server: serves the recorded streams to the real engine in tests, and is the OAuth redirect listener of an MCP login on 127.0.0.1; native targets only |
 | `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
-| `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap, stdio MCP servers on piped stdin, stdout and stderr, and the browser opener; native targets only |
+| `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap, stdio MCP servers on piped stdin, stdout and stderr, and the browser opener, and gives `:cli` the process environment; native targets only |
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks; native targets only |
+| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; native targets only |
+| `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
 
 ### C sources fetched at build time
 

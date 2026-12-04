@@ -26,6 +26,10 @@ ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE_SCENARIOS = Path("crates/cox-core/tests/scenarios")
 SCENARIOS = Path("fixtures/scenarios")
 
+# Directories whose TOML files each have a generated JSON twin: the scenarios, and the shipped default config,
+# which `:config` reads on every target, the JVM test bed included, where no TOML parser runs.
+TWINS = (SCENARIOS, Path("data/config"))
+
 # Scenarios the rewrite runs so far; a milestone adds the ones it makes pass.
 SCENARIO_NAMES = (
     "allow_for_session",
@@ -141,6 +145,10 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
         ),
     ),
     (Path("fixtures/lmstudio"), Path("fixtures/lmstudio"), ("models.json",)),
+    # The shipped defaults and the schema every config layer is checked against. `:config` embeds both: the
+    # schema is the archive's own rendering of its config types, so the rewrite checks a file the way it did.
+    (Path("config"), Path("data/config"), ("default.toml",)),
+    (Path("docs"), Path("data/config-schema"), ("config.jsonschema",)),
 )
 
 
@@ -241,26 +249,26 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--check", action="store_true", help="report drift instead of writing")
     parser.add_argument("--archive", type=Path, help="a checkout of the archive to copy the fixtures from")
     arguments = parser.parse_args(argv)
-    directory = ROOT / SCENARIOS
 
     if arguments.check:
-        problems = drift(directory)
+        problems = [twins / problem for twins in TWINS for problem in drift(ROOT / twins)]
         for problem in problems:
-            sys.stderr.write(f"{SCENARIOS / problem}\n")
+            sys.stderr.write(f"{problem}\n")
         if problems:
-            sys.stderr.write("\nScenario JSON is out of date. Run: mise run fixtures:gen\n")
+            sys.stderr.write("\nGenerated JSON is out of date. Run: mise run fixtures:gen\n")
             return 1
         return 0
 
     if arguments.archive is not None:
-        for name in import_from(arguments.archive, directory):
+        for name in import_from(arguments.archive, ROOT / SCENARIOS):
             print(f"copied {SCENARIOS / name}")
         for name in import_count_tokens(arguments.archive, ROOT / COUNT_TOKENS):
             print(f"copied {COUNT_TOKENS / name}")
         for path in import_wires(arguments.archive, ROOT) + import_trees(arguments.archive, ROOT):
             print(f"copied {path}")
-    for name in generate(directory):
-        print(f"updated {SCENARIOS / name}")
+    for twins in TWINS:
+        for name in generate(ROOT / twins):
+            print(f"updated {twins / name}")
     return 0
 
 

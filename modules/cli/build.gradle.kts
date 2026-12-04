@@ -30,6 +30,12 @@ kotlin {
             implementation(project(":store"))
         }
     }
+    sourceSets.nativeMain.dependencies {
+        // The command line itself: clap's parser and help, the config owner, and this process's environment.
+        implementation(libs.pyrlyn.kit.cli)
+        implementation(libs.pyrlyn.kit.process)
+        implementation(project(":config"))
+    }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutines.test)
         implementation(project(":store-testkit"))

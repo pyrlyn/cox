@@ -1,7 +1,6 @@
 package cox.buildlogic
 
 import org.gradle.api.DefaultTask
-import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.DirectoryProperty
@@ -49,12 +48,32 @@ abstract class EmbedFixtures : DefaultTask() {
         target.writeText(render(packageName.get(), objectName.get(), files.mapValues { literal(it.value) }))
     }
 
+    // A file over the literal limit (the archive's config schema) becomes several literals joined at run time.
     private fun literal(file: java.io.File): String {
-        val text = file.readText(Charsets.UTF_8)
-        if (text.toByteArray(Charsets.UTF_8).size > MAX_LITERAL_BYTES) {
-            throw GradleException("${file.name} is too large to embed as one string literal")
+        val chunks = chunks(file.readText(Charsets.UTF_8))
+        val literals = chunks.map(FixtureSource::literal)
+        return literals.singleOrNull() ?: literals.joinToString(", ", "listOf(", ").joinToString(\"\")")
+    }
+
+    // Cut by UTF-8 size, never between the two halves of a surrogate pair, which would not survive as text.
+    private fun chunks(text: String): List<String> {
+        val chunks = mutableListOf<String>()
+        var start = 0
+        var bytes = 0
+        var index = 0
+        while (index < text.length) {
+            val width = if (text[index].isHighSurrogate() && index + 1 < text.length) SURROGATE_PAIR else 1
+            val size = text.substring(index, index + width).toByteArray(Charsets.UTF_8).size
+            if (bytes + size > MAX_LITERAL_BYTES) {
+                chunks += text.substring(start, index)
+                start = index
+                bytes = 0
+            }
+            bytes += size
+            index += width
         }
-        return FixtureSource.literal(text)
+        chunks += text.substring(start)
+        return chunks
     }
 
     private fun render(
@@ -75,8 +94,9 @@ abstract class EmbedFixtures : DefaultTask() {
         }
 
     private companion object {
-        // The JVM stores a string constant in at most 65535 bytes; stay well inside it.
+        // The JVM stores a string constant in at most 65535 bytes; stay well inside it with each piece.
         const val MAX_LITERAL_BYTES = 32_768
+        const val SURROGATE_PAIR = 2
     }
 }
 

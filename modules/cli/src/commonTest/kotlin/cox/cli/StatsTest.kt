@@ -43,10 +43,10 @@ class StatsTest {
 
     private suspend fun stats(
         home: Path,
-        vararg arguments: String,
+        args: StatsArgs = StatsArgs(),
     ): Pair<Int, RecordingConsole> {
         val console = RecordingConsole()
-        return runCli(listOf("stats") + arguments, console) { home } to console
+        return runStats(args, console) { home } to console
     }
 
     /** Ported from `stats_session_summary_groups_by_tier_and_job`. */
@@ -100,7 +100,7 @@ class StatsTest {
                 store.usageInsert(row(Job.Main, Tier.CODE, 1, 100, 0.01).copy(session = session))
                 store.usageInsert(row(Job.Compact, Tier.CHEAP, 2, 50, 0.001).copy(session = session))
             }
-            val (exit, console) = stats(home, "--csv")
+            val (exit, console) = stats(home, StatsArgs(csv = true))
             assertEquals(EXIT_OK, exit, "${console.err}")
             assertEquals(
                 listOf(
@@ -123,12 +123,12 @@ class StatsTest {
                     store.put(ArchivePut(session, CallId.new(), tool, subject = null, bytes = ByteArray(size)))
                 }
             }
-            val (exit, console) = stats(home, "--session", session.value)
+            val (exit, console) = stats(home, StatsArgs(session = session))
             assertEquals(EXIT_OK, exit, "${console.err}")
             val tools = console.out.dropWhile { it != "top tools by archived bytes:" }.drop(1)
             assertEquals(listOf("bash", "read"), tools.map { it.trim().substringBefore(" ") })
 
-            val (_, json) = stats(home, "--session", session.value, "--json")
+            val (_, json) = stats(home, StatsArgs(session = session, json = true))
             val value = Json.parseToJsonElement(json.out.single()).jsonObject
             assertEquals(
                 session.value,
@@ -143,50 +143,32 @@ class StatsTest {
     @Test
     fun anEmptyLedgerSaysSo() =
         withHome { home ->
-            for (arguments in listOf(arrayOf(), arrayOf("--day"), arrayOf("--project"))) {
-                val (exit, console) = stats(home, *arguments)
+            for (args in listOf(StatsArgs(), StatsArgs(day = true), StatsArgs(byProject = true))) {
+                val (exit, console) = stats(home, args)
                 assertEquals(EXIT_OK, exit)
                 assertEquals(listOf("No usage records found"), console.out)
             }
-            val (_, console) = stats(home, "--session", SessionId.new().value)
+            val (_, console) = stats(home, StatsArgs(session = SessionId.new()))
             assertEquals(listOf("No usage records found for this session"), console.out)
         }
 
     @Test
-    fun conflictingFlagsAreAUsageErrorThatNeverOpensTheStore() {
-        val id = SessionId.new().value
+    fun conflictingFlagsFailBeforeTheStoreIsOpened() {
+        val id = SessionId.new()
         val cases =
             mapOf(
-                listOf("--json", "--csv") to "--json and --csv are mutually exclusive",
-                listOf("--session", id, "--day") to "--session cannot be combined with --day, --month or --project",
-                listOf("--session", "x") to "invalid session id 'x'",
-                listOf("--project", "--cache") to "--project cannot be combined with --day, --month or --cache",
-                listOf("--cache") to "--cache needs --session",
-                listOf("--session") to "--session needs a value",
-                listOf("--weekly") to "unexpected argument '--weekly'",
+                StatsArgs(json = true, csv = true) to "--json and --csv are mutually exclusive",
+                StatsArgs(session = id, day = true) to "--session cannot be combined with --day, --month or --project",
+                StatsArgs(byProject = true, cache = true) to
+                    "--project cannot be combined with --day, --month or --cache",
+                StatsArgs(cache = true) to "--cache needs --session",
             )
-        for ((arguments, message) in cases) {
+        for ((args, message) in cases) {
             val console = RecordingConsole()
-            val exit =
-                runBlockingTest { runCli(listOf("stats") + arguments, console) { error("the store was opened") } }
-            assertEquals(EXIT_USAGE, exit, "$arguments")
-            assertEquals(listOf("cox: $message", "Try 'cox --help'."), console.err, "$arguments")
+            val exit = runBlockingTest { runStats(args, console) { error("the store was opened") } }
+            assertEquals(EXIT_FAILURE, exit, "$args")
+            assertEquals(listOf("Error: $message"), console.err, "$args")
         }
-    }
-
-    @Test
-    fun valuesGoInlineOrAsTheNextWord() {
-        val id = SessionId.new()
-        assertEquals(StatsArgs(session = id), StatsArgs.parse(listOf("--session=$id")).getOrThrow())
-        assertEquals(
-            StatsArgs(byProject = true, project = "cox"),
-            StatsArgs.parse(listOf("--project", "cox")).getOrThrow(),
-        )
-        // A flag after --project is the next flag, not the project's name.
-        assertEquals(
-            StatsArgs(byProject = true, json = true),
-            StatsArgs.parse(listOf("--project", "--json")).getOrThrow(),
-        )
     }
 
     private companion object {
