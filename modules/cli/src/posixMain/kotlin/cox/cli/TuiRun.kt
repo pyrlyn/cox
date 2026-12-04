@@ -61,12 +61,8 @@ internal suspend fun runTui(
     loaded: LoadedConfig,
     place: RunPlace,
     terminal: Terminal,
-): Int {
-    val console = place.host.console
-    val context = currentCoroutineContext()
-    // Where a detached `bash` keeps running; it ends with the UI.
-    val detached = CoroutineScope(context + SupervisorJob(context[Job]))
-    return try {
+): Int =
+    guarded(place.host.console) { detached ->
         val setup = TuiSetup(TuiSettings.of(loaded.tree["tui"]), place, loaded, terminal)
         var next: TuiStart? = start
         while (next != null) {
@@ -79,18 +75,7 @@ internal suspend fun runTui(
                 }
         }
         EXIT_OK
-    } catch (e: Refused) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: SessionException) {
-        fail(e.error.message, console)
-    } catch (e: ProviderException) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: StoreException) {
-        fail(e.message.orEmpty(), console)
-    } finally {
-        detached.cancel()
     }
-}
 
 /**
  * The session [start] asks for, with what the user should be told about it. A child that cannot be opened leaves the
@@ -101,12 +86,14 @@ private suspend fun RunPlace.openNext(
     start: TuiStart,
     detached: CoroutineScope,
 ): Pair<Opened, Cell.Notice?> {
-    val origin = start.origin ?: return open(loaded.config, null, start.resume, detached) to null
+    val origin =
+        start.origin
+            ?: return open(loaded.config, null, start.resume?.let(Origin::Resume), detached, asks = true) to null
     val what = origin.what()
     var failed = ""
     val child =
         try {
-            open(loaded.config, null, null, detached, origin)
+            open(loaded.config, null, origin, detached, asks = true)
         } catch (e: SessionException) {
             null.also { failed = e.error.message }
         } catch (e: StoreException) {
@@ -116,7 +103,7 @@ private suspend fun RunPlace.openNext(
         }
     return child?.let { it to Cell.Notice(Level.INFO, "$what: session ${it.session.id}, child of ${origin.parent}") }
         ?: (
-            open(loaded.config, null, origin.parent, detached) to
+            open(loaded.config, null, Origin.Resume(origin.parent), detached, asks = true) to
                 Cell.Notice(Level.WARN, sanitize(scrub("$what failed: $failed; still in ${origin.parent}")))
         )
 }
@@ -163,14 +150,14 @@ private suspend fun session(
         val work = CoroutineScope(coroutineContext + Dispatchers.Default + Job(coroutineContext[Job]))
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
+        // The records are files, read on the IO dispatcher so a slow disk never holds up the session's work.
+        work.launch(Dispatchers.IO) { pollSiblings(opened, inbox) }
         val script =
             if (setup.statusLine.command.isEmpty()) {
                 null
             } else {
                 state.startStatusLine(setup.statusLine, setup.statusLineHost(opened), work, inbox)
             }
-        // The records are files, read on the IO dispatcher so a slow disk never holds up the session's work.
-        work.launch(Dispatchers.IO) { pollSiblings(opened, inbox) }
         prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
         val fetcher = TuiFetch(state.cwd, setup.place.home, opened::rolloutOf)
         val app =

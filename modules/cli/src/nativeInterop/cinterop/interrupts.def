@@ -1,0 +1,47 @@
+# Ctrl+C for the plain surface, which reads whole lines in the terminal's own line mode, where Ctrl+C is SIGINT rather
+# than a key. A signal handler may not run Kotlin, so the handler only counts and SystemKeyboard.kt polls the count. The
+# handler is the only writer of the count and the reader keeps its own mark, so a press is never lost between them.
+package = cox.cli.interrupts
+
+---
+
+#include <signal.h>
+
+static volatile sig_atomic_t cox_interrupts_raised = 0;
+static int cox_interrupts_seen = 0;
+
+static void cox_on_interrupt(int number) {
+    (void) number;
+    cox_interrupts_raised++;
+#ifdef _WIN32
+    /* The C runtime puts the default action back before it calls a handler. */
+    signal(SIGINT, cox_on_interrupt);
+#endif
+}
+
+/* From now on SIGINT is counted instead of ending the process. */
+static inline void cox_catch_interrupts(void) {
+#ifdef _WIN32
+    signal(SIGINT, cox_on_interrupt);
+#else
+    struct sigaction action;
+    action.sa_handler = cox_on_interrupt;
+    sigemptyset(&action.sa_mask);
+    /* A read of standard input blocked on another thread goes on instead of failing with EINTR. */
+    action.sa_flags = SA_RESTART;
+    sigaction(SIGINT, &action, 0);
+#endif
+}
+
+/* SIGINT ends the process again. */
+static inline void cox_release_interrupts(void) {
+    signal(SIGINT, SIG_DFL);
+}
+
+/* How many SIGINTs arrived since the last call. */
+static inline int cox_take_interrupts(void) {
+    int raised = cox_interrupts_raised;
+    int count = raised - cox_interrupts_seen;
+    cox_interrupts_seen = raised;
+    return count;
+}

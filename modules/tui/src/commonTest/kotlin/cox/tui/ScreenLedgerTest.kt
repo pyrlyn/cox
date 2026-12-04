@@ -4,12 +4,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** K6's exit check (k6-tui.md): every archive screen snapshot is drawn, deferred, or, until K6x, not drawn yet. */
+/** K6's exit check (k6-tui.md): every archive screen snapshot is drawn, corrected or deferred, and nothing else. */
 class ScreenLedgerTest {
     private val fixtures = TuiFixtures.files.keys
 
-    private fun placements() =
-        with(ScreenLedger) { listOf(drawn.keys, corrected.keys, deferred.keys, notDrawnYet).flatten() }
+    private fun placements() = with(ScreenLedger) { listOf(drawn.keys, corrected.keys, deferred.keys).flatten() }
 
     @Test
     fun everySnapshotIsPlaced() {
@@ -38,12 +37,13 @@ class ScreenLedgerTest {
         assertEquals(107, fixtures.size)
     }
 
-    /** A corrected snapshot counts as placed, and each says why it differs. */
+    /** The K6x counts: a corrected snapshot counts as placed, and each says why it differs. */
     @Test
-    fun theSlicesPlaceTheirScreens() {
+    fun theExitCheckPlacesEveryScreen() {
         assertEquals(43, ScreenLedger.drawn.size)
         assertEquals(37, ScreenLedger.corrected.size)
-        assertEquals(0, ScreenLedger.notDrawnYet.size)
+        assertEquals(27, ScreenLedger.deferred.size)
+        assertEquals(fixtures.size, placements().size)
         assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
     }
 

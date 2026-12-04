@@ -109,10 +109,11 @@ class TuiRunTest {
     private fun Scratch.run(
         prompt: String?,
         terminal: DrivenTerminal,
+        config: String = "",
     ): Pair<Int, RecordingConsole> {
         write(Path(cwd, "scenario.toml"), HELLO)
         // No git in a test: the status line's poll would run the developer's git in the scratch folder.
-        write(userConfigPath(home), "[tui]\ngit = false\n")
+        write(userConfigPath(home), "[tui]\ngit = false\n$config")
         val environment =
             mapOf(
                 "COX_HOME" to home.toString(),
@@ -138,6 +139,16 @@ class TuiRunTest {
             assertEquals(2, terminal.starts)
         }
 
+    /** The status row's cost is shown against the session budget the config sets, not a built-in one. */
+    @Test
+    fun theStatusRowShowsTheConfiguredBudget() =
+        withHome { root ->
+            val terminal = DrivenTerminal("hello again", emptyList())
+            val (exit, console) = Scratch(root).run("hi", terminal, "[budget]\nsession_usd = 20\n")
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertTrue("\$0.00/20" in terminal.output, terminal.output)
+        }
+
     /** `/clear` closes the session and the UI starts again on a fresh one. */
     @Test
     fun clearOpensAFreshSession() =
@@ -147,6 +158,26 @@ class TuiRunTest {
             val (exit, console) = Scratch(root).run("hi", terminal)
             assertEquals(EXIT_OK, exit, console.err.toString())
             assertEquals(3, terminal.starts, terminal.output)
+        }
+
+    /** A sibling session's record in the home: the poll reads it and the status line counts it, waiting. */
+    @Test
+    fun aSiblingSessionOfTheFolderIsCountedOnTheStatusLine() =
+        withHome { root ->
+            val scratch = Scratch(root)
+            val folder = SystemFileSystem.resolve(scratch.cwd).toString()
+            val now = Clock.System.now().epochSeconds
+            val sibling = Presence(SessionId.new(), 1, folder, folder, PresenceStatus.WAITING, 1, emptyList(), now)
+            val record = CoxJson.encodeToString(Presence.serializer(), sibling)
+            scratch.write(Path(scratch.home, "presence", "${sibling.session}.json"), record)
+            // The screen writes only the cells that changed, and the row before has a `t` where `agent` ends.
+            val counted = "1 agen"
+            val terminal = DrivenTerminal(counted, emptyList())
+            val (exit, console) = scratch.run(null, terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertTrue(counted in terminal.output, terminal.output)
+            // The sibling's record is another process's: the UI leaves it where it was.
+            assertTrue(SystemFileSystem.exists(Path(scratch.home, "presence", "${sibling.session}.json")))
         }
 
     /** `/fork` closes the session and the UI starts again on its child, which says whose child it is. */
@@ -172,26 +203,6 @@ class TuiRunTest {
             assertEquals(3, terminal.starts, terminal.output)
             assertTrue("handoff (no summary: the summariser returned nothing): session" in terminal.output)
             assertTrue("Objective: ship it" in terminal.output, terminal.output)
-        }
-
-    /** A sibling session's record in the home: the poll reads it and the status line counts it, waiting. */
-    @Test
-    fun aSiblingSessionOfTheFolderIsCountedOnTheStatusLine() =
-        withHome { root ->
-            val scratch = Scratch(root)
-            val folder = SystemFileSystem.resolve(scratch.cwd).toString()
-            val now = Clock.System.now().epochSeconds
-            val sibling = Presence(SessionId.new(), 1, folder, folder, PresenceStatus.WAITING, 1, emptyList(), now)
-            val record = CoxJson.encodeToString(Presence.serializer(), sibling)
-            scratch.write(Path(scratch.home, "presence", "${sibling.session}.json"), record)
-            // The screen writes only the cells that changed, and the row before has a `t` where `agent` ends.
-            val counted = "1 agen"
-            val terminal = DrivenTerminal(counted, emptyList())
-            val (exit, console) = scratch.run(null, terminal)
-            assertEquals(EXIT_OK, exit, console.err.toString())
-            assertTrue(counted in terminal.output, terminal.output)
-            // The sibling's record is another process's: the UI leaves it where it was.
-            assertTrue(SystemFileSystem.exists(Path(scratch.home, "presence", "${sibling.session}.json")))
         }
 
     /** The keymap's files come from the homes the line names; a binding cox does not know is a notice, not an error. */

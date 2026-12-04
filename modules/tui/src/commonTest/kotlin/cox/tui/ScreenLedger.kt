@@ -21,9 +21,6 @@ sealed interface LedgerEntry {
         val milestone: String,
         val reason: String,
     ) : LedgerEntry
-
-    /** A K6 screen no slice draws yet; the exit check pull request leaves none of these. */
-    data object NotDrawnYet : LedgerEntry
 }
 
 /**
@@ -247,10 +244,6 @@ object ScreenLedger {
                 )
         ).toMap()
 
-    /** Empty once the modal, picker and overlay slices met; the exit check (K6x) drops the set. */
-    val notDrawnYet: Set<String> = emptySet()
-
     /** The entry for [path], or `null` when the ledger does not place it. */
-    fun entry(path: String): LedgerEntry? =
-        drawn[path] ?: corrected[path] ?: deferred[path] ?: LedgerEntry.NotDrawnYet.takeIf { path in notDrawnYet }
+    fun entry(path: String): LedgerEntry? = drawn[path] ?: corrected[path] ?: deferred[path]
 }

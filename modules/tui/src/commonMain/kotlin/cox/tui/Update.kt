@@ -25,6 +25,8 @@ private fun step(
         is Msg.Press -> onKey(state, msg.key)
         is Msg.Session -> onEvent(state, msg.event)
         Msg.Tick -> tick(state)
+        is Msg.Hover -> hover(state, msg.row)
+        is Msg.Click -> click(state, msg.row)
         else -> onOutside(state, msg)
     }
 

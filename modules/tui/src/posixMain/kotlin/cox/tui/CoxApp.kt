@@ -4,6 +4,8 @@ import tessera.core.Buffer
 import tessera.core.Position
 import tessera.terminal.Hyperlinks
 import tessera.terminal.MouseAction
+import tessera.terminal.MouseButton
+import tessera.terminal.MouseEvent
 
 /**
  * The UI the loop runs: input and the session's events go through [update], the terminal's own effects go back to
@@ -39,7 +41,6 @@ public class CoxApp(
 
     override fun links(): Hyperlinks? = links
 
-    /** The mouse only scrolls: the archive's clicks on a card come with the overlay slice. */
     private fun message(input: LoopInput<Msg>): Msg? =
         when (input) {
             is LoopInput.Press -> {
@@ -67,12 +68,18 @@ public class CoxApp(
             }
 
             is LoopInput.Mouse -> {
-                when (input.event.action) {
-                    MouseAction.ScrollUp -> Msg.Wheel(up = true)
-                    MouseAction.ScrollDown -> Msg.Wheel(up = false)
-                    else -> null
-                }
+                mouse(input.event)
             }
+        }
+
+    /** The wheel scrolls, a move picks the pointer shape, a left press folds the card under it. */
+    private fun mouse(event: MouseEvent): Msg? =
+        when (event.action) {
+            MouseAction.ScrollUp -> Msg.Wheel(up = true)
+            MouseAction.ScrollDown -> Msg.Wheel(up = false)
+            MouseAction.Move -> Msg.Hover(event.y)
+            MouseAction.Press -> Msg.Click(event.y).takeIf { event.button == MouseButton.Left }
+            else -> null
         }
 
     private fun effect(cmd: Cmd): TerminalEffect? =
@@ -82,6 +89,8 @@ public class CoxApp(
             is Cmd.ShowProgress -> TerminalEffect.ShowProgress(cmd.progress)
 
             is Cmd.Notify -> TerminalEffect.Notify(cmd.title, cmd.body)
+
+            is Cmd.Pointer -> TerminalEffect.Pointer(cmd.pointer.cssName)
 
             Cmd.Quit -> TerminalEffect.Quit
 

@@ -23,6 +23,10 @@ kotlin {
             baseName = "cox"
             entryPoint = "cox.cli.main"
         }
+        // Ctrl+C reaches the plain surface as a count a C handler keeps, since a signal handler may not run Kotlin.
+        compilations.getByName("main").cinterops.create("interrupts") {
+            defFile(file("src/nativeInterop/cinterop/interrupts.def"))
+        }
     }
 
     sourceSets.commonMain {
@@ -61,6 +65,8 @@ kotlin {
         // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.
         kotlin.srcDir(embeddedFixtures("fixtures/cmd", "cox.cli", "CmdFixtures"))
         kotlin.srcDir(embeddedFixtures("fixtures/scenarios", "cox.cli", "ScenarioFixtures"))
+        // The archive's `cox --plain` transcript, which the plain surface's test drives the same turn to.
+        kotlin.srcDir(embeddedFixtures("fixtures/plain", "cox.cli", "PlainFixtures"))
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutines.test)

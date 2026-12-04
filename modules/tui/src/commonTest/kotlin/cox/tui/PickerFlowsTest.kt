@@ -2,8 +2,11 @@ package cox.tui
 
 import cox.protocol.Level
 import cox.render.BuiltInThemes
+import cox.render.SyntaxTheme
+import cox.render.ThemeFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -153,11 +156,45 @@ class ThemePickerTest {
         val state = opened()
         assertTrue(hintLine(state, WIDE).text.endsWith("Ctrl+E theme edit"), hintLine(state, WIDE).text)
         press(state, Key.char("e", Modifier.Ctrl))
-        assertEquals(PickerKind.Themes, openPicker(state).kind)
+        assertEquals("cox-dark", assertIs<Modal.EditTheme>(state.modal).editor.name)
         state.files = listOf("a")
         press(state, KeyCode.Named.Esc)
         type(state, "@")
         assertTrue("theme edit" !in hintLine(state, WIDE).text, hintLine(state, WIDE).text)
+    }
+
+    /** The editor replaces the picker, and its `Esc` puts back what was drawn before `/theme`, as the picker's does. */
+    @Test
+    fun ctrlEEditsTheSelectedThemeAndEscRestoresTheScreenBeforeThePicker() {
+        val before = drawn(fresh())
+        val state = opened(listOf("cox-dark", "cox-light", "syntax: ${SyntaxTheme.LIGHT.id}"))
+        repeat(2) { press(state, KeyCode.Named.Down) }
+        press(state, KeyCode.Named.Up)
+        press(state, Key.char("e", Modifier.Ctrl))
+        assertEquals("cox-light", assertIs<Modal.EditTheme>(state.modal).editor.name)
+        assertEquals(false, state.dark, "the editor draws its theme at once")
+        assertEquals(SyntaxTheme.LIGHT, state.syntax, "the picker's syntax preview stays while the editor is open")
+        press(state, KeyCode.Named.Esc)
+        assertNull(state.modal)
+        assertEquals(before, drawn(state))
+        val syntax = opened()
+        repeat(2) { press(syntax, KeyCode.Named.Down) }
+        press(syntax, Key.char("e", Modifier.Ctrl))
+        assertEquals(PickerKind.Themes, openPicker(syntax).kind, "a syntax row has no tokens to edit")
+    }
+
+    /** A theme the editor saved is a `/theme` row from then on, after the colour themes and before the syntax rows. */
+    @Test
+    fun aSavedThemeJoinsTheRows() {
+        val state = opened()
+        press(state, KeyCode.Named.Esc)
+        update(state, Msg.ThemeSaved("cox-dark-custom", ThemeFile()))
+        update(state, Msg.ThemeSaved("cox-dark-custom", ThemeFile()))
+        assertEquals(listOf("cox-dark", "cox-light", "cox-dark-custom", "syntax: base16"), state.themeRows)
+        assertEquals(
+            listOf(Cmd.PersistConfig("tui.theme", "cox-dark-custom")),
+            typeLine(state, "/theme cox-dark-custom"),
+        )
     }
 
     private companion object {

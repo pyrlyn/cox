@@ -4,6 +4,7 @@ import cox.protocol.CallId
 import cox.protocol.SessionId
 import cox.protocol.ToolCall
 import cox.protocol.Why
+import cox.render.SyntaxTheme
 import cox.render.Theme
 
 /**
@@ -82,10 +83,11 @@ public sealed interface Modal {
         override val overlay: Boolean get() = true
     }
 
-    /** The theme editor; `Esc` puts back [before] and [beforeDark], what was drawn when it opened. */
+    /** The theme editor; `Esc` puts back [before], [beforeDark] and [beforeSyntax], what was drawn when it opened. */
     public data class EditTheme(
         public val editor: ThemeEditor,
         public val before: Theme,
         public val beforeDark: Boolean,
+        public val beforeSyntax: SyntaxTheme,
     ) : Modal
 }

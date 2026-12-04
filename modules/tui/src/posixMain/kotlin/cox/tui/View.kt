@@ -100,7 +100,9 @@ public object View {
             }
         if (overlay != null) {
             val scroll = (state.modal as? Modal.Diff)?.scroll ?: 0
-            paint.draw(frame, area, overlay, scroll.coerceAtMost((overlay.size - area.height).coerceAtLeast(0)))
+            val from = scroll.coerceAtMost((overlay.size - area.height).coerceAtLeast(0))
+            paint.draw(frame, area, overlay, from)
+            state.hoverRows = HoverRows(text = area.y until area.y + (overlay.size - from).coerceIn(0, area.height))
             return
         }
         // A sibling session's rollout reads from its top through the same cell renderer; its scroll is clamped here,
@@ -111,7 +113,8 @@ public object View {
         val fromEnd = (total - (area.height + state.scroll)).coerceAtLeast(0)
         var skip = rollout?.scroll?.coerceAtMost((total - area.height).coerceAtLeast(0)) ?: fromEnd
         var y = area.y
-        for (rows in cells) {
+        val cards = mutableListOf<Pair<IntRange, Int>>()
+        cells.forEachIndexed { i, rows ->
             val from = skip.coerceAtMost(rows.height)
             skip -= from
             val count = (rows.height - from).coerceAtMost(area.y + area.height - y)
@@ -119,8 +122,11 @@ public object View {
                 copyRows(rows, from, frame, y, count)
                 paint.links.copy(rows, from, frame, y, count)
             }
+            // Only the session's own cards fold on a click; a rollout's cells are not in the transcript.
+            if (count > 0 && rollout == null && state.transcript[i] is Cell.Tool) cards += (y until y + count) to i
             y += count.coerceAtLeast(0)
         }
+        state.hoverRows = HoverRows(cards, area.y until y)
     }
 
     /**

@@ -66,4 +66,14 @@ public sealed interface Msg {
         public val stem: String,
         public val file: ThemeFile,
     ) : Msg
+
+    /** The mouse moved onto [row] of the live region. */
+    public data class Hover(
+        public val row: Int,
+    ) : Msg
+
+    /** A left click on [row] of the live region. */
+    public data class Click(
+        public val row: Int,
+    ) : Msg
 }

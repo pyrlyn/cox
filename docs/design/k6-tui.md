@@ -12,14 +12,14 @@ grows with each pull request of the milestone.
 | K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | [#143](https://github.com/pyrlyn/cox/pull/143) |
 | K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
 | K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
-| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
-| K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | |
-| K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | |
-| K6s | Presence records: every session writes one, `/agents` lists the sibling sessions and opens their rollouts | |
-| K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | |
-| K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
-| K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | |
-| K6e | Terminal extras: OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows, fork and handoff into child sessions, turn marks on resume | |
+| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | [#147](https://github.com/pyrlyn/cox/pull/147) |
+| K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | [#148](https://github.com/pyrlyn/cox/pull/148) |
+| K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | [#149](https://github.com/pyrlyn/cox/pull/149) |
+| K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | [#150](https://github.com/pyrlyn/cox/pull/150) |
+| K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | [#151](https://github.com/pyrlyn/cox/pull/151) |
+| K6s | Presence records: every session writes one, `/agents` lists the sibling sessions and opens their rollouts | [#153](https://github.com/pyrlyn/cox/pull/153) |
+| K6e | Terminal extras: OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows, fork and handoff into child sessions, turn marks on resume | [#154](https://github.com/pyrlyn/cox/pull/154) |
+| K6l | The `--plain` screen-reader surface; the pointer shape follows the cell under the mouse | [#155](https://github.com/pyrlyn/cox/pull/155) |
 | K6x | All of the above in one tree and the exit check | |
 
 K6r and K6t share no file, so they run side by side; everything after them builds on both.
@@ -51,9 +51,9 @@ elicitation exists since K5.
 - drawn by a test of `:tui` from the same scene at the same size, with the same text, or
 - listed in the ledger's deferrals with the milestone that brings the feature it shows and the reason.
 
-While the milestone is under way a snapshot may also be marked as not drawn yet; the exit check pull request
-removes that state, so at the end every snapshot is drawn or deferred. A snapshot can not be skipped silently, and
-a new one imported from the archive fails the build until it is placed.
+While the milestone was under way a snapshot could also be marked as not drawn yet; the exit check (K6x) removed
+that state, so every snapshot is drawn, corrected or deferred. A snapshot can not be skipped silently, and a new
+one imported from the archive fails the build until it is placed.
 
 Most snapshots are plain text (the archive's `buffer_to_string`: every row's symbols, trailing spaces trimmed).
 Twelve are ratatui's `Buffer` debug form, kept because their point is each cell's colour under dark, light and no
@@ -372,8 +372,8 @@ Native code:
   that cannot take the name is a warning, never fatal. The tests write only under a scratch home.
 
 The slice draws eight snapshots: five exactly (the agents list, its rows, the rollout, the editor in Unicode and
-ASCII) and the three context overlays corrected. With K6v and K6m merged the ledger stands at 39 drawn, 34
-corrected, 27 deferred and 7 not drawn yet.
+ASCII) and the three context overlays corrected. On this branch the ledger stands at 33 drawn, 25 corrected, 27
+deferred and 22 not drawn yet.
 
 ### Differences from the archive
 
@@ -389,8 +389,55 @@ corrected, 27 deferred and 7 not drawn yet.
 
 - ~~Nothing lists the sibling sessions yet~~: done in K6s ([Presence](#presence-k6s)); the runtime sends
   `Msg.Agents` and answers `Ask.Rollout`.
-- The theme picker's `Ctrl+E` that opens the editor on its row (the picker slice), and `/theme` choosing a theme.
+- The theme picker's `Ctrl+E` that opens the editor on its row, and `/theme` choosing a theme: done by the picker
+  slice and the exit check.
 - K8: the worktree marker and the last-message line on an agent's card.
+
+## Pickers (K6p)
+
+### Ported
+
+- `picker.rs` except the `/plugin new` language list (K7), `@agent` rows (K8) and the rewind rows (the diff view
+  slice): the kinds `@`, `/`, `Ctrl+R`, `/resume`, `Tab` on a `git` line and `/theme`, at most eight rows, the keys
+  (`Esc`; `Backspace` past the query closes; `Up` and `Down`; `Enter` or `Tab` chooses; a character without `Ctrl`
+  types), the rows and their drawing, `treePrefix`, `sessionEntry` and `projectHeader`. Its tests are ported, with
+  the archive's picker flows (`@` with `Tab`, the `/` palette, `Tab` on a mention, the shell completion tests) and
+  the `/theme` picker tests that do not need the editor.
+- The rank: nucleo with the path config, smart case, the query split into atoms, best score first and equal scores
+  in UTF-8 order. `:search` already had nucleo's scorer for `glob` (`FuzzyQuery`), so the picker ranks through it
+  (`rankRows`) rather than through tessera's `FuzzyMatch`, which is a different algorithm (prefix, then substring,
+  then subsequence bands, with ties in input order). The comparator is `Utf8Order`, moved from `:sandbox` to
+  `:glob`, where the glob matcher already had its own copy for class ranges.
+- `/theme`: the catalog's names (the built-ins, then `<cox home>/themes/*.toml`, read by `:render`'s
+  `themeCatalog`), every move previews the row, `Esc` puts back what was drawn, `Enter` keeps the row through
+  `Cmd.PersistConfig`, which `:cli` writes as `cox config set` does. `/theme <name>` applies and keeps a listed name.
+  `Ctrl+E` is taken over `/theme` only, and only its hint row offers it.
+- In `:cli`, as the archive did when a session opens: the `@` rows (`workspaceFiles` in `:tools`, the walk `glob`
+  takes through the confined file access, relative and sorted), the branches `git for-each-ref` lists, this
+  project's sessions (the store's tree under the git root, with the project's totals as the header row) and the
+  theme catalog. `cox sessions` now uses `:tui`'s `treePrefix` instead of its own copy.
+- The ledger: `PickerScreensTest` draws four picker snapshots exactly and three corrected (below). On this branch
+  that leaves 32 drawn, 25 corrected, 27 deferred and 23 not drawn yet.
+
+### Differences from the archive
+
+- The scorer is `:search`'s port of nucleo: letters with diacritics are not folded to their base letter (nucleo's
+  `Normalization::Smart` was on), and a grapheme cluster is approximated as `:search` describes. Every archive
+  picker test and snapshot ranks the same.
+- The three whole-screen shots (`file_picker_on_at_mention`, `slash_command_palette`,
+  `theme_picker_over_the_built_ins`) are corrected for the status row the archive fitted by bytes; the other four
+  are drawn exactly.
+- `syntax: ` rows apply only the two highlighting themes `:render` has, since `.tmTheme` files are not read (K6r),
+  so the runtime offers no such row.
+- The query row is sanitized like the rows.
+- `Ctrl+E` over `/theme` said the editor was not built yet until the exit check wired it (below).
+
+### Left for later slices
+
+- Done in K6x: `Ctrl+E` on `/theme` calls the theme editor with `themePrev` as what to restore, and a saved theme
+  joins `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are one set of fields.
+- `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
+- `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
 
 ## Presence (K6s)
 
@@ -440,53 +487,6 @@ record in the home is counted on the status line. No snapshot changes: the overl
   `UserPromptSubmit`), once the loop calls `Hook`; the writer may then move onto the hook seam.
 - K8 worktrees: `--worktree` filling `Presence.worktree`, and the warning when another live session holds the same
   worktree (the archive's `holder`).
-
-## Pickers (K6p)
-
-### Ported
-
-- `picker.rs` except the `/plugin new` language list (K7), `@agent` rows (K8) and the rewind rows (the diff view
-  slice): the kinds `@`, `/`, `Ctrl+R`, `/resume`, `Tab` on a `git` line and `/theme`, at most eight rows, the keys
-  (`Esc`; `Backspace` past the query closes; `Up` and `Down`; `Enter` or `Tab` chooses; a character without `Ctrl`
-  types), the rows and their drawing, `treePrefix`, `sessionEntry` and `projectHeader`. Its tests are ported, with
-  the archive's picker flows (`@` with `Tab`, the `/` palette, `Tab` on a mention, the shell completion tests) and
-  the `/theme` picker tests that do not need the editor.
-- The rank: nucleo with the path config, smart case, the query split into atoms, best score first and equal scores
-  in UTF-8 order. `:search` already had nucleo's scorer for `glob` (`FuzzyQuery`), so the picker ranks through it
-  (`rankRows`) rather than through tessera's `FuzzyMatch`, which is a different algorithm (prefix, then substring,
-  then subsequence bands, with ties in input order). The comparator is `Utf8Order`, moved from `:sandbox` to
-  `:glob`, where the glob matcher already had its own copy for class ranges.
-- `/theme`: the catalog's names (the built-ins, then `<cox home>/themes/*.toml`, read by `:render`'s
-  `themeCatalog`), every move previews the row, `Esc` puts back what was drawn, `Enter` keeps the row through
-  `Cmd.PersistConfig`, which `:cli` writes as `cox config set` does. `/theme <name>` applies and keeps a listed name.
-  `Ctrl+E` is taken over `/theme` only, and only its hint row offers it.
-- In `:cli`, as the archive did when a session opens: the `@` rows (`workspaceFiles` in `:tools`, the walk `glob`
-  takes through the confined file access, relative and sorted), the branches `git for-each-ref` lists, this
-  project's sessions (the store's tree under the git root, with the project's totals as the header row) and the
-  theme catalog. `cox sessions` now uses `:tui`'s `treePrefix` instead of its own copy.
-- The ledger: `PickerScreensTest` draws four picker snapshots exactly and three corrected (below). With K6v, K6m and
-  K6o merged that leaves 43 drawn, 37 corrected, 27 deferred and none not drawn yet.
-
-### Differences from the archive
-
-- The scorer is `:search`'s port of nucleo: letters with diacritics are not folded to their base letter (nucleo's
-  `Normalization::Smart` was on), and a grapheme cluster is approximated as `:search` describes. Every archive
-  picker test and snapshot ranks the same.
-- The three whole-screen shots (`file_picker_on_at_mention`, `slash_command_palette`,
-  `theme_picker_over_the_built_ins`) are corrected for the status row the archive fitted by bytes; the other four
-  are drawn exactly.
-- `syntax: ` rows apply only the two highlighting themes `:render` has, since `.tmTheme` files are not read (K6r),
-  so the runtime offers no such row.
-- The query row is sanitized like the rows.
-- `Ctrl+E` over `/theme` says the editor is not built yet; the overlays slice's `openThemeEditor` takes its place
-  when the slices meet.
-
-### Left for later slices
-
-- K6x: `Ctrl+E` on `/theme` calls the theme editor with `themePrev` as what to restore, and a saved theme joins
-  `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are the same fields the overlays slice adds.
-- `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
-- `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
 
 ## Terminal extras (K6e)
 
@@ -541,8 +541,118 @@ already carries OSC 8 for `InlineScreen.draw` and `insertAbove`.
 
 - The handoff summary, with compaction (K8).
 - The status line on Landlock hosts, once a child started through `process` can be confined there.
-- The plugin OSC 8 snapshots stay with K7. This slice draws no snapshot: with K6v, K6m, K6o and
-  K6p merged the ledger stays at 43 drawn, 37 corrected, 27 deferred and none not drawn yet.
+- The plugin OSC 8 snapshots stay with K7. This slice draws no snapshot: the ledger stays at 28 drawn, 22
+  corrected, 27 deferred and 30 not drawn yet.
+
+## Plain surface and pointer (K6l)
+
+### Ported
+
+- The archive's `plain.rs` (T29.1) in `:cli` common code over an injected console and keyboard, so it runs on every
+  native target, mingw included, and in a pipe. `--plain`, `tui.screen_reader` or `COX_PLAIN=1` runs it in place of
+  the terminal UI, on a session opened as `cox run` and the UI open one (the line's first prompt, `--resume`,
+  `--continue`). It prints labelled lines only (`you:`, `cox:`, `thinking:` with `show_thinking = "full"`, `tool:`,
+  `result:`, `notice:`, `warning:`, `error:`, `cost:`, `status:`), never moves the cursor, rings BEL before each
+  prompt, and brings a prompt back below any line printed under it.
+- Approvals read `1` allow, `2` allow for the session, `3` deny; a question lists numbered options and takes a
+  number or free text, an empty line dismisses it. Prompts that arrive together wait in turn.
+- Markdown tables read as `Header: value; Header: value` rows; a tool result shows its line count, its first and
+  last three lines and, when shortened, `cox expand <id>`. A turn ends with its cost and tokens and the status row as
+  text (`StatusLine.text`, folding only the events the row shows).
+- Slash commands are read as typed text: one that submits or sets the permission mode runs, `/help`, `/cost` and
+  `/quit` answer in place, and any other says it needs the full TUI. Ctrl+C interrupts a busy turn, and
+  twice at an idle prompt quits; the end of standard input denies what waits and ends cox. `COX_AX_STARTUP_QUIET_MS`
+  waits before the first prompt.
+- In the terminal's line mode Ctrl+C is SIGINT: a cinterop handler (`interrupts.def`, `sigaction` with `SA_RESTART`
+  on POSIX, `signal` on Windows) only counts presses, since a signal handler may not run Kotlin, and
+  `SystemKeyboard` polls the count. A typed line is echoed by the terminal; read from a pipe, cox prints it.
+- The archive's unit tests and its PTY transcript (`it__plain__plain_transcript.snap`, imported by
+  `scripts/archive_fixtures.py` into `fixtures/plain/`), which a scripted terminal drives through the command line.
+- T5.9: the pointer follows the cell under the mouse. tessera delivers motion (`MouseMode.Motion`, `MouseAction.Move`),
+  so no tessera change was needed. The view records which rows hold a card and which hold text on every draw
+  (`HoverRows`); a move maps the row through `:render`'s `Pointer.of(Interaction)` and writes OSC 22 only when the
+  shape changes. A click on a card folds or unfolds it (the archive's T22.9), which is what makes a card `clickable`.
+
+### Differences from the archive
+
+- Ctrl+C during a turn interrupts it and drops the waiting prompts without sending a deny for each: the core's
+  interrupt already ends the calls they belong to.
+- The status row follows every event the TUI's status row follows, model switches and the context breakdown
+  included; every event passes through `scrubEvent` first, as in `cox run`; MCP servers that did not start are
+  printed as `warning:` lines.
+- The pointer is moved only where the terminal answered the OSC 22 probe (`caps.osc22`); while a modal is open a
+  card is not clickable.
+- The transcript test masks token counts as the archive did and also treats any run of masked digits as one, since
+  cox's tool schemas and system prompt are not the archive's.
+- Two bugs found on the way are fixed with tests: `ask_user` got the headless fixed answer in the TUI too, so every
+  question failed (surfaces now ask the person, through `StandIns.asks`), and the TUI's status row ignored
+  `[budget]`.
+
+### Left for later slices
+
+- Nothing of T29.1 or T5.9.
+
+## Exit check (K6x)
+
+K6x merges the four screen slices (K6v [#148](https://github.com/pyrlyn/cox/pull/148), K6m
+[#149](https://github.com/pyrlyn/cox/pull/149), K6o [#150](https://github.com/pyrlyn/cox/pull/150), K6p
+[#151](https://github.com/pyrlyn/cox/pull/151)) into one tree over K6c and closes the ledger: the not-drawn-yet state
+is gone, and `ScreenLedgerTest` fails for any snapshot that is not drawn, corrected or deferred. The presence records
+(K6s, [#153](https://github.com/pyrlyn/cox/pull/153)), the terminal extras (K6e,
+[#154](https://github.com/pyrlyn/cox/pull/154)) and the plain surface with the pointer shape (K6l,
+[#155](https://github.com/pyrlyn/cox/pull/155)) joined after; none changes a screen snapshot, so OSC 8 and OSC 11
+leave the plain-text frames as they were.
+
+### The ledger
+
+| State | Snapshots |
+|---|---|
+| Drawn, same text | 43 |
+| Corrected (`BYTES_NOT_CELLS`, only the status row differs) | 37 |
+| Deferred | 27 |
+| Total | 107 |
+
+Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and 3, K6p 4 and 3.
+
+| Deferred to | Snapshots | Reason |
+|---|---|---|
+| K7 | 17 | WASM plugins |
+| K8 | 9 | subagents (5), architect and editor modes (2), `/refine` (1), worktrees (1) |
+| K10 | 1 | voice |
+
+### What the merge joined
+
+- `Ctrl+E` over `/theme` opens K6o's theme editor on the selected row, with the screen from before `/theme` to put
+  back (`themePrev`, the colours and the highlighting both); a syntax row stays in the picker. A theme the editor
+  saves under a new name becomes a `/theme` row after the colour themes and before the `syntax: ` rows, as in the
+  archive.
+- The theme-edit hint fix, made three times, is K6p's rule: the hint shows only over `/theme`.
+- `State` has one `themes` and one `dark`; the catalog is read once, by K6o's reader, which warns about a broken
+  file. The editor's save and a `/theme` choice write the user's config through one `TuiFetch.configSet`.
+- With K6e: the TUI's session loop seeds the history with its turn marks, then fills the pickers' rows, polls git
+  and the sibling sessions, and runs the status line; a command goes to the status-line runner, leaves the loop for
+  `/clear`, `/fork` or `/handoff`, or reaches `TuiFetch`. The theme catalog and the OSC 11 answer both feed
+  `TuiSettings.apply`.
+- With K6l: every session the TUI opens, a `/fork` or `/handoff` child and the parent it falls back to included,
+  asks the person at it `ask_user`'s questions (`asks = true`); the views copy the frame's links and record the
+  foldable cards' rows for the pointer; `Cmd.Pointer` sits next to the commands that leave the loop. `:cli`'s
+  `RunPlace.open` takes one `Origin` (resume, fork or handoff) in place of a session to resume and a child, and
+  `Devices` reaches the terminal through `TerminalDevices` (`doctor`'s probe and the plain surface's keyboard), which
+  keeps both within detekt's parameter limits.
+
+### Gates
+
+`mise exec -- ./gradlew check ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph --console=plain`:
+`BUILD SUCCESSFUL` after the K6l merge, every test passing: 1464 on the JVM and 1872 natively (macosArm64), of
+them `:tui` 170 and 277, `:cli` 46 and 151, `:session` 53 and 55. `mise run fixtures:check` and
+`mise run scripts:test` (94 tests) pass.
+
+### Not done in K6
+
+- The status line on a Linux host whose only sandbox is Landlock, and the handoff summary, which comes with
+  compaction in K8 (see Terminal extras).
+- The Windows terminal is a tessera gap (the plain surface runs there); the event fold shared with the app Timeline is
+  K10's.
 
 ## Highlighting
 
@@ -613,4 +723,4 @@ files and the real grammars):
 | OSC 8 links | tessera's cells have no link; `:tui` writes OSC 8 around the marked ranges when it prints a frame |
 | OSC 52, OSC 9 and 777, OSC 9;4, OSC 22 | raw writes through tessera's `Terminal.write`, in `:tui` |
 | Windows terminal | tessera has no `mingwX64` target |
-| Screen reader | the archive used a separate plain surface (`--plain`), not the TUI; it is ported as such |
+| Screen reader | the plain surface (`--plain`), as in the archive, not the TUI (K6l) |

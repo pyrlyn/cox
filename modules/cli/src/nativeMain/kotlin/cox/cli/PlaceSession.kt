@@ -1,7 +1,6 @@
 package cox.cli
 
 import cox.protocol.Config
-import cox.protocol.SessionId
 import cox.provider.Credentials
 import cox.session.Opened
 import cox.session.Origin
@@ -12,16 +11,17 @@ import cox.session.openSession
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * A session in this place as `cox run` builds one: [config], the canned [answer] for `ask_user`, the session to
- * [resume] or `null` for a new one, the environment's provider double and the provider sidecar when there is one;
- * detached `bash` runs in [detached]. A new session with a [child] origin starts from that parent.
+ * A session in this place as `cox run` builds one: [config], the canned [answer] for `ask_user`, the [origin] it is
+ * resumed or started from, `null` for a new one, the environment's provider double and the provider sidecar when
+ * there is one; detached `bash` runs in [detached]. A surface with someone at it [asks] them `ask_user`'s questions
+ * instead.
  */
 internal suspend fun RunPlace.open(
     config: Config,
     answer: String?,
-    resume: SessionId?,
+    origin: Origin?,
     detached: CoroutineScope,
-    child: Origin.Child? = null,
+    asks: Boolean = false,
 ): Opened {
     val environment = host.environment
     val spec =
@@ -29,10 +29,11 @@ internal suspend fun RunPlace.open(
             config = config,
             places = places(),
             answer = answer,
-            origin = child ?: resume?.let(Origin::Resume),
+            origin = origin,
             standIns =
                 StandIns(
                     provider = double(environment, host.cwd),
+                    asks = asks,
                     sidecar = processSidecar(environment, home),
                 ),
         )
