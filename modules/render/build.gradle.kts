@@ -26,6 +26,8 @@ kotlin {
             implementation(libs.pyrlyn.kit.toml)
             implementation(libs.pyrlyn.kit.toml.aot)
             implementation(libs.kotlinx.io.core)
+            // The theme editor's save replaces the file whole, so a crash never leaves half a theme behind.
+            implementation(libs.pyrlyn.kit.fs)
         }
         nativeTest.dependencies {
             // Scratch folders for the theme catalog.
