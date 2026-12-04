@@ -10,6 +10,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":protocol"))
+            // The edit script of the line diff; the hunks are laid out here.
+            implementation(libs.kotlin.multiplatform.diff)
         }
         commonTest {
             // The archive's golden patches with the trees before and after each: what the engine is held to.

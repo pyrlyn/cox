@@ -1,6 +1,7 @@
-// tree-sitter behind a small tree interface: the bash parse tree the risk classifier walks and the outlines of
-// `read`. The parser exists on the native targets only; the JVM target compiles the interface and what is written
-// against it.
+// tree-sitter behind a small tree interface: the bash parse tree the risk classifier walks, the outlines of `read` and
+// the highlight captures code is coloured by. The parser exists on the native targets only; the JVM target compiles
+// the interface and what is written against it.
+import cox.buildlogic.EmbedFixtures
 import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.tasks.CInteropProcess
@@ -22,6 +23,22 @@ val fetchGrammars =
         inputs.file(fetchScript)
         outputs.dir(grammarsDir)
         commandLine("python3", fetchScript.path, "fetch", "--out", grammarsDir.get().asFile.path)
+    }
+
+// Each grammar's highlight queries, fetched and checked with its C, are compiled in as strings: Kotlin/Native has no
+// resources, and a query is read once per grammar when the first block of it is coloured.
+val highlightQueries =
+    tasks.register<Sync>("highlightQueries") {
+        from(fetchGrammars) { include("*/queries/*.scm") }
+        into(layout.buildDirectory.dir("highlightQueries"))
+    }
+
+val embedHighlightQueries =
+    tasks.register<EmbedFixtures>("embedHighlightQueries") {
+        source.set(layout.dir(highlightQueries.map { it.destinationDir }))
+        packageName.set("cox.syntax")
+        objectName.set("HighlightQueries")
+        outputDirectory.set(layout.buildDirectory.dir("generated/fixtures/HighlightQueries/kotlin"))
     }
 
 /** Every C file the pins list, as `<grammar>/<path in its repository>`. */
@@ -77,8 +94,11 @@ kotlin {
     }
 
     sourceSets {
-        nativeMain.dependencies {
-            implementation(libs.ktreesitter)
+        nativeMain {
+            kotlin.srcDir(embedHighlightQueries.flatMap { it.outputDirectory })
+            dependencies {
+                implementation(libs.ktreesitter)
+            }
         }
     }
 }

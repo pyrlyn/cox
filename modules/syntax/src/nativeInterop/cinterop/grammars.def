@@ -6,6 +6,7 @@ package = cox.syntax.grammars
 typedef struct TSLanguage TSLanguage;
 
 const TSLanguage *tree_sitter_bash(void);
+const TSLanguage *tree_sitter_dockerfile(void);
 const TSLanguage *tree_sitter_go(void);
 const TSLanguage *tree_sitter_python(void);
 const TSLanguage *tree_sitter_rust(void);
