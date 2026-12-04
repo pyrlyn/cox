@@ -93,6 +93,8 @@ private suspend fun run(
             "cox: warning: project config ignores ${v.key} = ${v.projectValue} (guard); using ${v.revertedTo}",
         )
     }
+    // Nothing opens here: the target runs the session with its own config.
+    deepest.value("on")?.let { return runOn(root, loaded.config, it, host) }
     val command = root.subcommand
     return when (command?.name) {
         RUN -> {

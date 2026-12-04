@@ -49,7 +49,12 @@ public fun main(arguments: Array<String>) {
             cwd = SystemFileSystem.resolve(Path(".")),
             stdin = { stdinLines.receiveCatching().getOrNull() },
             terminal = Terminal(terminalSettings(BIN)) { it.write() },
-            devices = Devices(platformKeyring(environment), opener = BrowserOpener(environment::get)),
+            devices =
+                Devices(
+                    platformKeyring(environment),
+                    opener = BrowserOpener(environment::get),
+                    targets = ProcessRunner,
+                ),
         )
     exitProcess(runBlocking { runCli(arguments.toList(), host) })
 }

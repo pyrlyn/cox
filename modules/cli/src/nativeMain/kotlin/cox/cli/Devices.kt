@@ -24,6 +24,8 @@ internal class Devices(
     val opener: Opener = Opener { false },
     /** Serves `cox mcp` until the client hangs up; the binary serves on its own stdin and stdout. */
     val serve: suspend (ToolServer) -> Unit = { it.serveStdio() },
+    /** Starts `--on`'s launcher; the binary's starts the real ssh, docker, limactl or colima. */
+    val targets: TargetRunner = NO_TARGETS,
 )
 
 /** cox as an MCP client and server names itself with the build's version. */
