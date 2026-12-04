@@ -18,6 +18,15 @@ object ModuleGraph {
     private const val NAME_CELL = 1
     private const val DEPENDENCIES_CELL = 2
     private val modulePath = Regex("`(:[a-z0-9-]+)`")
+    private val mainDeclaration = Regex("(^|Main)(api|Api|implementation|Implementation|compileOnly|CompileOnly)$")
+
+    /**
+     * Whether a configuration is one a build script declares main-code dependencies in (`commonMainApi`,
+     * `nativeMainImplementation`, plain `implementation`). Test configurations are left out, and so are the ones
+     * plugins build: the Kotlin plugin keeps an aggregate of every module of the build in the first module.
+     */
+    fun declaresMainDependencies(configurationName: String): Boolean =
+        !configurationName.contains("test", ignoreCase = true) && mainDeclaration.containsMatchIn(configurationName)
 
     /** Reads every table row whose first cell is a module path such as `` `:core` ``. */
     fun parseRules(markdown: String): Map<String, ModuleRule> =
