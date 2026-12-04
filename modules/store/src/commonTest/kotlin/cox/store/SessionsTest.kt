@@ -14,18 +14,13 @@ class SessionsTest {
     @Test
     fun theLatestSessionIsTheNewestInThatFolder() =
         withHome { home ->
-            var clock = START
-            val store = SqliteStore.open(home, now = { clock })
-            try {
+            withStore(home) { store ->
                 val (older, elsewhere, newer) = List(3) { SessionId.new() }
                 store.sessionCreate(sessionRow(older, cwd = CWD))
                 store.sessionCreate(sessionRow(elsewhere, cwd = "/elsewhere"))
-                clock += 2
                 store.sessionCreate(sessionRow(newer, cwd = CWD))
                 assertEquals(newer, store.latestSessionFor(CWD))
                 assertEquals(StoreError.NotFound, runCatchingStore { store.latestSessionFor("/nowhere") })
-            } finally {
-                store.close()
             }
         }
 
@@ -88,6 +83,5 @@ class SessionsTest {
 
     private companion object {
         const val CWD = "/workspace/cox"
-        const val START = 1_800_000_000_000L
     }
 }

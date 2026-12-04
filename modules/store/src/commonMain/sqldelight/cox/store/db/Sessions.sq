@@ -29,3 +29,17 @@ UPDATE sessions SET agent = ?, agent_session = ? WHERE id = ?;
 
 agent:
 SELECT agent, agent_session FROM sessions WHERE id = ?;
+
+info:
+SELECT id, title, cwd, created_at, updated_at, turns, cost_usd, parent_id FROM sessions WHERE id = ?;
+
+-- Most recently written first; the id breaks ties within a millisecond.
+recent:
+SELECT id, title, cwd, created_at, updated_at, turns, cost_usd, parent_id FROM sessions
+ORDER BY updated_at DESC, id DESC LIMIT ?;
+
+children:
+SELECT id FROM sessions WHERE parent_id = ? ORDER BY created_at, id;
+
+writtenSince:
+SELECT count(*) FROM sessions WHERE updated_at >= ?;

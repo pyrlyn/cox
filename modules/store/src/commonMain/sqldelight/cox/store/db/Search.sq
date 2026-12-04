@@ -1,6 +1,16 @@
+-- FTS5 columns carry no type, so the turn is stored as given and read back through a cast.
+
 indexRollout:
 INSERT INTO rollout_fts (session_id, turn, text) VALUES (?, ?, ?);
 
+-- `query` is already quoted term by term: user input searches literally, never as FTS5 syntax.
 searchRollout:
-SELECT session_id, turn, snippet(rollout_fts, 2, '[', ']', '…', 12) AS snippet
-FROM rollout_fts WHERE rollout_fts MATCH ? ORDER BY rank LIMIT ?;
+SELECT session_id, CAST(turn AS INTEGER) AS turn, snippet(rollout_fts, 2, '', '', '...', 8) AS snippet
+FROM rollout_fts WHERE rollout_fts MATCH :query LIMIT :limit;
+
+-- The core indexes a turn's user text before anything else of that turn, so the first row of each (session, turn)
+-- is the prompt. Turn 0 holds text indexed before any turn and is left out.
+userPrompts:
+SELECT session_id, text FROM rollout_fts WHERE rowid IN (
+  SELECT min(rowid) FROM rollout_fts WHERE CAST(turn AS INTEGER) > 0 GROUP BY session_id, turn
+) ORDER BY rowid DESC LIMIT ?;

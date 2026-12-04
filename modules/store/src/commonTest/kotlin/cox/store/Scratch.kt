@@ -23,15 +23,28 @@ internal fun withHome(test: suspend (Path) -> Unit) =
 /** A store opened in [home] for the length of [block]. */
 internal suspend fun <T> withStore(
     home: Path,
+    now: () -> Long = ticking(),
     block: suspend (SqliteStore) -> T,
 ): T {
-    val store = SqliteStore.open(home)
+    val store = SqliteStore.open(home, now)
     try {
         return block(store)
     } finally {
         store.close()
     }
 }
+
+/**
+ * A clock that moves a millisecond on every reading, so rows ordered by time keep the order they were written in
+ * without a test sleeping.
+ */
+internal fun ticking(start: Long = TICKING_START): () -> Long {
+    var now = start
+    return { now++ }
+}
+
+/** 2027-01-15, an arbitrary moment past the ledger's tests' cut-offs. */
+internal const val TICKING_START = 1_800_000_000_000L
 
 /** A session row with only what a test cares about. */
 internal fun sessionRow(
