@@ -1,6 +1,7 @@
 package cox.syntax
 
 import cox.syntax.grammars.tree_sitter_bash
+import cox.syntax.grammars.tree_sitter_dockerfile
 import cox.syntax.grammars.tree_sitter_go
 import cox.syntax.grammars.tree_sitter_python
 import cox.syntax.grammars.tree_sitter_rust
@@ -21,7 +22,7 @@ public object TreeSitterParser : SyntaxParser {
         source: String,
     ): SyntaxNode? =
         try {
-            val tree = Parser(language(grammar)).parse(source)
+            val tree = Parser(languageOf(grammar)).parse(source)
             // The node keeps the tree alive: a ktreesitter node holds a reference to the tree it came from.
             TreeSitterNode(tree.rootNode, source.encodeToByteArray())
         } catch (_: IllegalStateException) {
@@ -31,20 +32,22 @@ public object TreeSitterParser : SyntaxParser {
             // A grammar built for an ABI this tree-sitter does not read; the build pins both, so only a bad pin.
             null
         }
+}
 
-    @OptIn(ExperimentalForeignApi::class)
-    private fun language(grammar: Grammar): Language {
-        val pointer =
-            when (grammar) {
-                Grammar.BASH -> tree_sitter_bash()
-                Grammar.GO -> tree_sitter_go()
-                Grammar.PYTHON -> tree_sitter_python()
-                Grammar.RUST -> tree_sitter_rust()
-                Grammar.TSX -> tree_sitter_tsx()
-                Grammar.TYPESCRIPT -> tree_sitter_typescript()
-            }
-        return Language(requireNotNull(pointer) { "the $grammar grammar returned no language" })
-    }
+/** The compiled-in grammar for [grammar]. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun languageOf(grammar: Grammar): Language {
+    val pointer =
+        when (grammar) {
+            Grammar.BASH -> tree_sitter_bash()
+            Grammar.GO -> tree_sitter_go()
+            Grammar.PYTHON -> tree_sitter_python()
+            Grammar.RUST -> tree_sitter_rust()
+            Grammar.TSX -> tree_sitter_tsx()
+            Grammar.TYPESCRIPT -> tree_sitter_typescript()
+            Grammar.DOCKERFILE -> tree_sitter_dockerfile()
+        }
+    return Language(requireNotNull(pointer) { "the $grammar grammar returned no language" })
 }
 
 /** A tree-sitter node behind [SyntaxNode]; [source] is the UTF-8 text the byte offsets point into. */

@@ -32,9 +32,10 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | The session loop: provider streams as flows, interrupt as cancellation |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | Virtual time in the loop's tests; test only |
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` 1.13.0 | local | https://github.com/Kotlin/kotlinx.serialization | The wire contract and the rollout as JSON |
-| `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows and the closest-line hint; the archive used `similar` |
+| `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows, the closest-line hint, Review's hunks and the word diff of a replaced line; the archive used `similar` |
 | `org.kotlincrypto.hash:sha2` 0.8.0 | local | https://github.com/KotlinCrypto/hash | SHA-256 for the line anchors of `read` and `edit`, and the PKCE challenge of an MCP login |
-| `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`; native targets only |
+| `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`: parse trees and highlight queries; native targets only |
+| `org.jetbrains:markdown` 0.7.18 | local | https://github.com/JetBrains/markdown | The GFM parser `:render` reads replies with; the archive used `pulldown-cmark` |
 | `org.jetbrains.kotlinx:kotlinx-io-core` 0.9.3 | local | https://github.com/Kotlin/kotlinx-io | The store's files: rollouts, archived outputs, the lock holder, on JVM, POSIX and Windows; MCP discovery reads `.mcp.json` and `~/.claude.json` with it, and the MCP stdio framing buffers with it |
 | `app.cash.sqldelight` 2.4.1 (plugin), `sqlite-3-38-dialect` | local | https://github.com/sqldelight/sqldelight | The store's schema (the migrations) and its queries, checked at build time and generated as typed Kotlin |
 | `app.cash.sqldelight:sqlite-driver` 2.4.1 | local | https://github.com/sqldelight/sqldelight | The JDBC SQLite of the JVM test target, with FTS5; test bed only |
@@ -54,23 +55,30 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
 | `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap, stdio MCP servers and the `:serve` workers on piped stdin, stdout and stderr, and the browser opener, and gives `:cli` the process environment; native targets only |
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks and the `:serve` singleton; scratch directories in the `:serve` tests; native targets only |
+<<<<<<< origin/k6t-terminal
 | `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:tui` reads `keybindings.toml` with `toml`; native targets only |
+=======
+| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:render` reads and edits theme files the same way; native targets only |
+>>>>>>> origin/main
 | `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
 | `io.github.pyrlyn:tessera-widgets` (`pyrlyn/tessera` a7a02e4, branch `inline-viewport-kitty-keyboard`) | local | https://github.com/pyrlyn/tessera | The terminal UI of `:tui`: the inline screen, input with the kitty keyboard protocol, and the headless terminal its tests read; macOS and Linux only |
 
 ### C sources fetched at build time
 
 No package manager ships a tree-sitter grammar for Kotlin/Native, so `scripts/grammars.py` downloads the generated
-C at the commit pinned in `data/grammars.json`, checks every file against its recorded SHA-256, and cinterop
-compiles it into `:syntax` with the Kotlin/Native toolchain of each target. Nothing is committed.
+C and its `highlights.scm` at the commit pinned in `data/grammars.json`, checks every file against its recorded
+SHA-256, and cinterop compiles the C into `:syntax` with the Kotlin/Native toolchain of each target; the queries are
+compiled in as strings. Nothing is committed.
 
 | Package | Where | Source | Why here |
 | --- | --- | --- | --- |
-| tree-sitter-bash v0.25.1 | local | https://github.com/tree-sitter/tree-sitter-bash | The parse tree the shell risk classifier walks |
-| tree-sitter-go v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-go | Outlines of `read` |
-| tree-sitter-python v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-python | Outlines of `read` |
-| tree-sitter-rust v0.24.2 | local | https://github.com/tree-sitter/tree-sitter-rust | Outlines of `read` |
-| tree-sitter-typescript v0.23.2 (typescript and tsx) | local | https://github.com/tree-sitter/tree-sitter-typescript | Outlines of `read` |
+| tree-sitter-bash v0.25.1 | local | https://github.com/tree-sitter/tree-sitter-bash | The parse tree the shell risk classifier walks; shell highlighting |
+| tree-sitter-go v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-go | Outlines of `read`; highlighting |
+| tree-sitter-python v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-python | Outlines of `read`; highlighting |
+| tree-sitter-rust v0.24.2 | local | https://github.com/tree-sitter/tree-sitter-rust | Outlines of `read`; highlighting |
+| tree-sitter-typescript v0.23.2 (typescript and tsx) | local | https://github.com/tree-sitter/tree-sitter-typescript | Outlines of `read`; highlighting, JavaScript included |
+| tree-sitter-javascript v0.23.1 (queries only) | local | https://github.com/tree-sitter/tree-sitter-javascript | The highlight queries the TypeScript and TSX ones extend |
+| tree-sitter-dockerfile v0.2.0 | local | https://github.com/camdencheek/tree-sitter-dockerfile | Highlighting of Dockerfiles and Containerfiles |
 
 ### GitHub Actions
 
