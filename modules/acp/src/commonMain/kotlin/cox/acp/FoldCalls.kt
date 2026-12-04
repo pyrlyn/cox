@@ -2,6 +2,7 @@ package cox.acp
 
 import cox.jsonrpc.obj
 import cox.jsonrpc.text
+import cox.patch.unifiedDiff
 import cox.protocol.CallId
 import cox.protocol.Diff
 import cox.protocol.Event
@@ -11,7 +12,6 @@ import cox.protocol.Risk
 import cox.protocol.ToolCall
 import cox.protocol.ToolResult
 import cox.sanitize.sanitize
-import cox.tools.unifiedDiff
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject

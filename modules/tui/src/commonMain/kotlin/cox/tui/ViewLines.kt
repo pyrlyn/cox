@@ -12,10 +12,11 @@ private const val QUEUE_SHOWN = 3
 private const val HINTS_SHOWN = 5
 private const val HINTS_KEPT = 3
 
+/** The action `Ctrl+E` runs over the theme picker. */
+private const val THEME_EDIT = "theme.edit"
+
 /** `" · "` between two help entries: the width a later entry adds besides its own. */
 private const val HELP_GAP = 3
-
-private const val THEME_EDIT = "theme.edit"
 
 /**
  * One dim `⏸` row per queued message, oldest first, past [QUEUE_SHOWN] a `+n` row. A queued message is a label here,

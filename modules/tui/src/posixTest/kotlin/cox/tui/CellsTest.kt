@@ -40,7 +40,7 @@ private fun replay(): State {
  * One cell as the archive's tests printed it: each line's text (`Line::to_string`), not a buffer, so the cell a wide
  * glyph covers is not printed; trailing spaces trimmed.
  */
-private fun State.text(cell: Cell): String {
+internal fun State.text(cell: Cell): String {
     val rows = View.cell(cell, look(WIDTH), Paint(depth))
     return (0 until rows.height).joinToString("\n") { y ->
         (0 until rows.width)
