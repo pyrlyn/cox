@@ -1,0 +1,147 @@
+package cox.session
+
+import cox.protocol.ApprovalPolicy
+import cox.protocol.Config
+import cox.protocol.Event
+import cox.protocol.Level
+import cox.protocol.Submission
+import cox.provider.Credentials
+import cox.provider.testkit.FakeTransport
+import cox.provider.testkit.Scenario
+import cox.provider.testkit.Scripted
+import cox.sandbox.testkit.FakeCommandRunner
+import cox.sandbox.testkit.FakeConfinedFiles
+import cox.sandbox.testkit.FakeHost
+import cox.sandbox.testkit.FakeRun
+import cox.sandbox.testkit.FakeTree
+import cox.store.testkit.withHome
+import cox.tools.BashHost
+import cox.tools.shell.ShellHost
+import cox.tools.shell.ShellLookup
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.io.files.Path
+import kotlin.test.Test
+import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+private const val WORK = "/work"
+private val NO_KEY = Credentials({ null }, { null })
+private const val HELLO = """{"turn":[{"text":"hello from scripted"}]}"""
+
+private object NoShells : ShellLookup {
+    override fun isFile(path: String): Boolean = false
+
+    override fun onPath(name: String): String? = null
+}
+
+class OpenSessionTest {
+    private val tree = FakeTree().dir(WORK)
+
+    private fun machine(
+        host: FakeHost,
+        shell: Boolean,
+    ): Machine =
+        Machine(
+            http = FakeTransport(),
+            parser = null,
+            host = host,
+            files = FakeConfinedFiles(tree),
+            shell =
+                if (shell) {
+                    ShellParts(FakeCommandRunner { FakeRun() }, tree, BashHost(ShellHost.UNIX, NoShells, emptyMap()))
+                } else {
+                    null
+                },
+        )
+
+    private fun spec(
+        home: Path,
+        config: Config = Config(),
+    ): SessionSpec =
+        SessionSpec(
+            config = config,
+            places = Places(WORK, home),
+            provider = Scripted(Scenario.parse(HELLO)),
+        )
+
+    // Nothing in these tests starts a detached command, so the test's own scope can stand in for the session's.
+    private suspend fun open(
+        spec: SessionSpec,
+        machine: Machine,
+    ): Opened = coroutineScope { openSession(spec, machine, NO_KEY, this) }
+
+    @Test
+    fun aScriptedTurnRunsThroughTheAssembledSession() =
+        withHome { home ->
+            val opened = open(spec(home), machine(FakeHost.MAC, shell = true))
+            val seen = mutableListOf<Event>()
+            coroutineScope {
+                launch { for (event in opened.session.events) seen += event }
+                opened.session.submit(Submission.UserTurn("hi", emptyList(), confirmThink = false))
+                opened.close()
+            }
+            assertTrue(seen.first() is Event.SessionStarted, "$seen")
+            assertTrue(seen.any { it is Event.TurnDone }, "$seen")
+            assertTrue(seen.none { it is Event.Notice }, "a host with a sandbox raises no notice: $seen")
+            // The workspace defaults to the working directory when the config names no root and git finds none.
+            assertEquals(listOf(WORK), opened.config.core.workspaceRoots)
+        }
+
+    @Test
+    fun aHostWithoutASandboxWarnsAndAsksInsteadOfTrustingIt() =
+        withHome { home ->
+            val config =
+                Config().let {
+                    it.copy(
+                        permissions = it.permissions.copy(approval = ApprovalPolicy.ON_FAILURE),
+                    )
+                }
+            val opened = open(spec(home, config), machine(FakeHost.LINUX_BARE, shell = true))
+            opened.session.events.receive()
+            val notice = opened.session.events.receive()
+            opened.close()
+            assertEquals(ApprovalPolicy.ON_REQUEST, opened.config.permissions.approval)
+            assertEquals(Level.SECURITY, (notice as Event.Notice).level)
+            assertContains(notice.text, "forced to `on-request` (D7)")
+        }
+
+    @Test
+    fun aHostWithNoShellHasNothingToConfineAndSaysNothing() =
+        withHome { home ->
+            val opened = open(spec(home), machine(FakeHost.WINDOWS, shell = false))
+            opened.close()
+            val seen = mutableListOf<Event>()
+            for (event in opened.session.events) seen += event
+            assertTrue(seen.none { it is Event.Notice }, "$seen")
+        }
+
+    @Test
+    fun aClosedSessionReopensFromItsRollout() =
+        withHome { home ->
+            val first = open(spec(home), machine(FakeHost.MAC, shell = false))
+            first.close()
+            val again =
+                SessionSpec(
+                    Config(),
+                    Places(WORK, home),
+                    resume = first.session.id,
+                    provider = Scripted(Scenario.parse(HELLO)),
+                )
+            val reopened = open(again, machine(FakeHost.MAC, shell = false))
+            assertEquals(first.session.id, reopened.session.id)
+            reopened.close()
+        }
+
+    @Test
+    fun anUnknownProviderLeavesNothingOpen() =
+        withHome { home ->
+            val config = Config().let { it.copy(tiers = it.tiers.copy(code = it.tiers.code.copy(provider = "weird"))) }
+            val bad = SessionSpec(config, Places(WORK, home))
+            assertFailsWith<SessionException> { open(bad, machine(FakeHost.MAC, shell = false)) }
+            // The store it never opened is still free for the next session.
+            open(spec(home), machine(FakeHost.MAC, shell = false)).close()
+        }
+}

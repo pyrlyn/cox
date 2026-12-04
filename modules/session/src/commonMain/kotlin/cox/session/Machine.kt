@@ -1,0 +1,37 @@
+package cox.session
+
+import cox.protocol.Checkpointer
+import cox.provider.HttpTransport
+import cox.sandbox.CommandRunner
+import cox.sandbox.ConfinedFiles
+import cox.sandbox.HostProbe
+import cox.sandbox.PathProbe
+import cox.syntax.SyntaxParser
+import cox.tools.BashHost
+
+/** What `bash` runs on: the process runner, the filesystem probe the sandbox reads, and the shells of this host. */
+public class ShellParts(
+    public val runner: CommandRunner,
+    public val paths: PathProbe,
+    public val bash: BashHost,
+)
+
+/**
+ * This machine as a session sees it. The platform builds the real one; a test hands in doubles, so assembling a
+ * session never needs a real disk, shell or network. A part this host lacks is `null`, and the tools built on it
+ * are left out instead of failing at their first call.
+ */
+public class Machine(
+    /** How a provider reaches its server. */
+    public val http: HttpTransport,
+    /** The parse tree behind outlines and the shell risk classifier; `null` asks before every command. */
+    public val parser: SyntaxParser?,
+    /** The host facts that pick the sandbox backend. */
+    public val host: HostProbe,
+    /** Confined file access; `null` where cox has none yet (Windows, #126). */
+    public val files: ConfinedFiles?,
+    /** The shell side; `null` where nothing runs commands yet. */
+    public val shell: ShellParts?,
+    /** The checkpointer of the cox home it is given, over [files]; `null` keeps no checkpoints. */
+    public val checkpoints: ((home: String, files: ConfinedFiles) -> Checkpointer)? = null,
+)
