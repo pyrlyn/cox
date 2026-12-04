@@ -42,6 +42,8 @@ names are working names and may change in that milestone's design doc.
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
 | `:provider-openai` | `:protocol`, `:models`, `:provider` | The OpenAI Responses and Chat Completions wires | K2 |
 | `:provider-gemini` | `:protocol`, `:models`, `:provider` | The Gemini wire | K2 |
+| `:provider-sidecar` | `:protocol`, `:provider`, `:jsonrpc` | The native end of the provider sidecar: a `Provider` whose calls a JVM process built on Koog makes, the child it runs as and the wire both ends share. `:provider` for the retry loop the native wires use, `:jsonrpc` for the peer and the child pipe | Koog |
+| `:provider-sidecar-jvm` | `:protocol`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-sidecar`, `:jsonrpc` | The provider sidecar itself: a JVM program that makes the calls with Koog and answers over its stdio. The native wire modules for the rules both engines must share (cache marks, header values, the text of system blocks and tool results); the only module built for the JVM alone | Koog |
 | `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
@@ -55,7 +57,7 @@ names are working names and may change in that milestone's design doc.
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
-| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:tools` for the unified diff an agent's whole-file edit becomes | K5 |
@@ -70,6 +72,9 @@ names are working names and may change in that milestone's design doc.
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
   archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
   since K5.
+- `:provider-sidecar` and `:provider-sidecar-jvm` (2026-12-04): the provider sidecar on Koog, its native client
+  and the JVM program with its runnable jar; `cox run` and `cox acp` route provider calls through it when the JVM
+  and the jar are found, the native wires otherwise. See [koog-sidecar.md](koog-sidecar.md).
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three

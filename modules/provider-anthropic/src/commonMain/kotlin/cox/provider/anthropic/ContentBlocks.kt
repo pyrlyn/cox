@@ -3,6 +3,7 @@ package cox.provider.anthropic
 import cox.protocol.Content
 import cox.protocol.Message
 import cox.protocol.ModelId
+import cox.provider.wireText
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -39,7 +40,7 @@ internal fun Message.blocks(
 
             // Microcompaction: the model sees the summary and the id it can pass to `expand`, never the bytes.
             is Content.Pointer -> {
-                textBlock("[archived: ${block.summary}; expand ${block.archive.id.value}]")
+                textBlock(block.wireText())
             }
 
             // A signature is bound to the model that produced it: replayed to another model it is at best ignored
