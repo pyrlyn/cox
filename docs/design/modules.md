@@ -87,6 +87,8 @@ names are working names and may change in that milestone's design doc.
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory. See
   [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
+- `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
+  fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
 
 Every other row is filled by its milestone.
 
