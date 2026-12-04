@@ -108,7 +108,7 @@ public data class Usage(
     /** True when the provider reported no usage and cox estimated it. */
     public val estimated: Boolean,
     /** Computed cost of this call, in USD. */
-    @SerialName("cost_usd") public val costUsd: Double,
+    @SerialName("cost_usd") @Serializable(with = SerdeDouble::class) public val costUsd: Double,
     /** Wall-clock latency of this call. */
     @SerialName("latency_ms") public val latencyMs: Long,
 ) {
