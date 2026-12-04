@@ -89,12 +89,11 @@ private fun pickerKey(
     key: Key,
 ): List<Cmd> {
     if (picker.kind == PickerKind.Themes) return themeKey(state, picker, key)
-    when (val pick = picker.key(key)) {
-        Pick.Open -> state.modal = Modal.Choose(picker)
-        Pick.Closed -> closed(state, picker, key)
-        is Pick.Chosen -> return chosen(state, picker.kind, pick.row)
+    return when (val pick = picker.key(key)) {
+        Pick.Open -> emptyList<Cmd>().also { state.modal = Modal.Choose(picker) }
+        Pick.Closed -> emptyList<Cmd>().also { closed(state, picker, key) }
+        is Pick.Chosen -> chosen(state, picker.kind, pick.row)
     }
-    return emptyList()
 }
 
 /**
