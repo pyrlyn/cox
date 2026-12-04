@@ -95,6 +95,10 @@ private suspend fun run(
             configAction(action.name, action.matches, loaded, line.home, host.console)
         }
 
+        APP_SERVER -> {
+            appServer(line.home, host)
+        }
+
         // The terminal UI is K6; until then a bare `cox` shows what it can do.
         else -> {
             bare(root, host)

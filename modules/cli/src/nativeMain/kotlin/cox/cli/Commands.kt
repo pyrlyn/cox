@@ -36,6 +36,7 @@ internal fun coxCommand(): Command =
         runCommand()
         statsCommand()
         configCommand()
+        appServerCommand()
     }
 
 private fun CommandBuilder.globalFlags() {
