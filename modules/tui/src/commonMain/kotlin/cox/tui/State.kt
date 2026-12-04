@@ -144,6 +144,9 @@ public class State(
     internal var thinkConsent: CallId? = null
     public var statusScript: StatusScript? = null
 
+    /** Approvals and questions behind the open one, oldest first: the slot shows one, each answer opens the next. */
+    public val waiting: ArrayDeque<Modal> = ArrayDeque()
+
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =
         Look(
