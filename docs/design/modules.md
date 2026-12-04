@@ -103,12 +103,15 @@ names are working names and may change in that milestone's design doc.
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c. See [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c): terminal capabilities and escapes, the keymap and its files, slash commands, the composer and
+- `:tui` (K6t, K6c, K6e): terminal capabilities and escapes, the keymap and its files, slash commands, the composer and
   vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]` settings
   (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
   it is not built yet. Modals, pickers and overlays come with the next slices. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
+  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c). K6e adds OSC 8 links, the OSC 11 background query, the
+  `tui.status_line` command (run by `:cli`), the `cox doctor` rows for the terminal and keybindings, and `/fork` and
+  `/handoff` into child sessions through `:session`'s `SessionSpec.origin`. See
+  [k6-tui.md](k6-tui.md#terminal-extras-k6e).
 
 Every other row is filled by its milestone.
 
