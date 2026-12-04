@@ -58,22 +58,20 @@ internal suspend fun runHeadless(
     place: RunPlace,
 ): Int {
     val console = place.host.console
-    val prompt = prompt(matches, place.host) ?: return fail(NO_LISTING, console)
-    val wire = matches.value("output_format") ?: OutputFormat.TEXT.wire
-    val format =
-        OutputFormat.of(wire) ?: return fail("unknown --output-format `$wire` (text | json | stream-json)", console)
     // Where a detached `bash` keeps running; it ends with the run.
     val context = currentCoroutineContext()
     val detached = CoroutineScope(context + SupervisorJob(context[Job]))
     return try {
+        // Both are refused before a session opens, so a mistyped line costs nothing.
+        val asked = Asked(prompt(matches, place.host) ?: throw RunRefused(NO_LISTING), format(matches))
         val opened = open(matches, loaded, place, detached)
         val outcome =
             try {
-                turn(opened, matches, loaded, place.host, format, prompt)
+                turn(opened, matches, loaded, place.host, asked)
             } finally {
                 opened.close()
             }
-        print(outcome, format, console)
+        print(outcome, asked.format, console)
         outcome.exitCode()
     } catch (e: RunRefused) {
         fail(e.message.orEmpty(), console)
@@ -90,6 +88,16 @@ internal suspend fun runHeadless(
 
 // The archive's `cox run` without a prompt listed the sessions to resume; that listing comes with `cox sessions`.
 private const val NO_LISTING = "`cox run` needs a prompt (-p or --prompt-stdin); the resume listing is not built yet"
+
+private class Asked(
+    val prompt: String,
+    val format: OutputFormat,
+)
+
+private fun format(matches: Matches): OutputFormat {
+    val wire = matches.value("output_format") ?: OutputFormat.TEXT.wire
+    return OutputFormat.of(wire) ?: throw RunRefused("unknown --output-format `$wire` (text | json | stream-json)")
+}
 
 private suspend fun prompt(
     matches: Matches,
@@ -130,8 +138,7 @@ private suspend fun turn(
     matches: Matches,
     loaded: LoadedConfig,
     host: Host,
-    format: OutputFormat,
-    prompt: String,
+    asked: Asked,
 ): Outcome {
     val session = opened.session
     val deep = matches.flag("deep")
@@ -142,7 +149,8 @@ private suspend fun turn(
     val timeout =
         if (opened.config.permissions.approval == ApprovalPolicy.NEVER) null else hooksTimeoutS(loaded).seconds
     val approver = Approver(timeout) { host.stdin() }
-    return drive(session, Submission.UserTurn(prompt, emptyList(), confirmThink), format, approver, host.console)
+    val user = Submission.UserTurn(asked.prompt, emptyList(), confirmThink)
+    return drive(session, user, asked.format, approver, host.console)
 }
 
 private fun print(
@@ -172,49 +180,22 @@ private suspend fun resumed(
     home: Path,
     cwd: Path,
 ): SessionId? {
-    matches.value("resume")?.let { text ->
-        return runCatching { SessionId(text) }.getOrNull()
-            ?: throw RunRefused("invalid session id '$text'")
+    val text = matches.value("resume")
+    return when {
+        text != null -> runCatching { SessionId(text) }.getOrNull() ?: throw RunRefused("invalid session id '$text'")
+        matches.flag("continue") -> latest(home, cwd)
+        else -> null
     }
-    if (!matches.flag("continue")) return null
+}
+
+private suspend fun latest(
+    home: Path,
+    cwd: Path,
+): SessionId {
     val store = SqliteStore.open(home)
     return try {
         store.latestSessionFor(cwd.toString())
     } finally {
         store.close()
-    }
-}
-
-/**
- * `COX_PROVIDER=scripted` answers every call from the scenario `COX_SCENARIO` names, a path from where cox started;
- * nothing is sent anywhere. The archive's end-to-end tests run on it.
- */
-private fun double(
-    environment: Map<String, String>,
-    started: Path,
-): Provider? {
-    val name = environment["COX_PROVIDER"].orEmpty()
-    return when {
-        name.isEmpty() -> null
-        name.equals(SCRIPTED, ignoreCase = true) -> Scripted(scenario(environment["COX_SCENARIO"], started))
-        else -> throw ProviderException(ProviderError.Unsupported("COX_PROVIDER=$name"))
-    }
-}
-
-private const val SCRIPTED = "scripted"
-
-private fun scenario(
-    name: String?,
-    started: Path,
-): Scenario {
-    name ?: throw ProviderException(ProviderError.BadRequest("COX_SCENARIO is required when COX_PROVIDER=scripted"))
-    val path = if (Path(name).isAbsolute) Path(name) else Path(started, name)
-    return try {
-        val text = SystemFileSystem.source(path).buffered().use { it.readString() }
-        CoxJson.decodeFromJsonElement(Scenario.serializer(), parseToml(text, path.toString()))
-    } catch (e: IOException) {
-        throw ProviderException(ProviderError.BadRequest("cannot read COX_SCENARIO $path: ${e.message}"), e)
-    } catch (e: SerializationException) {
-        throw ProviderException(ProviderError.BadRequest("COX_SCENARIO $path: ${e.message}"), e)
     }
 }

@@ -7,6 +7,7 @@ import cox.protocol.ItemId
 import cox.protocol.ItemKind
 import cox.protocol.SessionId
 import cox.protocol.StopReason
+import cox.protocol.jsonNumber
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -87,7 +88,7 @@ internal class Outcome {
                             "cache_write_tokens" to JsonPrimitive(cacheWriteTokens),
                         ),
                     ),
-                "cost_usd" to JsonPrimitive(costUsd),
+                "cost_usd" to jsonNumber(costUsd),
                 "turns" to JsonPrimitive(turns),
                 "stop" to (stop?.let { CoxJson.encodeToJsonElement(StopReason.serializer(), it) } ?: JsonNull),
                 "denied" to JsonPrimitive(denied),
