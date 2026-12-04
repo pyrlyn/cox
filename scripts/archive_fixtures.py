@@ -149,6 +149,8 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
     (Path("fixtures/lmstudio"), Path("fixtures/lmstudio"), ("models.json",)),
     # What an external ACP agent reports for one prompt, and the event stream the archive's fold made of it.
     (Path("crates/cox-acp/tests/fixtures"), Path("fixtures/acp"), ("acp_updates.jsonl",)),
+    # The golden event stream the archive's cell snapshots replay: `:tui` replays it to draw the same cells.
+    (Path("fixtures/events"), Path("fixtures/tui-events"), ("transcript.jsonl",)),
     (
         Path("crates/cox-acp/src/snapshots"),
         Path("fixtures/acp-snapshots"),

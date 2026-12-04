@@ -27,6 +27,8 @@ kotlin {
         commonTest {
             // The archive's 107 screen snapshots: the ledger places every one of them.
             kotlin.srcDir(embeddedFixtures("fixtures/tui", "cox.tui", "TuiFixtures"))
+            // The archive's golden event stream, which its cell snapshots replay.
+            kotlin.srcDir(embeddedFixtures("fixtures/tui-events", "cox.tui", "TuiEventFixtures"))
         }
     }
 }
