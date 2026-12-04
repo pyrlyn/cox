@@ -9,8 +9,9 @@ editor integration through ACP, MCP tools for other agents, an app server and na
 
 > [!NOTE]
 > Status: K4 Storage, archive, memory. The session loop (K1), the provider wires (K2), the tools with the
-> permission engine and the sandbox (K3) and the SQLite store (K4) are libraries with their tests. Nothing assembles
-> them into a session yet (K5); the `cox` binary answers `--version` and `cox stats`. The previous implementation, in Rust, is
+> permission engine and the sandbox (K3), the SQLite store with checkpoints, rewind and memory (K4) are libraries
+> with their tests. Nothing assembles them into a session yet (K5); the `cox` binary answers `--version` and
+> `cox stats`. The previous implementation, in Rust, is
 > archived at [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) and is the behavioural reference.
 
 ## Why a rewrite
