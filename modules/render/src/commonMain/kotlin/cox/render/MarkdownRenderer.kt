@@ -208,7 +208,7 @@ internal class MarkdownRenderer(
 }
 
 /** [text]'s lines as Rust's `str::lines` cuts them: no last empty line after a final newline, `\r\n` as one end. */
-internal fun rustLines(text: String): List<String> {
+public fun rustLines(text: String): List<String> {
     if (text.isEmpty()) return emptyList()
     val lines = text.split('\n').map { it.removeSuffix("\r") }
     return if (text.endsWith('\n')) lines.dropLast(1) else lines
