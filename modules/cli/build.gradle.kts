@@ -39,6 +39,8 @@ kotlin {
         implementation(libs.pyrlyn.kit.cli)
         implementation(libs.pyrlyn.kit.process)
         implementation(project(":config"))
+        // `cox app-server --stdio`: the wire and the serving loop.
+        implementation(project(":app"))
         // `COX_PROVIDER=scripted`: the archive's end-to-end double, wired here because :session may not depend on it.
         implementation(project(":provider-testkit"))
         // `cox acp`: the ACP server and the stdio it speaks over.

@@ -1,6 +1,7 @@
 package cox.store
 
 import cox.protocol.CoxJson
+import cox.protocol.Rollout
 import cox.protocol.SessionId
 import cox.protocol.StoreError
 import cox.protocol.StoreException
@@ -11,6 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlin.time.Clock
 
 /**
  * Who drives a session, as its lock file says. Pid 0 is never a real holder: it is the unknown holder of a lock
@@ -168,6 +170,15 @@ public suspend fun SqliteStore.claimSession(
     id: SessionId,
     surface: String,
 ): Claim = SessionLocks.claim(lockPath(id), surface, timestamp())
+
+/**
+ * The same claim on any lock file, so another kind of singleton (the `cox serve` supervisor's `run/serve.lock`) shares
+ * the session locks' implementation instead of copying it.
+ */
+public suspend fun claimLockFile(
+    path: Path,
+    surface: String,
+): Claim = SessionLocks.claim(path, surface, Rollout.timestamp(Clock.System.now().toEpochMilliseconds()))
 
 /** Who drives session [id] in another process; `null` when no other process does. */
 public suspend fun SqliteStore.sessionHolder(id: SessionId): Holder? = SessionLocks.holder(lockPath(id))
