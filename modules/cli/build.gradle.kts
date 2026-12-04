@@ -26,6 +26,13 @@ kotlin {
 
     sourceSets.commonMain {
         kotlin.srcDir(generateBuildInfo.map { it.outputDirectory })
+        dependencies {
+            implementation(project(":store"))
+        }
+    }
+    sourceSets.commonTest.dependencies {
+        implementation(libs.kotlinx.coroutines.test)
+        implementation(project(":store-testkit"))
     }
 }
 

@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * The text a ledger column holds for an enum-like protocol value: the string its serializer writes on the wire, so
  * the stored tags and the wire format cannot drift apart through a second mapping.
  */
-internal fun <T> tag(
+public fun <T> tag(
     serializer: KSerializer<T>,
     value: T,
 ): String = CoxJson.encodeToJsonElement(serializer, value).jsonPrimitive.content
