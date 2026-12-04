@@ -26,7 +26,17 @@ internal object Disk {
             null
         }
 
-    fun isFile(path: Path): Boolean = SystemFileSystem.metadataOrNull(path)?.isRegularFile == true
+    fun isFile(path: Path): Boolean = metadata(path)?.isRegularFile == true
+
+    fun isDirectory(path: Path): Boolean = metadata(path)?.isDirectory == true
+
+    // Linux answers a stat below a regular file with ENOTDIR, which kotlinx-io throws instead of reporting absent.
+    private fun metadata(path: Path) =
+        try {
+            SystemFileSystem.metadataOrNull(path)
+        } catch (_: IOException) {
+            null
+        }
 
     /** The real path behind [path], every symlink followed; `null` when it does not exist. */
     fun canonical(path: Path): Path? =
@@ -39,7 +49,7 @@ internal object Disk {
     /** The entries of [dir] in byte order of their paths; none when it is missing or not a directory. */
     fun list(dir: Path): List<Path> =
         try {
-            if (SystemFileSystem.metadataOrNull(dir)?.isDirectory == true) {
+            if (isDirectory(dir)) {
                 SystemFileSystem.list(dir).sortedWith(compareBy(Utf8Order) { it.toString() })
             } else {
                 emptyList()
