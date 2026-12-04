@@ -10,7 +10,7 @@
     {
       "name": "tessera",
       "repo": "pyrlyn/tessera",
-      "commit": "9a497ac1c6a793457a94504d738c3af44a8834b7",
+      "commit": "a7a02e44aaff6190c066b55c4e600f38541a4dd2",
       "include": ["."]
     }
   ]
