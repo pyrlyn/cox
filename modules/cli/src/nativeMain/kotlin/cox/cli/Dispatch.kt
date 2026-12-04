@@ -1,0 +1,163 @@
+package cox.cli
+
+import cli.Matches
+import cli.Parsed
+import cli.Settings
+import cli.help
+import cli.parse
+import cox.config.ConfigException
+import cox.config.loadConfigFiles
+import cox.protocol.SessionId
+import kotlinx.io.files.Path
+
+/** The exit code clap uses for a usage error. */
+internal const val EXIT_USAGE = 2
+
+/** What the command line runs against: the streams, the environment and the folder it started in. */
+internal class Host(
+    val console: Console,
+    val environment: Map<String, String>,
+    val cwd: Path,
+    val settings: Settings = Settings(BIN),
+    /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
+    val printExit: (Parsed.Exit) -> Unit = { exit -> printPlain(exit, console) },
+)
+
+/** One parsed line: the deepest level (where every global is visible), the root, and where it runs. */
+private class Line(
+    val root: Matches,
+    val deepest: Matches,
+    val cwd: Path,
+    val home: Path,
+)
+
+/**
+ * Runs the `cox` command line and returns the exit code. Like the archive's main, the config is loaded before any
+ * command, so a broken config file stops every command with the key it names.
+ */
+internal suspend fun runCli(
+    arguments: List<String>,
+    host: Host,
+): Int =
+    when (val parsed = parse(coxCommand(), withProjectValue(arguments), host.settings)) {
+        is Parsed.Exit -> {
+            host.printExit(parsed)
+            parsed.code
+        }
+
+        is Parsed.Run -> {
+            try {
+                run(parsed.matches, arguments, host)
+            } catch (e: FlagException) {
+                host.printExit(Parsed.Exit(e.text, stderr = true, code = EXIT_USAGE))
+                EXIT_USAGE
+            } catch (e: ConfigException) {
+                val error = e.error
+                fail(if (error.key.isEmpty()) error.message else error.describe(), host.console)
+            }
+        }
+    }
+
+private suspend fun run(
+    root: Matches,
+    arguments: List<String>,
+    host: Host,
+): Int {
+    val deepest = generateSequence(root) { it.subcommand?.matches }.last()
+    val line =
+        Line(
+            root = root,
+            deepest = deepest,
+            cwd = deepest.value("cwd")?.let(::Path) ?: host.cwd,
+            home = deepest.value("home")?.let(::Path) ?: coxHome(host.environment),
+        )
+    val loaded =
+        loadConfigFiles(line.cwd, line.home, host.environment, flagLayer(deepest, root, verbosity(arguments)))
+    loaded.violations.forEach { v ->
+        host.console.err(
+            "cox: warning: project config ignores ${v.key} = ${v.projectValue} (guard); using ${v.revertedTo}",
+        )
+    }
+    val command = root.subcommand
+    return when (command?.name) {
+        "stats" -> {
+            stats(command.matches, line, host.console)
+        }
+
+        "config" -> {
+            val action = checkNotNull(command.matches.subcommand) { "the parser requires a config subcommand" }
+            configAction(action.name, action.matches, loaded, line.home, host.console)
+        }
+
+        // The terminal UI is K6; until then a bare `cox` shows what it can do.
+        else -> {
+            bare(root, host)
+        }
+    }
+}
+
+private fun bare(
+    root: Matches,
+    host: Host,
+): Int {
+    if (root.value("prompt") != null || root.flag("continue") || root.value("resume") != null) {
+        return fail("the interactive terminal UI is not built yet; use `cox run -p`", host.console)
+    }
+    host.printExit(Parsed.Exit(help(coxCommand(), emptyList(), host.settings), stderr = false, code = EXIT_OK))
+    return EXIT_OK
+}
+
+private suspend fun stats(
+    matches: Matches,
+    line: Line,
+    console: Console,
+): Int {
+    val session =
+        matches.value("session")?.let { text ->
+            runCatching { SessionId(text) }.getOrNull() ?: return fail("invalid session id '$text'", console)
+        }
+    val args =
+        StatsArgs(
+            session = session,
+            cache = matches.flag("cache"),
+            day = matches.flag("day"),
+            month = matches.flag("month"),
+            byProject = matches.present("project"),
+            project = matches.value("project")?.ifEmpty { null },
+            json = matches.flag("json"),
+            csv = matches.flag("csv"),
+        )
+    return runStats(args, console) { line.home }
+}
+
+/**
+ * clap reads `--project` with or without a slug (`num_args = 0..=1`); the kit's parser wants a value, so a bare
+ * `--project` (last, or before another flag) is given an empty one, which means every project.
+ */
+internal fun withProjectValue(arguments: List<String>): List<String> {
+    val end = arguments.indexOf("--").takeIf { it >= 0 } ?: arguments.size
+    return arguments.mapIndexed { at, word ->
+        val bare = word == "--project" && at < end && arguments.getOrNull(at + 1)?.startsWith("-") != false
+        if (bare) "--project=" else word
+    }
+}
+
+/**
+ * The cox home: `COX_HOME`, else `.cox` in the user's home (`USERPROFILE` on Windows, which sets no `HOME`). Never
+ * the working directory: the archive once defaulted to it and created an empty store wherever cox ran.
+ */
+internal fun coxHome(environment: Map<String, String>): Path {
+    environment["COX_HOME"]?.takeIf { it.isNotEmpty() }?.let { return Path(it) }
+    val user =
+        (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() }
+            ?: throw ConfigException("core.home", "neither COX_HOME nor HOME is set")
+    return Path(user, ".cox")
+}
+
+private fun printPlain(
+    exit: Parsed.Exit,
+    console: Console,
+) {
+    val text = exit.text.removeSuffix("\n")
+    if (exit.stderr) console.err(text) else console.out(text)
+}
