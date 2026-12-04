@@ -63,6 +63,14 @@ private fun onOutside(
             state.statusScript = state.statusScript?.copy(line = msg.line)
         }
 
+        is Msg.Agents, is Msg.Rollout -> {
+            onAgentsMsg(state, msg)
+        }
+
+        is Msg.ThemeSaved -> {
+            onThemeSaved(state, msg)
+        }
+
         else -> {}
     }
     return emptyList()

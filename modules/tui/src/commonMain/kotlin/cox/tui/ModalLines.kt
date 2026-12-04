@@ -17,6 +17,7 @@ public fun modalLines(state: State): List<Line> =
         is Modal.Approval -> approvalLines(state, open)
         is Modal.Question -> questionLines(state, open)
         is Modal.Choose -> pickerLines(state, open.picker)
+        is Modal.EditTheme -> open.editor.lines(state.glyphs, state.theme)
         else -> emptyList()
     }
 

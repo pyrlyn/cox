@@ -1,8 +1,10 @@
 package cox.tui
 
 import cox.protocol.CallId
+import cox.protocol.SessionId
 import cox.protocol.ToolCall
 import cox.protocol.Why
+import cox.render.Theme
 
 /**
  * The one modal slot: a band above the composer that takes the keys, or an overlay drawn in place of the
@@ -50,4 +52,31 @@ public sealed interface Modal {
     public data object Context : Modal {
         override val overlay: Boolean get() = true
     }
+
+    /**
+     * `/agents`: one row per sibling session and per background task. [ids] pairs each row with the session `Enter`
+     * fetches the rollout of; a task has no resumable id, so its entry is `null`.
+     */
+    public data class Agents(
+        public val rows: List<String>,
+        public val ids: List<SessionId?>,
+        public val selected: Int = 0,
+    ) : Modal {
+        override val overlay: Boolean get() = true
+    }
+
+    /** A sibling session's rollout replayed into cells, drawn read-only, [scroll] lines from the top. */
+    public data class Transcript(
+        public val cells: List<Cell>,
+        public val scroll: Int = 0,
+    ) : Modal {
+        override val overlay: Boolean get() = true
+    }
+
+    /** The theme editor; `Esc` puts back [before] and [beforeDark], what was drawn when it opened. */
+    public data class EditTheme(
+        public val editor: ThemeEditor,
+        public val before: Theme,
+        public val beforeDark: Boolean,
+    ) : Modal
 }

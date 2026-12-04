@@ -88,12 +88,9 @@ public object View {
         val overlay: List<CoxLine>? =
             when (val open = state.modal) {
                 is Modal.Diff -> diffViewLines(open.text, look)
-
                 Modal.Help -> helpLines(state, area.width)
-
-                // The context overlay's bar comes with the overlay slice; until then it leaves the area empty.
-                Modal.Context -> emptyList()
-
+                Modal.Context -> contextLines(state.status, state.glyphs, state.theme, area.width)
+                is Modal.Agents -> agentsLines(state, open)
                 else -> null
             }
         if (overlay != null) {
@@ -101,9 +98,13 @@ public object View {
             paint.draw(frame, area, overlay, scroll.coerceAtMost((overlay.size - area.height).coerceAtLeast(0)))
             return
         }
-        val cells = cellRows(state, look, paint)
+        // A sibling session's rollout reads from its top through the same cell renderer; its scroll is clamped here,
+        // since only the view knows how many rows the cells wrap to.
+        val rollout = state.modal as? Modal.Transcript
+        val cells = rollout?.cells?.map { cell(it, look, paint) } ?: cellRows(state, look, paint)
         val total = cells.sumOf { it.height }
-        var skip = (total - (area.height + state.scroll)).coerceAtLeast(0)
+        val fromEnd = (total - (area.height + state.scroll)).coerceAtLeast(0)
+        var skip = rollout?.scroll?.coerceAtMost((total - area.height).coerceAtLeast(0)) ?: fromEnd
         var y = area.y
         for (rows in cells) {
             val from = skip.coerceAtMost(rows.height)
