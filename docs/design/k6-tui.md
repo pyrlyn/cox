@@ -13,7 +13,6 @@ grows with each pull request of the milestone.
 | K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
 | K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | [#147](https://github.com/pyrlyn/cox/pull/147) |
-| K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | [#148](https://github.com/pyrlyn/cox/pull/148) |
 | K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | [#149](https://github.com/pyrlyn/cox/pull/149) |
 | K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | [#150](https://github.com/pyrlyn/cox/pull/150) |
@@ -467,9 +466,9 @@ Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and
 ### What the merge joined
 
 - `Ctrl+E` over `/theme` opens K6o's theme editor on the selected row, with the screen from before `/theme` to put
-  back (`themePrev`); a syntax row stays in the picker, and the picker's syntax preview is undone when the editor
-  opens, since the editor puts back only the colours. A theme the editor saves under a new name becomes a `/theme`
-  row after the colour themes and before the `syntax: ` rows, as in the archive.
+  back (`themePrev`, the colours and the highlighting both); a syntax row stays in the picker. A theme the editor
+  saves under a new name becomes a `/theme` row after the colour themes and before the `syntax: ` rows, as in the
+  archive.
 - The theme-edit hint fix, made three times, is K6p's rule: the hint shows only over `/theme`.
 - `State` has one `themes` and one `dark`; the catalog is read once, by K6o's reader, which warns about a broken
   file. The editor's save and a `/theme` choice write the user's config through one `TuiFetch.configSet`.
