@@ -53,7 +53,7 @@ public class State(
     /** `/theme`'s rows in picker order: the names in [themes], then any `syntax: ` rows. */
     public var themeRows: List<String> = emptyList()
 
-    /** The themes a name can apply: the built-ins and the user's theme files, as the runtime read them. */
+    /** The themes a name can apply or the editor open: the built-ins, then the user's theme files. */
     public var themes: List<Pair<String, ThemeFile>> = emptyList()
 
     /** Whether the theme in use is drawn for a dark background. */
@@ -165,6 +165,9 @@ public class State(
 
     /** Approvals and questions behind the open one, oldest first: the slot shows one, each answer opens the next. */
     public val waiting: ArrayDeque<Modal> = ArrayDeque()
+
+    /** The other cox sessions on this machine, as the runtime last listed them; `/agents` lists them. */
+    public var presence: List<Presence> = emptyList()
 
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =

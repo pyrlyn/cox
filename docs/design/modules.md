@@ -109,15 +109,16 @@ names are working names and may change in that milestone's design doc.
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
-  on tessera since K6c. See [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c, K6m, K6p): terminal capabilities and escapes, the keymap and its files, slash commands, the
+  on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
+  [k6-tui.md](k6-tui.md#render-k6r).
+- `:tui` (K6t, K6c, K6m, K6o, K6p): terminal capabilities and escapes, the keymap and its files, slash commands, the
   composer and vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]`
   settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
-  (POSIX). Since K6p the pickers rank through `:search`. `cox` without `run` opens it on a session, and on Windows
-  says it is not built yet; `cox sessions` shares its tree prefix, so `:cli` depends on it from common code. The
-  `Ctrl+G` diff view and the rewind timeline since K6v, the approval and question modals since K6m; overlays come
-  with the next slice. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and
-  [k6-tui.md](k6-tui.md#pickers-k6p).
+  (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet; `cox sessions` shares
+  its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the rewind timeline since
+  K6v, the approval and question modals since K6m, the agents, rollout and context overlays, the theme editor and the
+  user's theme files since K6o, the pickers ranked through `:search` since K6p. See
+  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
 

@@ -3,8 +3,6 @@ package cox.cli
 import cox.config.findGitRoot
 import cox.memory.projectSlug
 import cox.protocol.StoreException
-import cox.render.ThemeFile
-import cox.render.themeCatalog
 import cox.sandbox.PosixConfinedFiles
 import cox.store.SqliteStore
 import cox.store.TreeRow
@@ -49,9 +47,6 @@ internal suspend fun projectSessions(
     } catch (_: StoreException) {
         emptyList()
     }
-
-/** The theme catalog: the built-ins, then the `.toml` files in `<cox home>/themes`. */
-internal fun themesOf(home: Path): List<Pair<String, ThemeFile>> = themeCatalog(Path(home, "themes"))
 
 /** The header row, which no session id answers; without the ledger's totals it counts the rows listed. */
 private suspend fun header(

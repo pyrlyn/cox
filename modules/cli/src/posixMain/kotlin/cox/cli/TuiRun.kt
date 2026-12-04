@@ -1,9 +1,6 @@
 package cox.cli
 
-import cox.config.ConfigException
 import cox.config.LoadedConfig
-import cox.config.setConfigValue
-import cox.config.userConfigPath
 import cox.core.Router
 import cox.protocol.Event
 import cox.protocol.Level
@@ -17,7 +14,6 @@ import cox.sanitize.scrub
 import cox.session.Opened
 import cox.session.SessionException
 import cox.syntax.TreeSitterHighlights
-import cox.tui.Ask
 import cox.tui.Caps
 import cox.tui.CapsProbe
 import cox.tui.Cell
@@ -43,8 +39,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.io.IOException
-import kotlinx.io.files.Path
 import tessera.terminal.Terminal
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -113,10 +107,11 @@ private suspend fun session(
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
         start.prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
+        val fetcher = TuiFetch(state.cwd, setup.place.home)
         val app =
             CoxApp(state) { cmd ->
                 if (cmd == Cmd.Clear) cleared = true
-                perform(cmd, work, inbox, Where(state.cwd, setup.place.home)) { session.submit(it) }
+                perform(cmd, work, inbox, fetcher) { session.submit(it) }
             }
         withContext(Dispatchers.IO) {
             TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
@@ -131,22 +126,20 @@ private fun perform(
     cmd: Cmd,
     work: CoroutineScope,
     inbox: SendChannel<Msg>,
-    where: Where,
+    fetcher: TuiFetch,
     submit: suspend (Submission) -> Unit,
 ) {
-    val cwd = where.cwd
     when (cmd) {
         is Cmd.Submit -> {
             work.launch { submit(cmd.submission) }
         }
 
         is Cmd.Fetch -> {
-            // The status line command is not run yet; its row stays blank, as a command that printed nothing.
-            if (cmd.ask == Ask.GitDiff) work.launch { inbox.send(Msg.Diff(gitDiff(cwd))) }
+            fetcher.fetch(cmd.ask, work, inbox)
         }
 
         is Cmd.PersistConfig -> {
-            work.launch { persisted(where.home, cmd)?.let { inbox.send(Msg.Session(Event.Notice(Level.WARN, it))) } }
+            fetcher.persist(cmd, work, inbox)
         }
 
         is Cmd.Fork, is Cmd.Handoff -> {
@@ -157,26 +150,6 @@ private fun perform(
         else -> {}
     }
 }
-
-/** The session's folder and the cox home, where a command's effects land. */
-private class Where(
-    val cwd: String,
-    val home: Path,
-)
-
-/** A `/theme` choice written to the user's config as `cox config set` writes it; what went wrong, if anything. */
-private fun persisted(
-    home: Path,
-    cmd: Cmd.PersistConfig,
-): String? =
-    try {
-        setConfigValue(userConfigPath(home), cmd.key, cmd.value)
-        null
-    } catch (e: ConfigException) {
-        "could not keep ${cmd.key}: ${e.message}"
-    } catch (e: IOException) {
-        "could not keep ${cmd.key}: ${e.message}"
-    }
 
 private suspend fun pollGit(
     cwd: String,

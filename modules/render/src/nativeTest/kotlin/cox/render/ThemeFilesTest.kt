@@ -59,6 +59,10 @@ class ThemeFilesTest {
             writeBytes(Path(home, "notes.txt"), "not a theme".encodeToByteArray())
             val found = themeCatalog(home)
             assertEquals(BuiltInThemes.NAMES + "nord", found.map { it.first })
+            // The broken file is left out with a warning that names it, and nothing else is warned about.
+            val warnings = readThemeCatalog(home).warnings
+            assertEquals(1, warnings.size, warnings.toString())
+            assertTrue("broken.toml" in warnings.single(), warnings.single())
             assertEquals(
                 Color.Rgb(0x88, 0xc0, 0xd0),
                 found
