@@ -54,7 +54,7 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | Milestone | Need | Candidate | Notes |
 |---|---|---|---|
 | K1 | Files (rollouts, scenario fixtures) | `kotlin-kit:fs` | Crash-safe writes over POSIX and Win32 through cinterop, no third-party dependency. Alternative: `kotlinx-io` 0.9.3 |
-| K2 | HTTP | `kotlin-kit:http` with `kotlin-kit:http-ktor` | Brings the Ktor client 3.6.2 (Darwin, Curl and WinHttp engines) and with it `kotlinx-io`; the Curl engine needs libcurl on Linux. **Not added in K2 and waiting for approval**: the wires are built and tested against the `HttpTransport` seam ([k2-providers.md](k2-providers.md)), and one class implementing it is all that is missing for a real call. SSE needs no library: the parser is in `:provider` |
+| K2 | HTTP | `pyrlyn-kit:http` with `pyrlyn-kit:http-ktor` | **Approved by Ivan on 2026-12-04 and added**: `KitTransport` in `:provider` (native targets) implements the `HttpTransport` seam over it. Brings the Ktor client 3.6.0 (Darwin, Curl and WinHttp engines) and with it `kotlinx-io`. The kit's `loopback` test server serves the recorded streams in the tests. SSE needs no library: the parser is in `:provider` |
 | K2 | Credentials | An environment lookup and the OS keyring (Keychain, Secret Service, Credential Manager) | `Credentials` takes both as functions. The environment is a few lines of platform code; the keyring is cinterop per OS or a library, decided with the HTTP engine |
 | K3 | Child processes, PTY, the bash parser, diffs, SHA-256, search, display width | section 2, rows 5 to 8 | Approved on 2026-12-04. The search (`:search`) is written here on `:glob` and `kotlin.text.Regex` because no Kotlin Multiplatform port of `ignore`, `grep-searcher` or `nucleo` exists; the process runner is written in `:sandbox` over `platform.posix` and a small C helper |
 | K4 | SQLite with FTS5 | `kotlin-kit:db` with `db-room` (macOS, Linux) and `db-native` (Windows) | `db-room` brings `androidx.sqlite` with bundled SQLite; `db-native` builds SQLite with Conan for `mingwX64`. FTS5 support has to be confirmed in both before K4 starts |
@@ -77,16 +77,24 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | A second WebAssembly engine or terminal toolkit | kwa and tessera are required |
 | Kotest, MockK | `kotlin.test`, scripted providers and hand-written fakes are enough |
 
-## 5. Open question: how the pyrlyn builds are consumed
+## 5. How the pyrlyn builds are consumed
 
-tessera, kwa and the packages in `pyrlyn/packages` are not published anywhere; `pyrlyn/packages` is consumed as a
-Gradle included build found in a `packages/` directory above the project. For cox that means CI has to check
-those repositories out too. Options:
+Decided by Ivan on 2026-12-04: option 1 below, included builds with pins. tessera, kwa and the packages in
+`pyrlyn/packages` are not published anywhere, so Gradle builds them from source:
 
-1. Included builds found above the project, as the other pyrlyn builds do, with CI checking each repository out
-   at a commit recorded in one file of this repository. No new infrastructure; reproducible through the pins.
+- `data/shared-builds.json` pins each repository by full commit id and lists the Gradle builds inside it that cox
+  includes.
+- `settings.gradle.kts` runs `scripts/shared_builds.py fetch`, which checks each repository out at its pin under
+  `build/shared/<name>` with git (git verifies the commit), and then calls `includeBuild` for each listed build.
+  The same sources are built on every machine and in CI; a checkout with local changes is never overwritten.
+- A module depends on `pyrlyn.kit:<module>` through `gradle/libs.versions.toml` (no version: the pin is the
+  version), and Gradle substitutes the included project.
+- To move a pin, change the commit in `data/shared-builds.json`; nothing else names it.
+
+The options that were weighed:
+
+1. Included builds, with each repository checked out at a commit recorded in one file of this repository. No
+   new infrastructure; reproducible through the pins. **Chosen.**
 2. Git submodules under `third_party/`, pinned by commit. Self-contained clones; submodule upkeep.
 3. Publishing the libraries (GitHub Packages or Maven Central) and depending on versions. The cleanest for
-   users, and the most work.
-
-Recommendation: option 1 now, option 3 before the first release (K11).
+   users, and the most work; still the plan before the first release (K11).

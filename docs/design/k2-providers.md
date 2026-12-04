@@ -144,8 +144,10 @@ The fixtures are copied from the archive by `mise run fixtures:import`, never ed
 
 ## Not in K2
 
-- **The HTTP engine**, the keyring and the environment lookup: they need an approved library and platform code
-  ([#120](https://github.com/pyrlyn/cox/issues/120)).
+- **The keyring and the environment lookup**: platform code per OS
+  ([#120](https://github.com/pyrlyn/cox/issues/120)). The HTTP engine came after K2: `KitTransport` in
+  `:provider` (native targets) implements `HttpTransport` over `pyrlyn.kit:http-ktor`; every Anthropic cassette,
+  served by a local server through the platform engine, gives the same events as the replay.
 - **Wiring**: choosing a wire from a section's `api`, building a provider from config. It is session assembly
   (`:session`, K5).
 - **The cassette store** by request hash, and `cox record` ([#121](https://github.com/pyrlyn/cox/issues/121)).

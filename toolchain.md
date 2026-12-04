@@ -16,6 +16,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
 | Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
 | uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |
+| git | System package (any recent version) | `scripts/shared_builds.py` checks the pinned pyrlyn builds out with it | https://github.com/git/git |
 
 ## Packages
 
@@ -36,6 +37,17 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`; native targets only |
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
+
+### Builds included from source
+
+The pyrlyn libraries are not published, so `settings.gradle.kts` has `scripts/shared_builds.py` check each
+repository out at the commit pinned in `data/shared-builds.json` under `build/shared/`, and includes the builds
+listed there (`docs/design/dependencies.md`, section 5). The commit is the version.
+
+| Package | Where | Source | Why here |
+| --- | --- | --- | --- |
+| `pyrlyn.kit:http`, `pyrlyn.kit:http-ktor` (`pyrlyn/packages` 97f3980) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The HTTP client behind `KitTransport`; brings the Ktor client 3.6.0 with its Darwin, Curl and WinHttp engines; native targets only |
+| `pyrlyn.kit:loopback` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | A local HTTP/1.1 server that serves the recorded streams to the real engine; test only |
 
 ### C sources fetched at build time
 
