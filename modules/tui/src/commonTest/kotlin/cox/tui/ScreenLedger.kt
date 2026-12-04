@@ -108,6 +108,17 @@ object ScreenLedger {
                     "unit/cox_tui__view__tests__queue_renders_above_composer.snap",
                 ) +
                 drawn(
+                    "AgentsTest.agentsOverlayListsOneRowPerCard",
+                    "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
+                ) +
+                drawn(
+                    "OverlayScreensTest",
+                    "it/it__agents__agents_overlay_list.snap",
+                    "it/it__agents__agents_overlay_rollout.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
+                ) +
+                drawn(
                     "DiffViewTest",
                     "it/it__diff__side_by_side_at_140_columns.snap",
                     *screens("diff_view_side_by_side_on_a_wide_terminal"),
@@ -160,6 +171,12 @@ object ScreenLedger {
                     "it/it__sanitize__sanitize_frame_shows_markers_when_verbose.snap",
                     "unit/cox_tui__view__tests__help_overlay_snapshot.snap",
                     "unit/cox_tui__view__tests__placeholder_hints_follow_context.snap",
+                ) +
+                corrected(
+                    "OverlayScreensTest.contextOverlayInEachTheme",
+                    "unit/cox_tui__view__tests__context_overlay_dark.snap",
+                    "unit/cox_tui__view__tests__context_overlay_light.snap",
+                    "unit/cox_tui__view__tests__context_overlay_no_color.snap",
                 ) +
                 corrected(
                     "DiffViewTest",
@@ -222,9 +239,6 @@ object ScreenLedger {
     /** The modal, picker and overlay slices draw these. */
     val notDrawnYet: Set<String> =
         setOf(
-            "it/it__agents__agents_overlay_list.snap",
-            "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
-            "it/it__agents__agents_overlay_rollout.snap",
             "it/it__frames__composer_at_mention_open.snap",
             "it/it__frames__composer_slash_palette.snap",
             "screens/screenshots__screen_file_picker_on_at_mention.snap",
@@ -232,11 +246,6 @@ object ScreenLedger {
             "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
             "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
             "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
-            "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
-            "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
-            "unit/cox_tui__view__tests__context_overlay_dark.snap",
-            "unit/cox_tui__view__tests__context_overlay_light.snap",
-            "unit/cox_tui__view__tests__context_overlay_no_color.snap",
         )
 
     /** The entry for [path], or `null` when the ledger does not place it. */

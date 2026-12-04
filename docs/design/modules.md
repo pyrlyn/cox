@@ -107,13 +107,15 @@ names are working names and may change in that milestone's design doc.
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
-  on tessera since K6c. See [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c, K6m): terminal capabilities and escapes, the keymap and its files, slash commands, the
+  on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
+  [k6-tui.md](k6-tui.md#render-k6r).
+- `:tui` (K6t, K6c, K6m, K6o): terminal capabilities and escapes, the keymap and its files, slash commands, the
   composer and vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]`
   settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
   it is not built yet. The `Ctrl+G` diff view and the rewind timeline since K6v, the approval and question modals
-  since K6m; pickers and overlays come with the next slices. See
+  since K6m, and since K6o the agents, rollout and context overlays, the theme editor and the user's theme files.
+  Pickers come with the next slices. See
   [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
 
 Every other row is filled by its milestone.
