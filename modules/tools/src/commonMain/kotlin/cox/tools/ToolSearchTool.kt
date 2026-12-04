@@ -8,6 +8,10 @@ import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
 import cox.protocol.debugQuote
+import cox.protocol.denied
+import cox.protocol.field
+import cox.protocol.strField
+import cox.protocol.stringOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

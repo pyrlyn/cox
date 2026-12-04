@@ -2,6 +2,7 @@ package cox.tools
 
 import cox.protocol.ToolError
 import cox.protocol.ToolException
+import cox.protocol.denied
 
 /** How many of the most similar lines a missed `old` is answered with. */
 private const val CLOSEST_LINES = 3

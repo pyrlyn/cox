@@ -10,6 +10,8 @@ import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
+import cox.protocol.strField
+import cox.protocol.stringOrNull
 import cox.sandbox.ConfinedFiles
 import cox.search.Grep
 import cox.search.GrepLine

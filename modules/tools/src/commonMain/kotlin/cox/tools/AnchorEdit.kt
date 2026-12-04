@@ -1,5 +1,7 @@
 package cox.tools
 
+import cox.protocol.denied
+
 // Lines of context around a stale line: the one before it and the two after.
 private const val NEIGHBOURS_BEFORE = 1
 private const val NEIGHBOURS_AFTER = 2

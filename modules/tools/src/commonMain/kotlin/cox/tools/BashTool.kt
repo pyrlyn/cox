@@ -14,6 +14,8 @@ import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
 import cox.protocol.Workspace
+import cox.protocol.denied
+import cox.protocol.stringOrNull
 import cox.sandbox.CommandRun
 import cox.sandbox.CommandRunner
 import cox.sandbox.Sandbox

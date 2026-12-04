@@ -1,5 +1,6 @@
 package cox.tools
 
+import cox.protocol.denied
 import cox.syntax.Def
 import cox.syntax.Outlines
 import cox.syntax.findSymbol

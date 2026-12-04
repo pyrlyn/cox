@@ -2,6 +2,7 @@ package cox.patch
 
 import cox.protocol.ToolError
 import cox.protocol.ToolException
+import cox.protocol.denied
 
 /** What staging did to one file; [code] is the single letter used in a per-file summary. */
 public enum class ChangeStatus(
@@ -83,8 +84,6 @@ internal class PatchStager(
     }
 
     private fun require(path: String): String = read(path) ?: throw ToolException(ToolError.NotFound)
-
-    private fun denied(why: String): ToolException = ToolException(ToolError.Denied(why))
 }
 
 /** Applies every hunk of an update to one file's [content]. */
