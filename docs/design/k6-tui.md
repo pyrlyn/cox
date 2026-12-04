@@ -271,10 +271,9 @@ status row (`BYTES_NOT_CELLS`).
 
 ### Differences from the archive
 
-- The hint line leaves `Ctrl+E theme edit` off every modal; the theme picker slice brings it back over its own
-  picker, as the archive showed it only there.
-- None in the view itself. K6c's wheel scrolled the view past its last line, which the archive's did not; that is
-  fixed (a test first).
+- None in the view or the timeline themselves. Two K6c gaps their failing tests showed are fixed: the hint
+  line advertised `Ctrl+E theme edit` over every modal (the archive only over the theme picker, which the theme
+  picker slice brings back), and the wheel scrolled the view past its last line.
 - The rewind rows are drawn by K6c's picker band (`▸` on the selected row); the picker slice's drawing replaces it.
 - The archive opened the full-screen view only for `Ctrl+G`; a tool's patch is drawn in its card and in the approval
   modal through the same `diffLines`, so no second full-screen entry point was added.
