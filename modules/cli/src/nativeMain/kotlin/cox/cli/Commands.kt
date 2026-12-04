@@ -38,6 +38,7 @@ internal fun coxCommand(): Command =
         statsCommand()
         configCommand()
         appServerCommand()
+        subcommand(ACP) { doc("Agent Client Protocol server on stdio.") }
     }
 
 private fun CommandBuilder.globalFlags() {
