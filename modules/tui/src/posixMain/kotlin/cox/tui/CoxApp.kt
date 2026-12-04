@@ -7,7 +7,7 @@ import tessera.terminal.MouseAction
 /**
  * The UI the loop runs: input and the session's events go through [update], the terminal's own effects go back to
  * the loop, and everything else a [Cmd] asks for (a submission, a fetch, a new session) goes to [commands], so the
- * session's I/O stays outside the state.
+ * session's I/O stays outside the state. [Cmd.Clear] goes to [commands] and ends the loop.
  */
 public class CoxApp(
     private val state: State,
@@ -15,7 +15,9 @@ public class CoxApp(
 ) : LoopApp<Msg> {
     override fun update(input: LoopInput<Msg>): List<TerminalEffect> {
         val msg = message(input) ?: return emptyList()
-        return update(state, msg).mapNotNull { cmd -> effect(cmd).also { if (it == null) commands(cmd) } }
+        return update(state, msg).mapNotNull { cmd ->
+            effect(cmd).also { if (it == null || cmd == Cmd.Clear) commands(cmd) }
+        }
     }
 
     override fun takeFinished(width: Int): List<Buffer> {
@@ -65,9 +67,14 @@ public class CoxApp(
     private fun effect(cmd: Cmd): TerminalEffect? =
         when (cmd) {
             is Cmd.Copy -> TerminalEffect.Copy(cmd.text)
+
             is Cmd.ShowProgress -> TerminalEffect.ShowProgress(cmd.progress)
+
             is Cmd.Notify -> TerminalEffect.Notify(cmd.title, cmd.body)
-            Cmd.Quit -> TerminalEffect.Quit
+
+            // `/clear` leaves the loop too: the runtime opens the next session and a fresh state.
+            Cmd.Quit, Cmd.Clear -> TerminalEffect.Quit
+
             else -> null
         }
 }

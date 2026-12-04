@@ -137,22 +137,11 @@ private suspend fun open(
     place: RunPlace,
     detached: CoroutineScope,
 ): Opened {
-    val environment = place.host.environment
-    val places = place.places()
     // Headless defaults to `never`: nobody is there to answer an ask.
     val config = if (matches.value("approve") == null) loaded.config.never() else loaded.config
-    val spec =
-        SessionSpec(
-            config = config,
-            places = places,
-            answer = matches.value("answer"),
-            resume = resumed(matches, place.home, Path(places.cwd)),
-            standIns = StandIns(provider = double(environment, place.host.cwd)),
-        )
-    // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
-    val credentials = Credentials({ environment[it] }, { null })
+    val resume = resumed(matches, place.home, Path(place.places().cwd))
     // Headless: no login prompt, so a server that wants one is a warning and the run goes on.
-    return openSession(spec, hostMachine(), credentials, detached, place.mcpHost())
+    return place.open(config, matches.value("answer"), resume, detached)
 }
 
 private suspend fun turn(
@@ -205,7 +194,7 @@ private fun hooksTimeoutS(loaded: LoadedConfig): Int =
     ((loaded.tree["hooks"] as? JsonObject)?.get("timeout_s") as? JsonPrimitive)?.intOrNull ?: HOOKS_TIMEOUT_S
 
 /** The session `--continue` or `--resume` names; `null` starts a new one. */
-private suspend fun resumed(
+internal suspend fun resumed(
     matches: Matches,
     home: Path,
     cwd: Path,

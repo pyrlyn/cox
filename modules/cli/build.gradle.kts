@@ -47,6 +47,12 @@ kotlin {
         implementation(project(":acp"))
         implementation(project(":jsonrpc"))
     }
+    // The terminal UI and the terminal it draws on; tessera has no Windows target, so Windows keeps the message.
+    sourceSets.named("posixMain") {
+        dependencies {
+            implementation(project(":tui"))
+        }
+    }
     sourceSets.nativeTest {
         // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.
         kotlin.srcDir(embeddedFixtures("fixtures/cmd", "cox.cli", "CmdFixtures"))

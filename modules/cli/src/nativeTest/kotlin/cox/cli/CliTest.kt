@@ -21,14 +21,13 @@ class CliTest {
         }
 
     @Test
-    fun helpFlagsAndABareCommandPrintTheHelp() =
+    fun helpFlagsPrintTheHelp() =
         withHome { root ->
             val short = help(coxCommand(), emptyList(), Settings(BIN)).removeSuffix("\n")
             val long = help(coxCommand(), emptyList(), Settings(BIN), long = true).removeSuffix("\n")
             for ((arguments, expected) in listOf(
                 listOf("-h") to short,
                 listOf("--help") to long,
-                emptyList<String>() to short,
             )) {
                 val ran = Scratch(root).cox(arguments)
                 assertEquals(EXIT_OK, ran.exit, "$arguments")
@@ -50,11 +49,16 @@ class CliTest {
         }
 
     @Test
-    fun aPromptWaitsForTheTerminalUi() =
+    fun aBareCoxWithoutATerminalSaysWhatToUseInstead() =
         withHome { root ->
-            val ran = Scratch(root).cox("hello")
-            assertEquals(EXIT_FAILURE, ran.exit)
-            assertTrue(ran.err.single().startsWith("Error: the interactive terminal UI is not built yet"), "${ran.err}")
+            // A bare `cox` opens the terminal UI. A test has no terminal on stdin, and Windows has no terminal UI
+            // yet; either way the line points at `cox run -p`.
+            for (arguments in listOf(emptyList(), listOf("hello"))) {
+                val ran = Scratch(root).cox(arguments)
+                assertEquals(EXIT_FAILURE, ran.exit)
+                assertTrue(ran.err.single().startsWith("Error: the interactive terminal UI "), "${ran.err}")
+                assertTrue(ran.err.single().endsWith("use `cox run -p`"), "${ran.err}")
+            }
         }
 
     /** Ported from `config_every_flag_has_a_config_key`. */

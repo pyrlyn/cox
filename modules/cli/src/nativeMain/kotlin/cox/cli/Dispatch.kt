@@ -146,22 +146,11 @@ private suspend fun run(
             appServer(line.home, host)
         }
 
-        // The terminal UI is K6; until then a bare `cox` shows what it can do.
+        // A bare `cox`, with or without a first prompt: the terminal UI on a session built like `cox run`'s.
         else -> {
-            bare(root, host)
+            interactive(root, loaded, RunPlace(line.cwd, line.home, host))
         }
     }
-}
-
-private fun bare(
-    root: Matches,
-    host: Host,
-): Int {
-    if (root.value("prompt") != null || root.flag("continue") || root.value("resume") != null) {
-        return fail("the interactive terminal UI is not built yet; use `cox run -p`", host.console)
-    }
-    host.printExit(Parsed.Exit(help(coxCommand(), emptyList(), host.settings), stderr = false, code = EXIT_OK))
-    return EXIT_OK
 }
 
 private suspend fun sessions(
