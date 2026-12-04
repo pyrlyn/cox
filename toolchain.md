@@ -65,6 +65,7 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks and the `:serve` singleton; scratch directories in the `:serve` tests; the whole-file replace of a theme the editor saves in `:render` and of a session's presence record in `:session`; native targets only |
 | `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:tui` reads `keybindings.toml` with `toml`; `:render` reads and edits theme files the same way; native targets only |
 | `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
+| `pyrlyn.kwa:runtime` (`pyrlyn/kwa` 0e1977c, `main`) | local | https://github.com/pyrlyn/kwa | The WebAssembly engine of `:plugin-host`: decode, validate, the interpreter, host functions and WASI preview 1; macOS and Linux only |
 | `io.github.pyrlyn:tessera-widgets` (`pyrlyn/tessera` 20122b2, branch `cox-k6`) | local | https://github.com/pyrlyn/tessera | The terminal UI of `:tui`: the inline screen, input with the kitty keyboard protocol, and the headless terminal its tests read; macOS and Linux only |
 
 ### C sources fetched at build time
