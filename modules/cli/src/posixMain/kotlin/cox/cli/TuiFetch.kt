@@ -29,8 +29,7 @@ internal class TuiFetch(
     private val rollouts: suspend (SessionId) -> List<Event>,
 ) {
     /**
-     * Answers [ask] through [inbox]. The status line command is not run yet, so its row stays blank, as a command that
-     * printed nothing.
+     * Answers [ask] through [inbox]. The status line's ask goes to its own script, not here.
      */
     fun fetch(
         ask: Ask,
