@@ -50,7 +50,13 @@ public object Skills {
         discoverIn(
             kind = "skill",
             dirs = dirs,
-            paths = { dir -> Disk.list(dir).map { Path(it, FILE) }.filter(Disk::isFile) },
+            paths = { dir ->
+                Disk
+                    .list(dir)
+                    .filter(Disk::isDirectory)
+                    .map { Path(it, FILE) }
+                    .filter(Disk::isFile)
+            },
             name = Skill::name,
         ) { parseFile(it, headers) }
 
