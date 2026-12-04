@@ -67,7 +67,7 @@ public data class SessionSetup(
  * brings back a session that sends the same request the live one would have.
  */
 public class Session private constructor(
-    private val live: Live,
+    internal val live: Live,
 ) {
     private val turns = Mutex()
 
