@@ -1,5 +1,6 @@
 package cox.session
 
+import cox.core.ExecPath
 import cox.core.Session
 import cox.core.SessionSetup
 import cox.core.notice
@@ -7,6 +8,7 @@ import cox.memory.memoryHome
 import cox.protocol.Config
 import cox.protocol.Level
 import cox.protocol.Provider
+import cox.protocol.SandboxMode
 import cox.protocol.SessionId
 import cox.provider.Credentials
 import cox.sandbox.backend
@@ -112,6 +114,10 @@ public suspend fun openSession(
         val session = spec.resume?.let { Session.resume(setup, it) } ?: Session.open(setup)
         val held = lock ?: claim(store, session.id, spec.surface)
         approval?.notice?.let { session.notice(Level.SECURITY, it) }
+        // The surface keeps this line up while commands run with the sandbox off.
+        if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
+            session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
+        }
         return Opened(session, config, store, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.

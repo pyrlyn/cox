@@ -1,9 +1,11 @@
 package cox.session
 
+import cox.core.ExecPath
 import cox.protocol.ApprovalPolicy
 import cox.protocol.Config
 import cox.protocol.Event
 import cox.protocol.Level
+import cox.protocol.SandboxMode
 import cox.protocol.Submission
 import cox.provider.Credentials
 import cox.provider.testkit.FakeTransport
@@ -106,6 +108,17 @@ class OpenSessionTest {
             assertEquals(ApprovalPolicy.ON_REQUEST, opened.config.permissions.approval)
             assertEquals(Level.SECURITY, (notice as Event.Notice).level)
             assertContains(notice.text, "forced to `on-request` (D7)")
+        }
+
+    @Test
+    fun theSandboxSwitchedOffIsAnnouncedOnOpen() =
+        withHome { home ->
+            val config = Config().let { it.copy(sandbox = it.sandbox.copy(mode = SandboxMode.DANGER_FULL_ACCESS)) }
+            val opened = open(spec(home, config), machine(FakeHost.MAC, shell = true))
+            opened.session.events.receive()
+            val banner = opened.session.events.receive()
+            opened.close()
+            assertEquals(Event.Notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS), banner)
         }
 
     @Test
