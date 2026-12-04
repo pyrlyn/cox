@@ -1,9 +1,6 @@
 package cox.tui
 
-import cox.protocol.Decision
 import cox.protocol.Level
-import cox.protocol.SlashCommand
-import cox.protocol.Submission
 
 /**
  * A key for the [open] modal, which the caller took out of the slot: putting it back keeps it open. Only the keys a
@@ -37,54 +34,6 @@ private fun scrolled(
         key.code == KeyCode.Named.PageUp -> diff.scrolledBy(-PAGE_LINES)
         else -> diff
     }
-
-/** `y` or `Enter` allows once, `s` for the session, `n` or `Esc` denies. */
-private fun approvalKey(
-    state: State,
-    approval: Modal.Approval,
-    key: Key,
-): List<Cmd> {
-    val decision =
-        when {
-            key.char == "y" || key.code == KeyCode.Named.Enter -> Decision.Allow
-            key.char == "s" -> Decision.AllowForSession
-            key.char == "n" || key.code == KeyCode.Named.Esc -> Decision.Deny(DENIED)
-            else -> null
-        }
-    if (decision == null) state.modal = approval
-    return listOfNotNull(decision?.let { Cmd.Submit(Submission.Approve(approval.call.id, it)) })
-}
-
-private const val DENIED = "denied by user"
-
-/**
- * A digit picks that option; `Esc` dismisses, so the tool call fails instead of succeeding with empty text. The
- * think-price question's answer stays in the UI.
- */
-private fun questionKey(
-    state: State,
-    question: Modal.Question,
-    key: Key,
-): List<Cmd> {
-    val picked = key.char?.toIntOrNull()?.let { question.options.getOrNull(it - 1) }
-    val answered = picked != null || key.code == KeyCode.Named.Esc
-    return when {
-        !answered -> emptyList<Cmd>().also { state.modal = question }
-        question.call == state.thinkConsent -> thinkConsentAnswered(state, picked)
-        else -> listOf(Cmd.Submit(Submission.Answer(question.call, picked)))
-    }
-}
-
-/** Yes confirms think for the rest of this architect stretch; anything else leaves architect. */
-private fun thinkConsentAnswered(
-    state: State,
-    answer: String?,
-): List<Cmd> {
-    state.thinkConsent = null
-    val yes = answer?.trim()?.lowercase() in setOf("y", "yes")
-    if (yes) state.thinkConfirmed = true
-    return if (yes) emptyList() else listOf(Cmd.Submit(Submission.Command(SlashCommand("mode", listOf("editor")))))
-}
 
 private fun pickerKey(
     state: State,

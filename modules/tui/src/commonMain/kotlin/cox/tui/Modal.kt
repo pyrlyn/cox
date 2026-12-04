@@ -15,19 +15,28 @@ public sealed interface Modal {
     /** Whether it is drawn over the transcript rather than as a band above the composer. */
     public val overlay: Boolean get() = false
 
-    /** A tool call waiting for the user's decision; [agent] names the subagent asking. */
+    /**
+     * A tool call waiting for the user's decision; [agent] names the subagent asking. [editing] is a bash command as
+     * `e` has rewritten it so far, and [scroll] the first row of a long proposed diff that `PageDown` has reached.
+     */
     public data class Approval(
         public val call: ToolCall,
         public val why: Why,
         public val agent: String? = null,
+        public val editing: String? = null,
+        public val scroll: Int = 0,
     ) : Modal
 
-    /** `ask_user`: blocks the turn until a key answers or dismisses it. */
+    /**
+     * `ask_user`, or an MCP server's elicitation when [agent] is `mcp:<server>`: blocks the call until a key answers
+     * or dismisses it. [input] is the free-text answer typed so far.
+     */
     public data class Question(
         public val call: CallId,
         public val question: String,
         public val options: List<String>,
         public val agent: String? = null,
+        public val input: String = "",
     ) : Modal
 
     /** A list to choose from: files, commands, history, sessions. */

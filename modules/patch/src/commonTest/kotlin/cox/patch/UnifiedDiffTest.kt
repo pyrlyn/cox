@@ -1,4 +1,4 @@
-package cox.tools
+package cox.patch
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,13 +45,5 @@ class UnifiedDiffTest {
         val close = before.replace("\n3\n", "\nthree\n").replace("\n9\n", "\nnine\n")
         val shared = unifiedDiff(before, close, "p", "p").lines().filter { it.startsWith("@@") }
         assertEquals(listOf("@@ -1,12 +1,12 @@"), shared)
-    }
-
-    @Test
-    fun similarityIsTwiceTheSharedCharactersOverTheTotal() {
-        assertEquals(1.0, similarity("", ""))
-        assertEquals(1.0, similarity("abcd", "abcd"))
-        assertEquals(0.0, similarity("ab", "cd"))
-        assertEquals(8.0 / 9, similarity("betaa", "beta"))
     }
 }
