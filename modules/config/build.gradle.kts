@@ -21,6 +21,8 @@ kotlin {
         nativeMain.dependencies {
             implementation(libs.pyrlyn.kit.toml)
             implementation(libs.pyrlyn.kit.toml.aot)
+            // The lock and the temp-file-and-rename that `cox config set` and the allow-rule append write through.
+            implementation(libs.pyrlyn.kit.fs)
             implementation(libs.kotlinx.io.core)
         }
         commonTest.dependencies {
