@@ -2,12 +2,12 @@ package cox.provider.anthropic
 
 import cox.protocol.CallId
 import cox.protocol.ModelId
-import cox.protocol.ProviderError
 import cox.protocol.ProviderEvent
 import cox.protocol.ProviderException
 import cox.protocol.StopReason
 import cox.protocol.Usage
 import cox.provider.StreamMachine
+import cox.provider.VendorErrors
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -61,7 +61,7 @@ public class AnthropicStream : StreamMachine {
             "message_delta" -> messageDelta(frame, body)
 
             // Thrown, as on every wire: an error that arrives before anything else is then tried again.
-            "error" -> throw ProviderException(streamError(body))
+            "error" -> throw ProviderException(VendorErrors.anthropic(body))
 
             // `ping`, `message_stop` and any event added later: a stray frame must never fail the call.
             else -> emptyList()
@@ -178,43 +178,3 @@ private fun refusalDetail(
     frame: Frame,
     details: JsonObject,
 ): String = listOfNotNull(frame.string(details, "category"), frame.string(details, "explanation")).joinToString(": ")
-
-/**
- * The failure an `error` frame reports. Unlike every other frame it is never a parse failure: an error of a type
- * cox does not know, or of no recognisable shape, still ends the call, as a network error.
- */
-private fun streamError(body: JsonElement): ProviderError {
-    val error = (body as? JsonObject)?.get("error") as? JsonObject
-    val type = (error?.get("type") as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val message = error?.get("message")
-    val text = (message as? JsonPrimitive)?.takeIf { it.isString }?.content
-    val readable = message == null || text != null
-    return when {
-        error == null || !readable -> {
-            ProviderError.Network
-        }
-
-        type == "overloaded_error" -> {
-            ProviderError.Overloaded
-        }
-
-        type == "rate_limit_error" -> {
-            ProviderError.RateLimited(retryAfter = null)
-        }
-
-        type == "invalid_request_error" -> {
-            ProviderError.BadRequest(text ?: INVALID_REQUEST)
-        }
-
-        type == "authentication_error" -> {
-            ProviderError.Auth
-        }
-
-        else -> {
-            ProviderError.Network
-        }
-    }
-}
-
-// The API's own default for an `invalid_request_error` that carries no message.
-private const val INVALID_REQUEST = "Invalid request"
