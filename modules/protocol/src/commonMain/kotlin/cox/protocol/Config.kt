@@ -22,6 +22,14 @@ public data class Config(
     public val sandbox: SandboxConfig = SandboxConfig(),
     /** Spending caps. */
     public val budget: BudgetConfig = BudgetConfig(),
+    /** MCP servers and how they are connected. */
+    public val mcp: McpConfig = McpConfig(),
+    /** Named run targets. */
+    public val targets: Map<String, TargetConfig> = emptyMap(),
+    /** The launcher programs of run targets. */
+    public val launchers: LaunchersConfig = LaunchersConfig(),
+    /** What the command line reads of the desktop app's settings. */
+    public val desktop: DesktopConfig = DesktopConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
