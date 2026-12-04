@@ -30,6 +30,8 @@ public data class Config(
     public val launchers: LaunchersConfig = LaunchersConfig(),
     /** What the command line reads of the desktop app's settings. */
     public val desktop: DesktopConfig = DesktopConfig(),
+    /** How the system prompt is filled. */
+    public val context: ContextConfig = ContextConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
@@ -48,6 +50,17 @@ public data class CoreConfig(
     public companion object {
         public const val DEFAULT_MAX_TURNS: Int = 200
         public const val DEFAULT_PARALLEL_TOOLS: Int = 4
+    }
+}
+
+/** The part of `[context]` a session reads when it opens. */
+@Serializable
+public data class ContextConfig(
+    /** The instruction files that fit in this many tokens join the system prompt; the rest drop with a notice. */
+    public val instructionBudgetTokens: Int = DEFAULT_INSTRUCTION_BUDGET_TOKENS,
+) {
+    public companion object {
+        public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000
     }
 }
 
