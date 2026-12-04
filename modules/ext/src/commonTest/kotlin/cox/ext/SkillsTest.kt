@@ -40,6 +40,18 @@ class SkillsTest {
             output = {},
         )
 
+    // A plain file beside the skill folders is no skill and no error: Linux answers a stat below a file with ENOTDIR,
+    // which once broke the whole scan there.
+    @Test
+    fun aFileBesideTheSkillFoldersIsNotASkill() =
+        scratch { root ->
+            write(Path(root, "README.md"), "# My skills\n")
+            skill(root, "greet", "---\n{\"name\": \"greet\", \"description\": \"Say hi\"}\n---\nHi.\n")
+            val found = Skills.discover(listOf(root), JsonHeaders)
+            assertEquals(emptyList(), found.notices)
+            assertEquals(listOf("greet"), found.items.map { it.name })
+        }
+
     @Test
     fun malformedOrMisnamedSkillsAreSkippedWithANotice() =
         scratch { root ->
