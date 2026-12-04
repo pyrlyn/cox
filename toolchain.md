@@ -7,7 +7,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 
 | Program | How to install | Why here | Source |
 | --- | --- | --- | --- |
-| JDK 25 (Temurin) | mise | Runs Gradle and the Kotlin compiler; never shipped | https://github.com/adoptium/temurin-build |
+| JDK 25 (Temurin) | mise | Runs Gradle and the Kotlin compiler, and the provider sidecar (`cox-provider-sidecar.jar`) on the machine that builds it; never shipped | https://github.com/adoptium/temurin-build |
 | Kotlin 2.5.0 | mise pins the version; the Kotlin Gradle plugin downloads the Kotlin/Native compiler into `~/.konan` | Compiles every module to native code | https://github.com/JetBrains/kotlin |
 | Gradle 9.9.3 | The committed wrapper (`./gradlew`); mise holds the pin and regenerates the wrapper | Build and test runner | https://github.com/gradle/gradle |
 | ktlint 1.8.0 | mise | Formatting check in `./gradlew check` | https://github.com/ktlint/ktlint |
@@ -40,6 +40,10 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `app.cash.sqldelight` 2.4.1 (plugin), `sqlite-3-38-dialect` | local | https://github.com/sqldelight/sqldelight | The store's schema (the migrations) and its queries, checked at build time and generated as typed Kotlin |
 | `app.cash.sqldelight:sqlite-driver` 2.4.1 | local | https://github.com/sqldelight/sqldelight | The JDBC SQLite of the JVM test target, with FTS5; test bed only |
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
+| `ai.koog:prompt-executor-anthropic-client`, `ai.koog:prompt-executor-openai-client`, `ai.koog:http-client-ktor` 1.4.0 | local | https://github.com/JetBrains/koog | The provider sidecar's engine: requests, calls and stream parsing (`:provider-sidecar-jvm` only) |
+| `io.ktor:ktor-client-java` 3.3.3 | local | https://github.com/ktorio/ktor | The HTTP engine under Koog in the sidecar, at Koog's Ktor version |
+| `io.github.oshai:kotlin-logging-jvm` 8.0.01 (compile only) | local | https://github.com/oshai/kotlin-logging | Named in Koog's HTTP client factory; Koog brings it at run time |
+| `org.jetbrains.kotlin.jvm` (version follows Kotlin), Gradle `application` | local | https://github.com/JetBrains/kotlin | The `cox.jvm-app` convention: the sidecar's JVM build and its runnable jar |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
 
 ### Builds included from source
@@ -55,7 +59,7 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
 | `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap, stdio MCP servers and the `:serve` workers on piped stdin, stdout and stderr, and the browser opener, and gives `:cli` the process environment; native targets only |
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks and the `:serve` singleton; scratch directories in the `:serve` tests; native targets only |
-| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:render` reads and edits theme files the same way; `:tui` reads `keybindings.toml` with `toml`; native targets only |
+| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:tui` reads `keybindings.toml` with `toml`; `:render` reads and edits theme files the same way; native targets only |
 | `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
 | `io.github.pyrlyn:tessera-widgets` (`pyrlyn/tessera` 20122b2, branch `cox-k6`) | local | https://github.com/pyrlyn/tessera | The terminal UI of `:tui`: the inline screen, input with the kitty keyboard protocol, and the headless terminal its tests read; macOS and Linux only |
 

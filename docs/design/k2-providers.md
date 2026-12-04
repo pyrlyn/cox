@@ -1,5 +1,8 @@
 # K2: providers
 
+Since 2026-12-04 the calls of these wires are made by Koog in the provider sidecar when it is installed; the
+wires below stay as the fallback and as the rules both engines share. See [koog-sidecar.md](koog-sidecar.md).
+
 The third milestone of the [plan](../plan.md#7-milestones): the wires cox speaks to a model over, the layer they
 share, and what cox knows about models. Exit check: **the archive's cassettes replay byte for byte on all
 targets**. Issue: [#105](https://github.com/pyrlyn/cox/issues/105); archive phases P1
