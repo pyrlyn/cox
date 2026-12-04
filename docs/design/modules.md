@@ -68,7 +68,8 @@ names are working names and may change in that milestone's design doc.
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
-  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor` and `cox completions` since K5w; `cox app-server --stdio` since K5.
+  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor` and `cox completions` since K5w; `cox acp` and
+  `cox app-server --stdio` since K5.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
