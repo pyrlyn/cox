@@ -94,8 +94,8 @@ clap 4.6 does. The commands join the tree as they are ported. The kit lacks two 
 
 The config loads before every command, as in the archive, and the global flags are its flag layer. Each long flag
 maps to the config key it overrides (`FLAG_KEYS`); a test checks that every flag has one. An error prints as the
-archive's `anyhow` main printed it: `Error: <message>` on standard error and exit code 1. A bare `cox` prints the
-help until the terminal UI exists (K6); `cox <prompt>` says the UI is not built yet.
+archive's `anyhow` main printed it: `Error: <message>` on standard error and exit code 1. Since K6c a bare `cox`
+and `cox <prompt>` open the terminal UI ([k6-tui.md](k6-tui.md#state-cells-and-frame-k6c)).
 
 ## `:session` and `cox run -p` (K5b)
 
