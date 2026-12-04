@@ -54,8 +54,9 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
 | `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap, stdio MCP servers and the `:serve` workers on piped stdin, stdout and stderr, and the browser opener, and gives `:cli` the process environment; native targets only |
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks and the `:serve` singleton; scratch directories in the `:serve` tests; native targets only |
-| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; native targets only |
+| `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:tui` reads `keybindings.toml` with `toml`; native targets only |
 | `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
+| `io.github.pyrlyn:tessera-widgets` (`pyrlyn/tessera` a7a02e4, branch `inline-viewport-kitty-keyboard`) | local | https://github.com/pyrlyn/tessera | The terminal UI of `:tui`: the inline screen, input with the kitty keyboard protocol, and the headless terminal its tests read; macOS and Linux only |
 
 ### C sources fetched at build time
 
