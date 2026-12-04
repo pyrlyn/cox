@@ -247,10 +247,8 @@ object ScreenLedger {
                 )
         ).toMap()
 
-    /** The modal, picker and overlay slices draw these. */
-    val notDrawnYet: Set<String> =
-        setOf(
-        )
+    /** Empty once the modal, picker and overlay slices met; the exit check (K6x) drops the set. */
+    val notDrawnYet: Set<String> = emptySet()
 
     /** The entry for [path], or `null` when the ledger does not place it. */
     fun entry(path: String): LedgerEntry? =
