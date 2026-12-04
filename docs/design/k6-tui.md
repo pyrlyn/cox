@@ -13,6 +13,7 @@ grows with each pull request of the milestone.
 | K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
 | K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
+| K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6x | All of the above in one tree and the exit check | |
 
@@ -245,6 +246,59 @@ placed. All 22 corrected snapshots differ only in the status row.
   conflicts, and fork and handoff into child sessions.
 - tessera changes worth proposing: a separator style or an ellipsis parameter for `statusLine`, a muted style for
   the spaces after a `railCard` rail, and a wake-up from another thread for `poll()`.
+
+## Modals (K6m)
+
+The approval modal and the question modal, from the archive's `modal.rs` and its tests in `tests/it/approval.rs`
+and `tests/it/question.rs`. No tessera change: the band is `:render` lines painted above the composer, like K6c's.
+
+### Ported
+
+Common code, tested on the JVM and natively:
+
+- The approval modal (`ApprovalModal`, `ApprovalLines`): `y` or `Enter` allows once, `s` allows for the session,
+  `n` or `Esc` denies with "denied by user", each sent as `Submission.Approve`. On a `bash` call `e` opens an edit
+  line with the command; `Enter` sends the changed command as `Decision.Edit` with the input's other fields kept (an
+  unchanged one is a plain allow), `Esc` leaves the line and the call still waits, `Backspace` removes a whole code
+  point. The rows are the archive's: `approve <tool> <subject>?`, an `edit` call's proposed diff, the reason (rule,
+  risk, sandbox denial or policy) and the keys.
+- The proposed diff: an `edit` call's `old` and `new` become a unified diff through `:render`'s `proposedDiff` and
+  print through `diffLines`, the edit card's renderer, even while `Ctrl+O` folds diffs. At most 12 rows show; the
+  rest is a dim `… n more lines` row.
+- The question modal (`QuestionModal`): a digit as the first key picks that option (`1` to `9`), any other
+  character types a free-text answer that `Enter` sends, `Esc` dismisses with no answer so the call fails. The
+  think-price question keeps its answer in the UI as before.
+- An MCP server's elicitation reaches the modal as a question whose source is `mcp:<server>`: it reads `mcp`
+  instead of `ask_user` and names the server first, in the agent colour.
+- Prompts that queue up (`ModalQueue`): an approval or question that arrives while one is open waits in
+  `State.waiting`, and each answer opens the next. `ApprovalDecided` closes only the prompt of its own call, open or
+  waiting, so an interrupt (which the core reports as a denial of every waiting call) clears them all.
+
+POSIX code, tested natively: the band takes the frame's width, so the diff is laid out for the columns it is drawn
+in.
+
+The ledger after K6m: 30 drawn, 27 corrected, 27 deferred, 23 not drawn yet. Of the seven modal snapshots,
+`diff_two_files` and `question_modal_labels_mcp_server` are drawn; the two approval frames, the question frame and
+the two whole-screen shots are corrected, and differ from the archive only in the status row (`BYTES_NOT_CELLS`).
+
+### Differences from the archive
+
+- Several prompts wait in turn. The archive had one slot for them: a second approval or question replaced the
+  first, whose call then waited for an answer nobody could give, and any `ApprovalDecided` closed whatever approval
+  was open, the next one included.
+- `PageDown` and `PageUp` scroll a proposed diff longer than 12 rows, with a dim `… n lines above` row once scrolled.
+  The archive only folded the rest, so the user approved an edit whose end they could not see.
+- The edit line, the typed answer, the rule and the reason's detail pass the sanitizer like every other drawn string.
+- The `Ctrl+E theme edit` hint is left out of every modal's composer hints (the archive's T46.7); K6c's hints
+  showed it over the approval and the question. The theme picker slice shows it over `/theme` again.
+
+### Left for later slices
+
+- The subagent's name on a relayed approval or question (`approval_modal_shows_source_agent`,
+  `ask_user_surface_shows_which_agent_is_asking`): drawn by the same `askedBy` row, deferred to K8 with subagents.
+- The plugin grant and removal dialogs: K7. `ask` and `askNext` are where a K7 grant joins the same queue.
+- Wiring an MCP server's elicitation from `:mcp` into the session's `QuestionAsked` with an `mcp:<server>` source;
+  the modal is ready for it.
 
 ## Highlighting
 
