@@ -33,6 +33,7 @@ internal fun coxCommand(): Command =
                     "no cursor movement (also `COX_PLAIN=1`, `tui.screen_reader`).",
             )
         }
+        runCommand()
         sessionsCommand()
         statsCommand()
         configCommand()

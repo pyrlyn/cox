@@ -1,6 +1,7 @@
 // The `cox` executable: the command surface and nothing else.
 import cox.buildlogic.GenerateBuildInfo
 import cox.buildlogic.SmokeTest
+import cox.buildlogic.embeddedFixtures
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.konan.target.HostManager
@@ -28,6 +29,9 @@ kotlin {
         kotlin.srcDir(generateBuildInfo.map { it.outputDirectory })
         dependencies {
             implementation(project(":store"))
+            // `cox run`: the assembled session, and the one redaction every printed event passes through.
+            implementation(project(":session"))
+            implementation(project(":sanitize"))
         }
     }
     sourceSets.nativeMain.dependencies {
@@ -35,6 +39,13 @@ kotlin {
         implementation(libs.pyrlyn.kit.cli)
         implementation(libs.pyrlyn.kit.process)
         implementation(project(":config"))
+        // `COX_PROVIDER=scripted`: the archive's end-to-end double, wired here because :session may not depend on it.
+        implementation(project(":provider-testkit"))
+    }
+    sourceSets.nativeTest {
+        // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.
+        kotlin.srcDir(embeddedFixtures("fixtures/cmd", "cox.cli", "CmdFixtures"))
+        kotlin.srcDir(embeddedFixtures("fixtures/scenarios", "cox.cli", "ScenarioFixtures"))
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutines.test)

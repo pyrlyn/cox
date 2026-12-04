@@ -22,6 +22,8 @@ internal class Host(
     val settings: Settings = Settings(BIN),
     /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
     val printExit: (Parsed.Exit) -> Unit = { exit -> printPlain(exit, console) },
+    /** The next line of standard input, `null` at its end; a test's is empty unless it says otherwise. */
+    val stdin: suspend () -> String? = { null },
 )
 
 /** One parsed line: the deepest level (where every global is visible), the root, and where it runs. */
@@ -81,6 +83,10 @@ private suspend fun run(
     }
     val command = root.subcommand
     return when (command?.name) {
+        RUN -> {
+            runHeadless(command.matches, loaded, RunPlace(line.cwd, line.home, host))
+        }
+
         "sessions" -> {
             sessions(command.matches, line, host.console)
         }

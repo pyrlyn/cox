@@ -3,6 +3,13 @@ package cox.cli
 import cli.terminalSettings
 import cli.write
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -22,6 +29,15 @@ private object StdConsole : Console {
     }
 }
 
+// A blocked read cannot be cancelled, so stdin is read on a thread of its own that nothing waits for: the process
+// exits with it still blocked.
+@OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
+private val stdinLines: ReceiveChannel<String> by lazy {
+    GlobalScope.produce(Dispatchers.IO) {
+        while (true) send(readlnOrNull() ?: break)
+    }
+}
+
 public fun main(arguments: Array<String>) {
     val host =
         Host(
@@ -30,6 +46,7 @@ public fun main(arguments: Array<String>) {
             cwd = SystemFileSystem.resolve(Path(".")),
             settings = terminalSettings(BIN),
             printExit = { it.write() },
+            stdin = { stdinLines.receiveCatching().getOrNull() },
         )
     exitProcess(runBlocking { runCli(arguments.toList(), host) })
 }

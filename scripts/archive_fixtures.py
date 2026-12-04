@@ -154,11 +154,16 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
 
 # Golden corpora copied whole, because a case is a directory tree: (directory in the archive, directory here).
 # fixtures/v4a holds, per case, a patch, the tree before it and the tree it must produce; fixtures/outline the
-# source files whose outlines `read` is held to.
+# source files whose outlines `read` is held to; fixtures/cmd the archive's trycmd cases of `cox run -p`, each a
+# TOML file and, for a case that runs in a copied folder, the folder before (`.in`) and after (`.out`) the run.
 TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("fixtures/v4a"), Path("fixtures/v4a")),
     (Path("fixtures/outline"), Path("fixtures/outline")),
+    (Path("crates/cox/tests/cmd"), Path("fixtures/cmd")),
 )
+
+# How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.
+CMD_SCENARIO_PREFIX = "../../../cox-core/tests/scenarios/"
 
 
 def to_json(toml_text: str) -> str:

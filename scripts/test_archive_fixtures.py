@@ -6,6 +6,7 @@ import json
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -202,6 +203,18 @@ class ListsTest(unittest.TestCase):
 
     def test_every_snapshot_has_a_scenario(self) -> None:
         self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
+
+    def test_every_cmd_case_names_a_scenario_cox_carries(self) -> None:
+        cases = sorted((archive_fixtures.ROOT / "fixtures/cmd").glob("*.toml"))
+        self.assertTrue(cases)
+        for case in cases:
+            scenario = tomllib.loads(case.read_text(encoding="utf-8"))["env"]["add"]["COX_SCENARIO"]
+            if scenario.startswith(archive_fixtures.CMD_SCENARIO_PREFIX):
+                name = scenario.removeprefix(archive_fixtures.CMD_SCENARIO_PREFIX).removesuffix(".toml")
+                self.assertIn(name, archive_fixtures.SCENARIO_NAMES, case.name)
+            else:
+                # A case that runs in a copied folder finds its scenario in that folder.
+                self.assertTrue((case.with_suffix(".in") / scenario).is_file(), case.name)
 
 
 if __name__ == "__main__":

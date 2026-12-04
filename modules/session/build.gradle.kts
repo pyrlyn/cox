@@ -1,0 +1,31 @@
+// Session assembly as a library: the provider a config names, the built-in tools over this machine's files, shell
+// and sandbox, the store, checkpoints and memory, put together into one `cox.core.Session`. Every surface that opens
+// a session (`cox run`, then ACP and the app server) goes through here, so they all get the same session.
+plugins {
+    id("cox.module")
+}
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":protocol"))
+            api(project(":core"))
+            api(project(":store"))
+            api(project(":sandbox"))
+            api(project(":provider"))
+            implementation(project(":models"))
+            implementation(project(":provider-anthropic"))
+            implementation(project(":provider-openai"))
+            implementation(project(":tools"))
+            implementation(project(":memory"))
+            // The parse tree behind `read`'s outlines and the shell risk classifier; the session picks the parser.
+            api(project(":syntax"))
+        }
+        commonTest.dependencies {
+            implementation(project(":provider-testkit"))
+            implementation(project(":sandbox-testkit"))
+            implementation(project(":store-testkit"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
