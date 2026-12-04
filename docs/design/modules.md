@@ -80,7 +80,9 @@ names are working names and may change in that milestone's design doc.
   matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
   confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
   See [k3-tools.md](k3-tools.md). Since K6r `:patch` also holds the line diff and its unified hunks, and `:syntax` the
-  highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`.
+  highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`. Since K6p `:glob`
+  holds `Utf8Order`, the one UTF-8 string order the sandbox's listings, the search and the pickers sort by, and
+  `:search` the picker's rank and the `@` picker's workspace walk.
 - `:store` and `:store-testkit` (K4): the SQLite store (sessions and rollouts, the usage ledger, the tool-output
   archive, full-text search, checkpoint rows, memory entries, session locks, the change feed) and the scratch store
   the tests run against. See [k4-storage.md](k4-storage.md).
@@ -103,12 +105,13 @@ names are working names and may change in that milestone's design doc.
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c. See [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c): terminal capabilities and escapes, the keymap and its files, slash commands, the composer and
+- `:tui` (K6t, K6c, K6p): terminal capabilities and escapes, the keymap and its files, slash commands, the composer and
   vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]` settings
   (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
-  (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
-  it is not built yet. Modals, pickers and overlays come with the next slices. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
+  (POSIX). Since K6p the pickers rank through `:search`. `cox` without `run` opens it on a session, and on Windows
+  says it is not built yet; `cox sessions` shares its tree prefix, so `:cli` depends on it from common code. Modals
+  and overlays come with the next slices. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and
+  [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
 

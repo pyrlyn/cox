@@ -13,6 +13,7 @@ grows with each pull request of the milestone.
 | K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
 | K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
+| K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | this slice |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6x | All of the above in one tree and the exit check | |
 
@@ -245,6 +246,53 @@ placed. All 22 corrected snapshots differ only in the status row.
   conflicts, and fork and handoff into child sessions.
 - tessera changes worth proposing: a separator style or an ellipsis parameter for `statusLine`, a muted style for
   the spaces after a `railCard` rail, and a wake-up from another thread for `poll()`.
+
+## Pickers (K6p)
+
+### Ported
+
+- `picker.rs` except the `/plugin new` language list (K7), `@agent` rows (K8) and the rewind rows (the diff view
+  slice): the kinds `@`, `/`, `Ctrl+R`, `/resume`, `Tab` on a `git` line and `/theme`, at most eight rows, the keys
+  (`Esc`; `Backspace` past the query closes; `Up` and `Down`; `Enter` or `Tab` chooses; a character without `Ctrl`
+  types), the rows and their drawing, `treePrefix`, `sessionEntry` and `projectHeader`. Its tests are ported, with
+  the archive's picker flows (`@` with `Tab`, the `/` palette, `Tab` on a mention, the shell completion tests) and
+  the `/theme` picker tests that do not need the editor.
+- The rank: nucleo with the path config, smart case, the query split into atoms, best score first and equal scores
+  in UTF-8 order. `:search` already had nucleo's scorer for `glob` (`FuzzyQuery`), so the picker ranks through it
+  (`rankRows`) rather than through tessera's `FuzzyMatch`, which is a different algorithm (prefix, then substring,
+  then subsequence bands, with ties in input order). The comparator is `Utf8Order`, moved from `:sandbox` to
+  `:glob`, where the glob matcher already had its own copy for class ranges.
+- `/theme`: the catalog's names (the built-ins, then `<cox home>/themes/*.toml`, read by `:render`'s
+  `themeCatalog`), every move previews the row, `Esc` puts back what was drawn, `Enter` keeps the row through
+  `Cmd.PersistConfig`, which `:cli` writes as `cox config set` does. `/theme <name>` applies and keeps a listed name.
+  `Ctrl+E` is taken over `/theme` only, and only its hint row offers it.
+- In `:cli`, as the archive did when a session opens: the `@` rows (`workspaceFiles` in `:tools`, the walk `glob`
+  takes through the confined file access, relative and sorted), the branches `git for-each-ref` lists, this
+  project's sessions (the store's tree under the git root, with the project's totals as the header row) and the
+  theme catalog. `cox sessions` now uses `:tui`'s `treePrefix` instead of its own copy.
+- The ledger: `PickerScreensTest` draws four picker snapshots exactly and three corrected (below). On this branch
+  that leaves 32 drawn, 25 corrected, 27 deferred and 23 not drawn yet.
+
+### Differences from the archive
+
+- The scorer is `:search`'s port of nucleo: letters with diacritics are not folded to their base letter (nucleo's
+  `Normalization::Smart` was on), and a grapheme cluster is approximated as `:search` describes. Every archive
+  picker test and snapshot ranks the same.
+- The three whole-screen shots (`file_picker_on_at_mention`, `slash_command_palette`,
+  `theme_picker_over_the_built_ins`) are corrected for the status row the archive fitted by bytes; the other four
+  are drawn exactly.
+- `syntax: ` rows apply only the two highlighting themes `:render` has, since `.tmTheme` files are not read (K6r),
+  so the runtime offers no such row.
+- The query row is sanitized like the rows.
+- `Ctrl+E` over `/theme` says the editor is not built yet; the overlays slice's `openThemeEditor` takes its place
+  when the slices meet.
+
+### Left for later slices
+
+- K6x: `Ctrl+E` on `/theme` calls the theme editor with `themePrev` as what to restore, and a saved theme joins
+  `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are the same fields the overlays slice adds.
+- `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
+- `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
 
 ## Highlighting
 
