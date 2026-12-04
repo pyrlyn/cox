@@ -1,5 +1,9 @@
 package cox.mcp
 
+import cox.jsonrpc.RequestHandler
+import cox.jsonrpc.RpcError
+import cox.jsonrpc.RpcException
+import cox.jsonrpc.RpcTransport
 import cox.protocol.Archive
 import cox.protocol.CallId
 import cox.protocol.SessionId
@@ -41,9 +45,9 @@ public class ToolServer(
     private val info: Implementation = Implementation.COX,
 ) {
     /** Serves on [transport] until the client hangs up; the transport is closed on the way out. */
-    public suspend fun serve(transport: McpTransport) {
+    public suspend fun serve(transport: RpcTransport) {
         try {
-            coroutineScope { Peer(transport, this, Handler()).also { it.start() }.reader.join() }
+            coroutineScope { mcpPeer(transport, this, Handler()).also { it.start() }.reader.join() }
         } finally {
             withContext(NonCancellable) { transport.close() }
         }

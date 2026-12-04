@@ -1,5 +1,9 @@
 package cox.mcp
 
+import cox.jsonrpc.ClosedException
+import cox.jsonrpc.LineTransport
+import cox.jsonrpc.Pipe
+import cox.jsonrpc.RpcTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -22,7 +26,7 @@ public class ChildLauncher : Launcher {
         command: String,
         args: List<String>,
         env: Map<String, String>,
-    ): McpTransport {
+    ): RpcTransport {
         val spawn = Command(command, args)
         // The child gets exactly `env`: nothing of cox's own environment, API keys above all, leaks past the allowlist.
         envVars().map { it.first }.filter { it !in env }.forEach { spawn.envRemove(it) }

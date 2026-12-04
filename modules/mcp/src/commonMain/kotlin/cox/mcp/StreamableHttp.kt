@@ -1,5 +1,7 @@
 package cox.mcp
 
+import cox.jsonrpc.ClosedException
+import cox.jsonrpc.RpcTransport
 import cox.protocol.ProviderException
 import cox.provider.Header
 import cox.provider.HttpCall
@@ -31,7 +33,7 @@ internal class StreamableHttp(
     private val url: String,
     private val http: HttpTransport,
     private val bearer: String?,
-) : McpTransport {
+) : RpcTransport {
     private val scope = CoroutineScope(SupervisorJob())
     private val inbox = Channel<JsonObject>(Channel.UNLIMITED)
 

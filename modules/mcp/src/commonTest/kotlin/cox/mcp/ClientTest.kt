@@ -1,5 +1,8 @@
 package cox.mcp
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.RpcError
+import cox.jsonrpc.RpcException
 import cox.protocol.McpServerConfig
 import cox.protocol.Risk
 import cox.protocol.SessionId
@@ -45,7 +48,7 @@ private class Elicited(
 class ClientTest {
     /** A [ToolServer] on one end of an in-memory pair; returns the client end and the server's job to kill. */
     private suspend fun CoroutineScope.serve(): Pair<McpClient, Job> {
-        val (client, server) = memoryPair()
+        val (client, server) = ChannelTransport.pair()
         val tools = ToolServer(listOf(Echo()), Gate { null }, CxTemplate(WORKSPACE, NoArchive, SessionId.new()))
         val job = launch { tools.serve(server) }
         return McpClient.fromTransport("t", client, 2.seconds) to job
@@ -102,7 +105,7 @@ class ClientTest {
         ask: Asker?,
         timeout: Duration,
     ): Elicited {
-        val (client, server) = memoryPair()
+        val (client, server) = ChannelTransport.pair()
         val eliciting =
             TestServer(server) { method, _ ->
                 when (method) {

@@ -1,5 +1,7 @@
 package cox.session
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.RpcTransport
 import cox.mcp.ClientError
 import cox.mcp.CxTemplate
 import cox.mcp.Discovered
@@ -7,11 +9,9 @@ import cox.mcp.Gate
 import cox.mcp.Launcher
 import cox.mcp.McpException
 import cox.mcp.McpPlatform
-import cox.mcp.McpTransport
 import cox.mcp.MemorySecrets
 import cox.mcp.Redirects
 import cox.mcp.ToolServer
-import cox.mcp.memoryPair
 import cox.memory.memoryHome
 import cox.protocol.Archive
 import cox.protocol.ArchiveId
@@ -70,12 +70,12 @@ private class FakeLauncher(
         command: String,
         args: List<String>,
         env: Map<String, String>,
-    ): McpTransport {
+    ): RpcTransport {
         started += listOf(command) + args
         if ((listOf(command) + args).none { it == "good" }) {
             throw McpException(ClientError.Spawn(command, "no such file"))
         }
-        val (client, server) = memoryPair()
+        val (client, server) = ChannelTransport.pair()
         val serving =
             ToolServer(
                 listOf(TodoTool()),
