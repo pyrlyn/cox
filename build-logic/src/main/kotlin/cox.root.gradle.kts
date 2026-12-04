@@ -84,7 +84,7 @@ val checkModuleGraph =
                 subprojects.associate { module ->
                     module.path to
                         module.configurations
-                            .filterNot { it.name.contains("test", ignoreCase = true) }
+                            .filter { ModuleGraph.declaresMainDependencies(it.name) }
                             .flatMap { it.dependencies.withType<ProjectDependency>() }
                             .map { it.path }
                             .distinct()
