@@ -77,3 +77,19 @@ The config loads before every command, as in the archive, and the global flags a
 maps to the config key it overrides (`FLAG_KEYS`); a test checks that every flag has one. An error prints as the
 archive's `anyhow` main printed it: `Error: <message>` on standard error and exit code 1. A bare `cox` prints the
 help until the terminal UI exists (K6); `cox <prompt>` says the UI is not built yet.
+
+## `cox sessions`
+
+Ported whole from the archive's `sessions.rs`: the list (a fork or handoff indented under its parent, the `⧉` mark for
+a linked worktree), `--grep` through the rollout index with its hits, `--limit`, `--json`, and `cox sessions <ID>` with
+the per-`(provider, model, effort)` table. It reads the store only, so nothing in it waits on a running session, the
+terminal UI or an unported crate. Nothing of the archive's `sessions` is left out.
+
+Differences from the archive:
+
+- `--limit` is read with the kit's `Size` kind and then held between 1 and `Int.MAX_VALUE / 5`; the archive clamped
+  only the bottom, and a limit past that product overflows the grep's hit count here.
+- A session's age and duration read the timestamp prefix with the standard library's `Instant.parse` instead of the
+  archive's hand-written days-from-civil; both ignore a fraction or zone suffix.
+- A `.git` file that cannot be read (permissions) counts as no worktree, as the archive's `is_ok_and` did.
+- `--json` doubles print as Kotlin prints them (`1.0E-4`), where serde wrote `0.0001`; `cox stats` has the same gap.
