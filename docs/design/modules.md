@@ -83,6 +83,9 @@ names are working names and may change in that milestone's design doc.
   the tests run against. See [k4-storage.md](k4-storage.md).
 - `:config` (K5): the layered config checked against the archive's schema, the project guard list, provenance
   and the comment-keeping edits. See [k5-surfaces.md](k5-surfaces.md).
+- `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
+  server that offers cox's tools over stdio. Session wiring and the `cox mcp` commands are not in it yet. See
+  [k5-mcp.md](k5-mcp.md).
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
   servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
