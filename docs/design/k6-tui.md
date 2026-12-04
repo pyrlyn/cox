@@ -9,10 +9,10 @@ grows with each pull request of the milestone.
 
 | Slice | What | Pull request |
 |---|---|---|
-| K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | this pull request |
-| K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | |
-| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | branch `k6t-terminal-cox-k6t` ([below](#terminal-layer-k6t)) |
-| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | |
+| K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | [#143](https://github.com/pyrlyn/cox/pull/143) |
+| K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
+| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
+| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6x | All of the above in one tree and the exit check | |
 
