@@ -35,8 +35,8 @@ private fun listed(
 
         CommandAction.Screen.Tasks -> said(state, Level.INFO, Tasks.list(state.tasks, state.finishedTasks))
 
-        // Live sessions and subagents come with K8; until then there are none to list.
-        CommandAction.Screen.Agents -> said(state, Level.INFO, "no live agents")
+        // An overlay when there is something to list, else the same notice line.
+        CommandAction.Screen.Agents -> openAgents(state)
 
         CommandAction.Screen.Sessions -> said(state, Level.INFO, sessions(state))
 

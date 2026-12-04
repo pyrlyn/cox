@@ -16,7 +16,6 @@ import cox.session.Opened
 import cox.session.Origin
 import cox.session.SessionException
 import cox.syntax.TreeSitterHighlights
-import cox.tui.Ask
 import cox.tui.Caps
 import cox.tui.CapsProbe
 import cox.tui.Cell
@@ -166,6 +165,7 @@ private suspend fun session(
                 state.startStatusLine(setup.statusLine, setup.statusLineHost(opened), work, inbox)
             }
         prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
+        val fetcher = TuiFetch(state.cwd, setup.place.home)
         val app =
             CoxApp(state) { cmd ->
                 val ask = (cmd as? Cmd.Fetch)?.ask
@@ -173,7 +173,7 @@ private suspend fun session(
                 when {
                     ask is Ask.StatusLine -> script?.trySend(ask)
                     leaves != null -> next = leaves
-                    else -> perform(cmd, work, inbox, state.cwd) { session.submit(it) }
+                    else -> perform(cmd, work, inbox, fetcher) { session.submit(it) }
                 }
             }
         withContext(Dispatchers.IO) {
@@ -189,7 +189,7 @@ private fun perform(
     cmd: Cmd,
     work: CoroutineScope,
     inbox: SendChannel<Msg>,
-    cwd: String,
+    fetcher: TuiFetch,
     submit: suspend (Submission) -> Unit,
 ) {
     when (cmd) {
@@ -198,7 +198,7 @@ private fun perform(
         }
 
         is Cmd.Fetch -> {
-            if (cmd.ask == Ask.GitDiff) work.launch { inbox.send(Msg.Diff(gitDiff(cwd))) }
+            fetcher.fetch(cmd.ask, work, inbox)
         }
 
         else -> {}
