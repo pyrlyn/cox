@@ -1,0 +1,34 @@
+idFor:
+SELECT id FROM memory WHERE project_slug = ? AND name = ?;
+
+insert:
+INSERT INTO memory (project_slug, name, path, kind, updated_at) VALUES (?, ?, ?, ?, ?);
+
+lastId:
+SELECT last_insert_rowid();
+
+update:
+UPDATE memory SET path = ?, kind = ?, updated_at = ? WHERE id = ?;
+
+-- The text row carries the memory row's id as its rowid, which the search joins on.
+deleteText:
+DELETE FROM memory_fts WHERE rowid = ?;
+
+insertText:
+INSERT INTO memory_fts (rowid, name, body, project_slug) VALUES (?, ?, ?, ?);
+
+-- `query` is already quoted term by term, as for the rollout search.
+search:
+SELECT m.id, m.name, m.path, snippet(memory_fts, 1, '', '', '...', 8) AS snippet
+FROM memory_fts JOIN memory m ON m.rowid = memory_fts.rowid
+WHERE memory_fts MATCH :query LIMIT :limit;
+
+deleteFiles:
+DELETE FROM memory_files WHERE memory_id = ?;
+
+-- OR IGNORE: a body naming one file twice is one link.
+insertFile:
+INSERT OR IGNORE INTO memory_files (memory_id, path) VALUES (?, ?);
+
+linked:
+SELECT DISTINCT memory_id FROM memory_files WHERE path IN ?;

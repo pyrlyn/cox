@@ -44,6 +44,7 @@ names are working names and may change in that milestone's design doc.
 | `:provider-gemini` | `:protocol`, `:models`, `:provider` | The Gemini wire | K2 |
 | `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
+| `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
 | `:memory` | `:protocol`, `:store` | Cross-session memory; vector memory behind a measured gate | K4 |
 | `:mcp` | `:protocol` | MCP client and server over stdio and HTTP, OAuth, elicitation | K5 |
 | `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
@@ -64,7 +65,7 @@ names are working names and may change in that milestone's design doc.
 
 ## What exists today
 
-- `:cli` (K0): `cox --version` and `cox --help`.
+- `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -75,6 +76,9 @@ names are working names and may change in that milestone's design doc.
   matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
   confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
   See [k3-tools.md](k3-tools.md).
+- `:store` and `:store-testkit` (K4): the SQLite store (sessions and rollouts, the usage ledger, the tool-output
+  archive, full-text search, checkpoint rows, memory entries, session locks, the change feed) and the scratch store
+  the tests run against. See [k4-storage.md](k4-storage.md).
 
 Every other row is filled by its milestone.
 

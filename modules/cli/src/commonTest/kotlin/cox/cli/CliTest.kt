@@ -1,25 +1,29 @@
 package cox.cli
 
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class CliTest {
-    private class RecordingConsole : Console {
-        val out = mutableListOf<String>()
-        val err = mutableListOf<String>()
+/** Records what a command prints, for the assertions. */
+internal class RecordingConsole : Console {
+    val out = mutableListOf<String>()
+    val err = mutableListOf<String>()
 
-        override fun out(line: String) {
-            out += line
-        }
-
-        override fun err(line: String) {
-            err += line
-        }
+    override fun out(line: String) {
+        out += line
     }
 
+    override fun err(line: String) {
+        err += line
+    }
+}
+
+class CliTest {
     private fun run(vararg arguments: String): Pair<Int, RecordingConsole> {
         val console = RecordingConsole()
-        return runCli(arguments.toList(), console) to console
+        // The flags never open the store, so asking for its folder is a failure of the test.
+        val exit = runBlockingTest { runCli(arguments.toList(), console) { error("the store was opened") } }
+        return exit to console
     }
 
     @Test
@@ -57,4 +61,11 @@ class CliTest {
         assertEquals(emptyList(), console.out)
         assertEquals("cox: unexpected argument 'extra'", console.err.first())
     }
+}
+
+/** [block]'s result, run under the test dispatcher. */
+internal fun <T> runBlockingTest(block: suspend () -> T): T {
+    var result: Result<T>? = null
+    runTest { result = runCatching { block() } }
+    return checkNotNull(result).getOrThrow()
 }

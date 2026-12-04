@@ -1,0 +1,39 @@
+-- The ledger aggregations behind `cox stats`; callers group nothing themselves.
+
+-- Every project with spend, oldest spend first.
+projectSlugs:
+SELECT sessions.project_slug FROM usage JOIN sessions ON usage.session_id = sessions.id
+GROUP BY sessions.project_slug ORDER BY min(usage.created_at);
+
+-- One row even for a project with no spend: an aggregate without GROUP BY always answers.
+projectTotals:
+SELECT count(DISTINCT sessions.id) AS sessions, count(usage.id) AS turns, total(usage.cost_usd) AS cost_usd,
+  coalesce(sum(usage.context_tokens), 0) AS tokens
+FROM usage JOIN sessions ON usage.session_id = sessions.id WHERE sessions.project_slug = ?;
+
+-- `period` is 'day', 'month' or 'all'; anything else is 'all'.
+usageByPeriod:
+SELECT CASE :period
+    WHEN 'day' THEN date(created_at)
+    WHEN 'month' THEN strftime('%Y-%m', created_at)
+    ELSE 'all'
+  END AS bucket,
+  tier, job, count(*) AS calls,
+  coalesce(sum(input_tokens), 0) AS input_tokens, coalesce(sum(output_tokens), 0) AS output_tokens,
+  coalesce(sum(cache_read_tokens), 0) AS cache_read_tokens, coalesce(sum(cache_write_tokens), 0) AS cache_write_tokens,
+  coalesce(sum(context_tokens), 0) AS context_tokens, total(cost_usd) AS cost_usd
+FROM usage GROUP BY bucket, tier, job ORDER BY bucket, tier, job;
+
+-- A null session totals the whole archive.
+topTools:
+SELECT tool, coalesce(sum(bytes), 0) AS bytes, count(*) AS calls FROM archive
+WHERE :session IS NULL OR session_id = :session
+GROUP BY tool ORDER BY bytes DESC LIMIT :limit;
+
+-- Grouped by folder, so the test of which folders are under a project runs once per folder.
+spendByCwd:
+SELECT sessions.cwd, total(usage.cost_usd) AS cost FROM usage JOIN sessions ON sessions.id = usage.session_id
+WHERE usage.created_at >= ? GROUP BY sessions.cwd;
+
+spendSince:
+SELECT total(cost_usd) FROM usage WHERE created_at >= ?;

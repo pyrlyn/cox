@@ -9,6 +9,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
+        // androidx.sqlite (the bundled SQLite of `:store`) is published only here; nothing else is taken from it.
+        google {
+            content { includeGroupByRegex("androidx\\..*") }
+        }
     }
 }
 

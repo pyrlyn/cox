@@ -4,7 +4,7 @@ import cox.protocol.Images
 import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
-import kotlin.math.roundToLong
+import cox.protocol.formatDecimal
 
 /**
  * The most bytes one `read` returns. The core archives and truncates every output losslessly later; this only keeps
@@ -13,7 +13,6 @@ import kotlin.math.roundToLong
 internal const val VISIBLE_CAP_BYTES: Int = 64 * 1024
 
 private const val KIB = 1024.0
-private const val TENTHS = 10
 private const val UTF8_CONTINUATION_MASK = 0xC0
 private const val UTF8_CONTINUATION = 0x80
 
@@ -100,7 +99,4 @@ private fun humanSize(bytes: Int): String =
         else -> "${oneDecimal(bytes / (KIB * KIB))} MiB"
     }
 
-private fun oneDecimal(value: Double): String {
-    val tenths = (value * TENTHS).roundToLong()
-    return "${tenths / TENTHS}.${tenths % TENTHS}"
-}
+private fun oneDecimal(value: Double): String = formatDecimal(value, 1)

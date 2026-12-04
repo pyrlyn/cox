@@ -1,0 +1,6 @@
+insert:
+INSERT INTO archive (id, session_id, call_id, tool, subject, bytes, sha256, inline, path, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+content:
+SELECT inline, path, sha256 FROM archive WHERE id = ?;

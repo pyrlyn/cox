@@ -1,0 +1,45 @@
+insert:
+INSERT INTO sessions (id, created_at, updated_at, cwd, project_slug, title, parent_id, rollout_path, state)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open');
+
+byId:
+SELECT * FROM sessions WHERE id = ?;
+
+-- The newest session started in a folder. Ids are ULIDs, so the tie-break is chronological too: two sessions can
+-- share a millisecond.
+latestForCwd:
+SELECT id FROM sessions WHERE cwd = ? ORDER BY created_at DESC, id DESC LIMIT 1;
+
+-- A turn boundary: the counter, and the cost as the ledger sums it, so the ledger stays the one source of the cost.
+finishTurn:
+UPDATE sessions
+SET turns = turns + 1,
+    cost_usd = (SELECT coalesce(sum(cost_usd), 0) FROM usage WHERE usage.session_id = sessions.id),
+    updated_at = :now
+WHERE id = :id;
+
+titleSource:
+SELECT title_source FROM sessions WHERE id = ?;
+
+setTitle:
+UPDATE sessions SET title = ?, title_source = ?, updated_at = ? WHERE id = ?;
+
+setAgent:
+UPDATE sessions SET agent = ?, agent_session = ? WHERE id = ?;
+
+agent:
+SELECT agent, agent_session FROM sessions WHERE id = ?;
+
+info:
+SELECT id, title, cwd, created_at, updated_at, turns, cost_usd, parent_id FROM sessions WHERE id = ?;
+
+-- Most recently written first; the id breaks ties within a millisecond.
+recent:
+SELECT id, title, cwd, created_at, updated_at, turns, cost_usd, parent_id FROM sessions
+ORDER BY updated_at DESC, id DESC LIMIT ?;
+
+children:
+SELECT id FROM sessions WHERE parent_id = ? ORDER BY created_at, id;
+
+writtenSince:
+SELECT count(*) FROM sessions WHERE updated_at >= ?;

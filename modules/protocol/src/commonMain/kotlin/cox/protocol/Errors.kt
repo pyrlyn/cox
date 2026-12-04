@@ -2,8 +2,6 @@ package cox.protocol
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.math.absoluteValue
-import kotlin.math.roundToLong
 
 // The four error types that cross module boundaries. CoreError rides inside Event.Error, so all of them must
 // survive the rollout's JSON round trip: foreign errors are collapsed to a bare variant or a message string at
@@ -423,21 +421,10 @@ public sealed interface StoreError {
         }
 }
 
-private const val CENTS = 100.0
-private const val CENTS_PER_UNIT = 100L
 private const val CENT_DIGITS = 2
 
-/**
- * A USD amount with two decimals, without the currency sign. Common Kotlin has no number formatting, so it is
- * built from cents.
- */
-public fun formatUsd(amount: Double): String {
-    if (!amount.isFinite()) return amount.toString()
-    val cents = (amount * CENTS).roundToLong()
-    val sign = if (cents < 0) "-" else ""
-    val magnitude = cents.absoluteValue
-    return "$sign${magnitude / CENTS_PER_UNIT}.${(magnitude % CENTS_PER_UNIT).toString().padStart(CENT_DIGITS, '0')}"
-}
+/** A USD amount with two decimals, without the currency sign. */
+public fun formatUsd(amount: Double): String = formatDecimal(amount, CENT_DIGITS)
 
 /**
  * [text] in double quotes with backslash, quote and control characters escaped: how a path or a name is shown
