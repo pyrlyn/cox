@@ -12,6 +12,9 @@ private const val QUEUE_SHOWN = 3
 private const val HINTS_SHOWN = 5
 private const val HINTS_KEPT = 3
 
+/** The action `Ctrl+E` runs over the theme picker. */
+private const val THEME_EDIT = "theme.edit"
+
 /** `" · "` between two help entries: the width a later entry adds besides its own. */
 private const val HELP_GAP = 3
 
@@ -35,7 +38,8 @@ public fun hintLine(
     width: Int,
 ): Line {
     val sep = " ${state.glyphs.sep} "
-    val rows = state.keymap.rows(state.context())
+    // `Ctrl+E` edits a theme only over the theme picker, which a later slice brings, so no other modal advertises it.
+    val rows = state.keymap.rows(state.context()).filter { it.second != THEME_EDIT }
     val actions = rows.filterIndexed { i, row -> i == 0 || rows[i - 1].second != row.second }
     val text = StringBuilder()
     for ((n, row) in actions.take(HINTS_SHOWN).withIndex()) {
