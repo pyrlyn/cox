@@ -18,5 +18,9 @@ public actual fun hostMachine(): Machine =
         host = PosixHostProbe,
         files = FilesOn(PosixConfinedFiles, Dispatchers.IO),
         shell = ShellParts(PosixCommandRunner, PosixPathProbe, posixBashHost()),
-        checkpoints = { home, files -> GitCheckpointer(home, files) },
+        home =
+            HomeParts(
+                checkpoints = { home, files -> GitCheckpointer(home, files) },
+                presence = PresenceParts(processId(), ::HostPresenceFiles),
+            ),
     )

@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.protocol.Event
+import cox.protocol.Presence
 import cox.render.ThemeFile
 
 /** Everything [update] folds: keys, the session's events, ticks, and what the runtime fetched off-screen. */

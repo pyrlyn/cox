@@ -1,31 +1,11 @@
 package cox.tui
 
 import cox.protocol.Level
+import cox.protocol.PresenceStatus
 import cox.protocol.SessionId
 import cox.render.Line
 import cox.render.Style
 import cox.sanitize.sanitize
-
-/** What a sibling session is doing, as the other sessions see it. */
-public enum class PresenceStatus {
-    /** A turn is running. */
-    ACTIVE,
-
-    /** Parked on an approval its user has not answered. */
-    WAITING,
-
-    /** Between turns. */
-    IDLE,
-
-    /** No heartbeat for a while: the process probably died mid-work. */
-    STOPPED,
-}
-
-/** Another cox session of this project on this machine, as `/agents` lists it. */
-public data class Presence(
-    public val session: SessionId,
-    public val status: PresenceStatus,
-)
 
 /**
  * `/agents`: one row per sibling session, then one per background task this session started. A row is name, preset,

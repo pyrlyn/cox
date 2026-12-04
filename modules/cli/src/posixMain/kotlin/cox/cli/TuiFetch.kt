@@ -5,6 +5,7 @@ import cox.config.setConfigValue
 import cox.config.userConfigPath
 import cox.protocol.Event
 import cox.protocol.Level
+import cox.protocol.SessionId
 import cox.render.ThemeFileException
 import cox.render.saveThemeFile
 import cox.tui.Ask
@@ -20,15 +21,15 @@ import kotlinx.io.files.Path
 
 /**
  * What the state asks the runtime to fetch, answered off the loop's thread: git in the session's folder [cwd], theme
- * files and the user's config under the cox [home].
+ * files and the user's config under the cox [home], and a sibling session's events from [rollouts].
  */
 internal class TuiFetch(
     private val cwd: String,
     private val home: Path,
+    private val rollouts: suspend (SessionId) -> List<Event>,
 ) {
     /**
-     * Answers [ask] through [inbox]. The status line's ask goes to its own script, not here; a rollout is never asked,
-     * since nothing lists the sibling sessions yet.
+     * Answers [ask] through [inbox]. The status line's ask goes to its own script, not here.
      */
     fun fetch(
         ask: Ask,
@@ -42,6 +43,11 @@ internal class TuiFetch(
 
             is Ask.SaveTheme -> {
                 work.launch(Dispatchers.IO) { saveTheme(ask).forEach { inbox.send(it) } }
+            }
+
+            // A rollout that cannot be read answers empty, as the archive did, so the overlay still opens.
+            is Ask.Rollout -> {
+                work.launch(Dispatchers.IO) { inbox.send(Msg.Rollout(rollouts(ask.session))) }
             }
 
             else -> {}
