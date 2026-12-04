@@ -1,10 +1,14 @@
 package cox.protocol
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
 // The configuration the core loop reads. These types are the contract; loading, layering and validation belong to
 // the config module, which fills them from files, the environment and flags. Every default below is the value of
 // the shipped default config.
 
 /** The effective configuration of a session. */
+@Serializable
 public data class Config(
     /** Loop limits and the workspace. */
     public val core: CoreConfig = CoreConfig(),
@@ -18,11 +22,13 @@ public data class Config(
     public val sandbox: SandboxConfig = SandboxConfig(),
     /** Spending caps. */
     public val budget: BudgetConfig = BudgetConfig(),
-    /** The provider sections tiers refer to by name. */
+    /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
+    @Transient
     public val providers: Providers = Providers(),
 )
 
 /** Loop limits and the workspace. */
+@Serializable
 public data class CoreConfig(
     /** Provider calls one user turn may make before it stops. */
     public val maxTurns: Int = DEFAULT_MAX_TURNS,
@@ -38,6 +44,7 @@ public data class CoreConfig(
 }
 
 /** One routing tier: the provider section and model it sends to, and how. */
+@Serializable
 public data class TierConfig(
     /** The name of a provider section. */
     public val provider: String,
@@ -54,6 +61,7 @@ public data class TierConfig(
 )
 
 /** The three tiers. */
+@Serializable
 public data class Tiers(
     public val cheap: TierConfig = DEFAULT_CHEAP,
     public val code: TierConfig = DEFAULT_CODE,
@@ -96,6 +104,7 @@ public data class Tiers(
 }
 
 /** Which tier each job runs on. */
+@Serializable
 public data class Jobs(
     public val main: Tier = Tier.CODE,
     public val plan: Tier = Tier.THINK,
@@ -141,6 +150,7 @@ public data class Jobs(
 }
 
 /** The permission mode, approval policy and rule lists a session starts with. */
+@Serializable
 public data class PermissionsConfig(
     public val mode: PermissionMode = PermissionMode.DEFAULT,
     public val approval: ApprovalPolicy = ApprovalPolicy.ON_REQUEST,
@@ -162,6 +172,7 @@ public data class PermissionsConfig(
 }
 
 /** Spending caps. */
+@Serializable
 public data class BudgetConfig(
     /** The most one session may spend, in USD. */
     public val sessionUsd: Double = DEFAULT_SESSION_USD,
@@ -177,6 +188,7 @@ public data class BudgetConfig(
 }
 
 /** One model a provider section lists. */
+@Serializable
 public data class ProviderModel(
     /** The model's id on the wire. */
     public val id: String,
@@ -213,6 +225,7 @@ public data class Transport(
 /**
  * One provider section. Every section has the same shape; a key a section's wire does not read is ignored.
  */
+@Serializable
 public data class ProviderSection(
     /** The model every tier pointed at this section sends, when not empty. */
     public val model: String = "",
