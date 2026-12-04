@@ -13,7 +13,8 @@ request of the milestone.
 | K5b | `:session` (assembly) and `cox run -p` with text, json, stream-json and `--json-schema`; the archive's `run_*` fixtures | Done on `k5b-run` |
 | K5c | `:target`: run targets over ssh, Docker, Lima and Colima | Ported on its own branch |
 | K5d | `:mcp`: MCP client and server | Being ported |
-| K5e | `:acp`, `:serve` (app server), `doctor`, `sessions`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | After K5b |
+| K5e | `:acp`, `doctor`, `sessions`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | After K5b |
+| K5 app server | `:app` (the wire, the serving loop, the workspace), `cox app-server --stdio`, `:serve` (the supervisor, its restart policy and socket) | Done on `k5d-app-server` |
 
 ## `:config`
 
@@ -133,3 +134,58 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
 - The architect-mode hint (`pass --mode architect to confirm it`) is not printed: the core has no `core.mode` yet.
 - The `--prompt-stdin` refusal does not quote the JSON parser's own message, which differs from serde's.
 
+## The app server: `:app`, `cox app-server --stdio` and `:serve`
+
+`:app` holds what the app server needs from the archive's `cox-app`, and nothing of the UI yet:
+
+- the wire as serde wrote it (`wire.rs`): `Line` tagged by `type`, `Call` by `method`/`params`, `Reply` by
+  `kind`/`value`, `Outcome` by `status`/`value`, `ServerEvent` by `event`/`data`, version 1, a line that is not a
+  protocol line or names another version refused with the archive's words. The adjacent tags are one hand-written
+  serializer (`Adjacent`), since kotlinx has no adjacently tagged mode;
+- the serving loop (`server.rs`): one client, a 64-line outbound queue with its own writer so a slow client never
+  stalls a turn, a pump per held session that forwards patches and ends with `ended`, `attach` and `close` and
+  `end`, the worker mode that refuses what only a client may call, and every held session stopped when stdin ends;
+- the workspace a client lists before it opens anything (`projects`, `sessions` with who holds each, `search`) over
+  `:store`, and `ServerHost`, which turns the app's notices into `ServerEvent`s and never hands a secret to the
+  remote side;
+- `thisHost`: the `hello` reply with the Rust names of the OS and the CPU and the sandbox backend `doctor` reports.
+
+The loop is written against two interfaces, `AppCore` and `LiveSession`, so it is tested with fakes; the real
+`App` serves `hello`, the workspace and an empty `inbox`, and refuses `open` with a message that says the timeline
+is not ported and points to `cox run -p`. Payloads whose types are not ported (blocks, patches, intents, plugin
+canvases) travel as JSON values, as the archive's schema already treated them.
+
+`cox app-server --stdio` serves on stdin and stdout; only protocol lines reach stdout, LF and CRLF clients both get
+LF lines, and `--stdio` is required. The archive's `app_server_stdio.rs` runs through `runCli` for LF and CRLF
+clients; `app_server_round_trips_on_windows` waits for the Windows host.
+
+`:serve` is the archive's `cox-serve` (T66.16 to T66.21): the restart policy (250 ms doubling to 30 s, five
+consecutive failures give up, 30 s of life resets the count, a clean exit is never restarted), the worker process
+with its `open` and `end` lines, the supervisor with its cap of 16, timed restarts that reopen the session idle with
+`resume`, the shutdown that ends every worker and kills what outlives the grace, and the socket under
+`COX_HOME/run`: the run directory must be a real directory the user owns with mode 0700, one supervisor holds
+`run/serve.lock` through the same claim as a session lock, only that holder replaces a stale `serve.sock`, which is
+bound under umask 077 and set to 0600, and a peer is admitted only with the supervisor's own uid. The socket calls
+whose structures differ between macOS and Linux (`sockaddr_un`, `getpeereid` and `SO_PEERCRED`) are a small C
+cinterop; every decision stays in Kotlin. As in the archive, no command runs the supervisor yet.
+
+### Differences from the archive
+
+- The worker's two lines and the reply it reads use `:app`'s wire types; the archive built them with `serde_json`
+  to keep `cox-app` out of `cox-serve`. The module table already allows `:serve` on `:app`.
+- A worker's stderr is read and dropped (the kit's piped child pipes all three streams); the archive let it
+  inherit the supervisor's stderr. A refused peer is not logged; the archive warned through `tracing`.
+- `run` handles an event it already took to its end before it stops, instead of cancelling a restart half way.
+- The schemars schema drift test is not ported: there is no schemars. The check that no wire tag carries a secret
+  is.
+
+### Left for K6 and K10
+
+- Opening, sending to and streaming a real session: the timeline fold, the controller, coalescing, intents,
+  `snapshot`, `expand`, `complete`, `changes` and `plan` over a live session (K6, with the terminal UI); the
+  inbox, plugins and canvases (K6 and K10, with the desktop clients).
+- The archive tests that need a real session: `app_server_serves_a_scripted_turn`,
+  `stalled_client_does_not_delay_the_turn`, `inbox_returns_an_item_that_arrived_while_detached` and the detached
+  shell of `eof_ends_every_session`. The same loop paths are covered with fake sessions.
+- The login environment for a remote shell (`load_login_env`) and the keyring behind `Host.secret`.
+- `cox serve` itself: the router that accepts on the socket, `terminated()` (SIGINT and SIGTERM) and Windows.

@@ -67,7 +67,7 @@ names are working names and may change in that milestone's design doc.
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
-  archive's trycmd cases.
+  archive's trycmd cases; `cox app-server --stdio` since K5.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -86,6 +86,10 @@ names are working names and may change in that milestone's design doc.
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory. See
   [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
+- `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
+  app-server --stdio` in `:cli`. The timeline fold and the controller come with K6. See
+  [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
+- `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
 
 Every other row is filled by its milestone.
 
