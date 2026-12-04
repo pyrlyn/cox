@@ -30,11 +30,11 @@ names are working names and may change in that milestone's design doc.
 | `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
-| `:render` | `:protocol`, `:sanitize` | UI-neutral rendering model for markdown and diffs | K6 |
-| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem | K3 |
+| `:render` | `:protocol`, `:sanitize`, `:syntax`, `:patch` | UI-neutral rendering model for markdown and diffs. `:syntax` because highlighting runs on its grammars and capture names, which `:render` colours (so its JVM tests colour scripted captures); `:patch` for the one line diff whose hunks a tool's diff, Review's diff and a hunk revert all cut | K6 |
+| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem; and the line diff and its unified hunks | K3 |
 | `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
 | `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
-| `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
+| `:syntax` | - | tree-sitter outlines, the bash parser behind the risk classifier and the highlight queries (cinterop) | K3 |
 | `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
 | `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
@@ -79,7 +79,8 @@ names are working names and may change in that milestone's design doc.
 - `:glob`, `:sanitize`, `:patch`, `:search`, `:syntax`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3): the glob
   matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
   confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
-  See [k3-tools.md](k3-tools.md).
+  See [k3-tools.md](k3-tools.md). Since K6r `:patch` also holds the line diff and its unified hunks, and `:syntax` the
+  highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`.
 - `:store` and `:store-testkit` (K4): the SQLite store (sessions and rollouts, the usage ledger, the tool-output
   archive, full-text search, checkpoint rows, memory entries, session locks, the change feed) and the scratch store
   the tests run against. See [k4-storage.md](k4-storage.md).
@@ -99,6 +100,9 @@ names are working names and may change in that milestone's design doc.
   terminal UI folds the session's events itself, as the archive's did ([k6-tui.md](k6-tui.md)). See
   [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
+- `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
+  document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. No surface draws
+  it yet; `:tui` maps its lines onto tessera. See [k6-tui.md](k6-tui.md#render-k6r).
 - `:tui` (K6t): the terminal layer only, on `:protocol` and `:sanitize` so far: terminal capabilities and escapes,
   the keymap and its files, slash commands, the composer and vim keys (common code), and the loop on tessera's
   inline screen with a placeholder view and the snapshot writers (POSIX). No command opens it yet; the state, the

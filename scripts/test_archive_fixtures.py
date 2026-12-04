@@ -201,6 +201,14 @@ class ListsTest(unittest.TestCase):
         for twins in archive_fixtures.TWINS:
             self.assertEqual([], archive_fixtures.drift(archive_fixtures.ROOT / twins))
 
+    def test_the_built_in_themes_are_copied_and_have_twins(self) -> None:
+        self.assertIn(archive_fixtures.THEMES, archive_fixtures.TWINS)
+        names = next(names for _, target, names in archive_fixtures.WIRE_COPIES if target == archive_fixtures.THEMES)
+        for name in names:
+            self.assertTrue((archive_fixtures.ROOT / archive_fixtures.THEMES / name).is_file(), name)
+            twin = archive_fixtures.ROOT / archive_fixtures.THEMES / Path(name).with_suffix(".json")
+            self.assertTrue(twin.is_file(), twin.name)
+
     def test_every_snapshot_has_a_scenario(self) -> None:
         self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
 
