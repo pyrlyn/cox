@@ -49,9 +49,9 @@ elicitation exists since K5.
 - drawn by a test of `:tui` from the same scene at the same size, with the same text, or
 - listed in the ledger's deferrals with the milestone that brings the feature it shows and the reason.
 
-While the milestone is under way a snapshot may also be marked as not drawn yet; the exit check pull request
-removes that state, so at the end every snapshot is drawn or deferred. A snapshot can not be skipped silently, and
-a new one imported from the archive fails the build until it is placed.
+While the milestone was under way a snapshot could also be marked as not drawn yet; the exit check (K6x) removed
+that state, so every snapshot is drawn, corrected or deferred. A snapshot can not be skipped silently, and a new
+one imported from the archive fails the build until it is placed.
 
 Most snapshots are plain text (the archive's `buffer_to_string`: every row's symbols, trailing spaces trimmed).
 Twelve are ratatui's `Buffer` debug form, kept because their point is each cell's colour under dark, light and no
@@ -390,7 +390,8 @@ deferred and 22 not drawn yet.
 
 - Nothing lists the sibling sessions yet: the store's presence records (heartbeats) are not ported, so the runtime
   never sends `Msg.Agents` and never answers `Ask.Rollout`. The overlay draws the background tasks until then.
-- The theme picker's `Ctrl+E` that opens the editor on its row (the picker slice), and `/theme` choosing a theme.
+- The theme picker's `Ctrl+E` that opens the editor on its row, and `/theme` choosing a theme: done by the picker
+  slice and the exit check.
 - K8: the worktree marker and the last-message line on an agent's card.
 
 ## Pickers (K6p)
@@ -430,15 +431,63 @@ deferred and 22 not drawn yet.
 - `syntax: ` rows apply only the two highlighting themes `:render` has, since `.tmTheme` files are not read (K6r),
   so the runtime offers no such row.
 - The query row is sanitized like the rows.
-- `Ctrl+E` over `/theme` says the editor is not built yet; the overlays slice's `openThemeEditor` takes its place
-  when the slices meet.
+- `Ctrl+E` over `/theme` said the editor was not built yet until the exit check wired it (below).
 
 ### Left for later slices
 
-- K6x: `Ctrl+E` on `/theme` calls the theme editor with `themePrev` as what to restore, and a saved theme joins
-  `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are the same fields the overlays slice adds.
+- Done in K6x: `Ctrl+E` on `/theme` calls the theme editor with `themePrev` as what to restore, and a saved theme
+  joins `themeRows` before the `syntax: ` rows; `State.themes` and `State.dark` are one set of fields.
 - `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
 - `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
+
+## Exit check (K6x)
+
+K6x merges the four screen slices (K6v [#148](https://github.com/pyrlyn/cox/pull/148), K6m
+[#149](https://github.com/pyrlyn/cox/pull/149), K6o [#150](https://github.com/pyrlyn/cox/pull/150), K6p
+[#151](https://github.com/pyrlyn/cox/pull/151)) into one tree over K6c and closes the ledger: the not-drawn-yet state
+is gone, and `ScreenLedgerTest` fails for any snapshot that is not drawn, corrected or deferred.
+
+### The ledger
+
+| State | Snapshots |
+|---|---|
+| Drawn, same text | 43 |
+| Corrected (`BYTES_NOT_CELLS`, only the status row differs) | 37 |
+| Deferred | 27 |
+| Total | 107 |
+
+Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and 3, K6p 4 and 3.
+
+| Deferred to | Snapshots | Reason |
+|---|---|---|
+| K7 | 17 | WASM plugins |
+| K8 | 9 | subagents (5), architect and editor modes (2), `/refine` (1), worktrees (1) |
+| K10 | 1 | voice |
+
+### What the merge joined
+
+- `Ctrl+E` over `/theme` opens K6o's theme editor on the selected row, with the screen from before `/theme` to put
+  back (`themePrev`); a syntax row stays in the picker, and the picker's syntax preview is undone when the editor
+  opens, since the editor puts back only the colours. A theme the editor saves under a new name becomes a `/theme`
+  row after the colour themes and before the `syntax: ` rows, as in the archive.
+- The theme-edit hint fix, made three times, is K6p's rule: the hint shows only over `/theme`.
+- `State` has one `themes` and one `dark`; the catalog is read once, by K6o's reader, which warns about a broken
+  file. The editor's save and a `/theme` choice write the user's config through one `TuiFetch.configSet`.
+
+### Gates
+
+`mise exec -- ./gradlew check ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph --console=plain`:
+`BUILD SUCCESSFUL` (1648 tasks), every test passing; `:tui` runs 150 tests on the JVM and 246 natively
+(macosArm64). `mise run fixtures:check` and `mise run scripts:test` (94 tests) pass.
+
+### Not done in K6
+
+- The sibling sessions' presence records, so `/agents` lists only the background tasks (K6s).
+- OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows for capabilities and keymap
+  conflicts, fork and handoff into child sessions (K6e).
+- The `--plain` screen-reader surface: `--plain` sets `tui.screen_reader`, which nothing reads yet.
+- The pointer shape following the cell under it (the archive's T5.9): the OSC 22 escape is there, nothing hovers.
+- The Windows terminal and screen readers are tessera gaps; the event fold shared with the app Timeline is K10's.
 
 ## Highlighting
 
@@ -509,4 +558,4 @@ files and the real grammars):
 | OSC 8 links | tessera's cells have no link; `:tui` writes OSC 8 around the marked ranges when it prints a frame |
 | OSC 52, OSC 9 and 777, OSC 9;4, OSC 22 | raw writes through tessera's `Terminal.write`, in `:tui` |
 | Windows terminal | tessera has no `mingwX64` target |
-| Screen reader | the archive used a separate plain surface (`--plain`), not the TUI; it is ported as such |
+| Screen reader | the archive used a separate plain surface (`--plain`), not the TUI; `--plain` sets `tui.screen_reader`, and the surface itself is not built yet |
