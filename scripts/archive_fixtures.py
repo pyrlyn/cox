@@ -187,6 +187,11 @@ TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("crates/cox-tui/src/snapshots"), Path("fixtures/tui/unit")),
     (Path("crates/cox-tui/tests/it/snapshots"), Path("fixtures/tui/it")),
     (Path("crates/cox-tui/tests/snapshots"), Path("fixtures/tui/screens")),
+    # The extension files `:ext` reads: instruction, skill, command, agent and Claude Code settings samples, the
+    # instruction block the archive rendered from them, and the two subagent presets it shipped in the binary.
+    (Path("crates/cox-ext/tests/fixtures"), Path("fixtures/ext")),
+    (Path("crates/cox-ext/tests/it/snapshots"), Path("fixtures/ext-snapshots")),
+    (Path("crates/cox-ext/agents"), Path("data/agents")),
 )
 
 # How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.
