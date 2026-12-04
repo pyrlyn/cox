@@ -168,7 +168,7 @@ class OpenSessionTest {
                 SessionSpec(
                     Config(),
                     Places(WORK, home),
-                    resume = first.session.id,
+                    origin = Origin.Resume(first.session.id),
                     standIns = StandIns(provider = Scripted(Scenario.parse(HELLO))),
                 )
             val reopened = open(again, machine(FakeHost.MAC, shell = false))

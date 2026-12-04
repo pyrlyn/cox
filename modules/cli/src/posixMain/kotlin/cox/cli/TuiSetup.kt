@@ -5,9 +5,11 @@ import cox.core.Router
 import cox.protocol.Level
 import cox.render.SyntaxHighlighter
 import cox.render.readThemeCatalog
+import cox.sandbox.Sandbox
 import cox.sanitize.sanitize
 import cox.sanitize.scrub
 import cox.session.Opened
+import cox.session.hostMachine
 import cox.syntax.TreeSitterHighlights
 import cox.tui.Caps
 import cox.tui.CapsProbe
@@ -31,14 +33,19 @@ internal class TuiSetup(
     // A broken theme file is a notice and is left out; the built-ins are always there.
     private val themes = readThemeCatalog(Path(place.home, "themes"))
 
-    // The probe owns the terminal while it asks, so it runs once, before any loop starts.
-    val caps: Caps = CapsProbe.query(terminal).applyTo(Caps.detect(env::get)).apply(settings.caps)
+    // The probe owns the terminal while it asks, so it runs once, before any loop starts; `auto` asks for the
+    // background in the same round trip.
+    private val queried = CapsProbe.query(terminal, background = settings.asksBackground(env::get))
+    val caps: Caps = queried.applyTo(Caps.detect(env::get)).apply(settings.caps)
+
+    /** `[tui.status_line]`; read here because its command runs in the runtime, not in the state. */
+    val statusLine: StatusLineSettings = StatusLineSettings.of(loaded.tree["tui"])
 
     /** A fresh state for [opened], dressed by the settings, with what the user should know as notices. */
     fun state(opened: Opened): State {
         val config = opened.config
         val state = State(config.permissions.mode, config.sandbox.mode, TERMINAL_COLUMNS)
-        val said = settings.apply(state, env::get, backgroundDark = null, catalog = themes.themes)
+        val said = settings.apply(state, env::get, backgroundDark = queried.dark, catalog = themes.themes)
         state.keymap = keys.first.keymap
         state.caps = caps
         state.cwd = place.places().cwd
@@ -48,5 +55,21 @@ internal class TuiSetup(
             state.transcript += Cell.Notice(Level.WARN, sanitize(scrub(it)))
         }
         return state
+    }
+
+    /** Where [opened]'s status command runs: the session's sandbox policy over its workspace roots. */
+    fun statusLineHost(opened: Opened): StatusLineHost {
+        val places = place.places()
+        val project = places.projectRoot ?: places.cwd
+        val machine = hostMachine()
+        val config = opened.config
+        return StatusLineHost(
+            sandbox = machine.shell?.let { Sandbox(machine.host, it.paths) },
+            policy = config.sandbox.policy(),
+            roots = config.core.workspaceRoots.ifEmpty { listOf(project) },
+            environment = env,
+            session = opened.session.id,
+            project = project,
+        )
     }
 }

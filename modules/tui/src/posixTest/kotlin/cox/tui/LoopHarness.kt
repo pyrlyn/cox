@@ -47,7 +47,7 @@ class ScriptedApp(
         }
     }
 
-    override fun takeFinished(width: Int): List<Buffer> = finished.toList().also { finished.clear() }
+    override fun takeFinished(width: Int): List<Linked> = finished.map(::Linked).also { finished.clear() }
 
     override fun view(frame: Buffer): Position? {
         Canvas(frame, Rect(0, 0, frame.width, frame.height)).text(0, 0, "live region")

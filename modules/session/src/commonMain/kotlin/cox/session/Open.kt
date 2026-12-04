@@ -1,6 +1,7 @@
 package cox.session
 
 import cox.core.ExecPath
+import cox.core.Lineage
 import cox.core.Session
 import cox.core.SessionSetup
 import cox.core.notice
@@ -14,6 +15,7 @@ import cox.protocol.Presence
 import cox.protocol.Provider
 import cox.protocol.SandboxMode
 import cox.protocol.SessionId
+import cox.protocol.StoreError
 import cox.protocol.StoreException
 import cox.protocol.Tool
 import cox.provider.Credentials
@@ -50,16 +52,45 @@ public class SessionSpec(
     public val places: Places,
     /** What `ask_user` answers when nobody is there to ask. */
     public val answer: String? = null,
-    /** The session to reopen; `null` starts a new one. */
-    public val resume: SessionId? = null,
+    /** The session to reopen, or the parent a new one starts from; `null` starts a new one from nothing. */
+    public val origin: Origin? = null,
     /** Who drives the session (`headless`, `acp`, `app`), named to a second process that tries to open it. */
     public val surface: String = HEADLESS,
     /** What the surface puts in place of the configured parts. */
     public val standIns: StandIns = StandIns(),
 ) {
+    /** The session to reopen, if any. */
+    public val resume: SessionId? get() = (origin as? Origin.Resume)?.id
+
     public companion object {
         public const val HEADLESS: String = "headless"
     }
+}
+
+/** Where a session comes from when it is not new: its own rollout, or a parent it starts from as a child. */
+public sealed interface Origin {
+    /** Session [id], reopened as its rollout left it. */
+    public data class Resume(
+        public val id: SessionId,
+    ) : Origin
+
+    /** A new session started from [parent], whose row names that parent. */
+    public sealed interface Child : Origin {
+        public val parent: SessionId
+    }
+
+    /** The parent's history up to the end of main turn [turn], or all of it. */
+    public data class Fork(
+        override val parent: SessionId,
+        public val turn: Int? = null,
+    ) : Child
+
+    /** A fresh start that carries the parent's [summary], when there is one, and the [objective]. */
+    public data class Handoff(
+        override val parent: SessionId,
+        public val objective: String,
+        public val summary: String? = null,
+    ) : Child
 }
 
 /** Parts a surface supplies itself instead of the ones the config and the machine would give. */
@@ -218,8 +249,29 @@ private suspend fun start(
                         ?.invoke(places.home.toString(), it)
                 },
         )
-    return spec.resume?.let { Session.resume(setup, it) } ?: Session.open(setup)
+    return when (val origin = spec.origin) {
+        is Origin.Resume -> Session.resume(setup, origin.id)
+        is Origin.Child -> Session.child(setup, origin.parent, seed(origin, parts.store))
+        null -> Session.open(setup)
+    }
 }
+
+// The parent's rollout is only read: the child's own file holds everything it starts from.
+private suspend fun seed(
+    origin: Origin.Child,
+    store: SqliteStore,
+): List<Event> =
+    when (origin) {
+        is Origin.Fork -> {
+            val parent = store.rolloutRead(origin.parent).events
+            if (parent.isEmpty()) throw StoreException(StoreError.NotFound)
+            Lineage.fork(parent, origin.turn)
+        }
+
+        is Origin.Handoff -> {
+            Lineage.handoff(origin.parent, origin.objective, origin.summary)
+        }
+    }
 
 // An empty `core.workspace_roots` means the git checkout of the working directory, else the directory itself.
 private fun settled(

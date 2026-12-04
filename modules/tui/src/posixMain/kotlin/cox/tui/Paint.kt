@@ -25,6 +25,9 @@ import tessera.core.Glyphs as TesseraGlyphs
 internal class Paint(
     private val depth: Depth,
 ) {
+    /** The link marks of everything this paint drew, for OSC 8. */
+    val links: FrameLinks = FrameLinks()
+
     fun color(c: CoxColor): Color =
         when (val mapped = depth.map(c)) {
             CoxColor.Reset -> Color.Default
@@ -48,7 +51,7 @@ internal class Paint(
     /** A line's own style goes onto every span, as the archive's renderer laid it under them. */
     fun line(l: CoxLine): Line = Line(l.spans.map { Span(it.text, style(l.style.patch(it.style))) })
 
-    /** [lines] from [from] on, one per row of [area], cut at its width. */
+    /** [lines] from [from] on, one per row of [area], cut at its width; a linked span's cells are marked in [links]. */
     fun draw(
         buffer: Buffer,
         area: Rect,
@@ -58,7 +61,13 @@ internal class Paint(
         val canvas = Canvas(buffer, area)
         for (y in 0 until area.height) {
             val l = lines.getOrNull(from + y) ?: break
-            canvas.line(0, y, line(l), maxWidth = area.width)
+            var x = 0
+            for ((span, drawn) in l.spans.zip(line(l).spans)) {
+                if (x >= area.width) break
+                val used = canvas.text(x, y, drawn.text, drawn.style, area.width - x)
+                span.link?.let { links.mark(buffer, area.x + x, area.y + y, used, it) }
+                x += used
+            }
         }
     }
 

@@ -2,12 +2,14 @@ package cox.tui
 
 import tessera.core.Buffer
 import tessera.core.Position
+import tessera.terminal.Hyperlinks
 import tessera.terminal.MouseAction
 
 /**
  * The UI the loop runs: input and the session's events go through [update], the terminal's own effects go back to
  * the loop, and everything else a [Cmd] asks for (a submission, a fetch, a new session) goes to [commands], so the
- * session's I/O stays outside the state. [Cmd.Clear] goes to [commands] and ends the loop.
+ * session's I/O stays outside the state. [Cmd.Clear], [Cmd.Fork] and [Cmd.Handoff] go to [commands] and end the loop:
+ * the runtime opens the next session.
  */
 public class CoxApp(
     private val state: State,
@@ -16,17 +18,26 @@ public class CoxApp(
     override fun update(input: LoopInput<Msg>): List<TerminalEffect> {
         val msg = message(input) ?: return emptyList()
         return update(state, msg).mapNotNull { cmd ->
-            effect(cmd).also { if (it == null || cmd == Cmd.Clear) commands(cmd) }
+            effect(cmd).also { if (it == null || leaves(cmd)) commands(cmd) }
         }
     }
 
-    override fun takeFinished(width: Int): List<Buffer> {
+    private var links: Hyperlinks? = null
+
+    override fun takeFinished(width: Int): List<Linked> {
         val look = state.look(width)
         val paint = Paint(state.depth)
-        return state.takeFinished().map { View.cell(it, look, paint) }
+        return state.takeFinished().map { cell ->
+            View.cell(cell, look, paint).let { Linked(it, paint.links.resolve(it, state.cwd, state.caps.osc8)) }
+        }
     }
 
-    override fun view(frame: Buffer): Position = View.draw(state, frame)
+    override fun view(frame: Buffer): Position {
+        val paint = Paint(state.depth)
+        return View.draw(state, frame, paint).also { links = paint.links.resolve(frame, state.cwd, state.caps.osc8) }
+    }
+
+    override fun links(): Hyperlinks? = links
 
     /** The mouse only scrolls: the archive's clicks on a card come with the overlay slice. */
     private fun message(input: LoopInput<Msg>): Msg? =
@@ -72,9 +83,13 @@ public class CoxApp(
 
             is Cmd.Notify -> TerminalEffect.Notify(cmd.title, cmd.body)
 
-            // `/clear` leaves the loop too: the runtime opens the next session and a fresh state.
-            Cmd.Quit, Cmd.Clear -> TerminalEffect.Quit
+            Cmd.Quit -> TerminalEffect.Quit
+
+            // These leave the loop too: the runtime opens the next session and a fresh state.
+            Cmd.Clear, is Cmd.Fork, is Cmd.Handoff -> TerminalEffect.Quit
 
             else -> null
         }
+
+    private fun leaves(cmd: Cmd): Boolean = cmd == Cmd.Clear || cmd is Cmd.Fork || cmd is Cmd.Handoff
 }

@@ -37,14 +37,19 @@ public object View {
     /**
      * Draws [state] into [frame], bottom up: the status row, the status command's row, the composer, the queue and
      * the modal band above it, the todo panel, the banner on top, and the transcript (or an overlay) in what is
-     * left. Returns where the cursor goes.
+     * left. Returns where the cursor goes; [paint] keeps the link marks of what it drew.
      */
     public fun draw(
         state: State,
         frame: Buffer,
+    ): Position = draw(state, frame, Paint(state.depth))
+
+    internal fun draw(
+        state: State,
+        frame: Buffer,
+        paint: Paint,
     ): Position {
         val width = frame.width
-        val paint = Paint(state.depth)
         val bands = Bands(width, frame.height)
         val status = statusRow(state, width, paint)
         blit(status, frame, bands.take(1))
@@ -110,7 +115,10 @@ public object View {
             val from = skip.coerceAtMost(rows.height)
             skip -= from
             val count = (rows.height - from).coerceAtMost(area.y + area.height - y)
-            if (count > 0) copyRows(rows, from, frame, y, count)
+            if (count > 0) {
+                copyRows(rows, from, frame, y, count)
+                paint.links.copy(rows, from, frame, y, count)
+            }
             y += count.coerceAtLeast(0)
         }
     }
