@@ -114,11 +114,13 @@ object ScreenLedger {
                 ) +
                 drawn(
                     "DiffViewTest",
-                            *screens("diff_view_side_by_side_on_a_wide_terminal"),
+                    "it/it__diff__side_by_side_at_140_columns.snap",
+                    *screens("diff_view_side_by_side_on_a_wide_terminal"),
                 ) +
                 drawn(
                     "DiffViewKeysTest.wordDiffHighlightsChangedWords",
-                        ) +
+                    "it/it__diff__word_diff_highlights_changed_words.snap",
+                ) +
                 drawn("RewindTest.rewindTimelineSnapshot", "it/it__rewind__rewind_timeline_snapshot.snap")
         ).toMap()
 
@@ -168,7 +170,9 @@ object ScreenLedger {
                 corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal")) +
                 corrected(
                     "DiffViewTest",
-                                    *screens("git_diff_view"),
+                    "it/it__diff__diff_view_shows_a_two_file_patch_as_two_headed_blocks.snap",
+                    "it/it__diff__stacked_at_80_columns.snap",
+                    *screens("git_diff_view"),
                 ) +
                 corrected("RewindScreenTest", *screens("rewind_timeline"))
         ).toMap()
@@ -221,10 +225,6 @@ object ScreenLedger {
             "it/it__agents__agents_overlay_list.snap",
             "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
             "it/it__agents__agents_overlay_rollout.snap",
-            "it/it__diff__diff_view_shows_a_two_file_patch_as_two_headed_blocks.snap",
-            "it/it__diff__side_by_side_at_140_columns.snap",
-            "it/it__diff__stacked_at_80_columns.snap",
-            "it/it__diff__word_diff_highlights_changed_words.snap",
             "it/it__frames__composer_at_mention_open.snap",
             "it/it__frames__composer_slash_palette.snap",
             "screens/screenshots__screen_file_picker_on_at_mention.snap",

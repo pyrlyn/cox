@@ -42,7 +42,7 @@ class ScreenLedgerTest {
     @Test
     fun theSlicesPlaceTheirScreens() {
         assertEquals(34, ScreenLedger.drawn.size)
-        assertEquals(26, ScreenLedger.corrected.size)
+        assertEquals(31, ScreenLedger.corrected.size)
         assertEquals(15, ScreenLedger.notDrawnYet.size)
         assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
     }
