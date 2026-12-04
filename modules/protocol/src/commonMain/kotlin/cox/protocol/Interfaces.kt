@@ -210,4 +210,5 @@ public class ToolException(
 /** A store failure in flight. */
 public class StoreException(
     public val error: StoreError,
-) : Exception(error.describe())
+    cause: Throwable? = null,
+) : Exception(error.describe(), cause)
