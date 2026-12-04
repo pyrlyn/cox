@@ -371,8 +371,8 @@ Native code:
   that cannot take the name is a warning, never fatal. The tests write only under a scratch home.
 
 The slice draws eight snapshots: five exactly (the agents list, its rows, the rollout, the editor in Unicode and
-ASCII) and the three context overlays corrected. With K6v merged the ledger stands at 37 drawn, 29 corrected, 27
-deferred and 14 not drawn yet.
+ASCII) and the three context overlays corrected. With K6v and K6m merged the ledger stands at 39 drawn, 34
+corrected, 27 deferred and 7 not drawn yet.
 
 ### Differences from the archive
 
