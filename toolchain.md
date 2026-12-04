@@ -34,6 +34,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` 1.13.0 | local | https://github.com/Kotlin/kotlinx.serialization | The wire contract and the rollout as JSON |
 | `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows and the closest-line hint; the archive used `similar` |
 | `org.kotlincrypto.hash:sha2` 0.8.0 | local | https://github.com/KotlinCrypto/hash | SHA-256 for the line anchors of `read` and `edit` |
+| `io.github.optimumcode:json-schema-validator` 0.5.5 | local | https://github.com/OptimumCode/json-schema-validator | `cox run --json-schema`: checks the final answer against the schema (drafts 4 to 2020-12) |
 | `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`; native targets only |
 | `org.jetbrains.kotlinx:kotlinx-io-core` 0.9.3 | local | https://github.com/Kotlin/kotlinx-io | The store's files: rollouts, archived outputs, the lock holder, on JVM, POSIX and Windows |
 | `app.cash.sqldelight` 2.4.1 (plugin), `sqlite-3-38-dialect` | local | https://github.com/sqldelight/sqldelight | The store's schema (the migrations) and its queries, checked at build time and generated as typed Kotlin |

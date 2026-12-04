@@ -27,19 +27,26 @@ internal class Approver(
 
 internal const val NO_APPROVER = "no approver in headless mode"
 
+/** Where a headless run prints, and in which shape. */
+internal class Output(
+    val format: OutputFormat,
+    val console: Console,
+)
+
 /**
- * Runs [turn] on [session] to its end, printing what [format] shows on [console], and folds its events into an
- * [Outcome]. The turn runs on its own coroutine, so an ask in the middle of it can be answered from here.
+ * Runs [turn] on [session] to its end, printing what [output] shows, and folds its events into [outcome], which a
+ * run of more than one turn shares. The turn runs on its own coroutine, so an ask in the middle of it can be
+ * answered from here.
  */
 internal suspend fun drive(
     session: Session,
     turn: Submission.UserTurn,
-    format: OutputFormat,
     approver: Approver,
-    console: Console,
+    output: Output,
+    outcome: Outcome = Outcome(),
 ): Outcome =
     coroutineScope {
-        val run = Run(session, format, approver, console, this)
+        val run = Run(session, output, approver, outcome, this)
         val running = launch { session.submit(turn) }
         val reader = approver.timeout?.let { launch { run.readDecisions() } }
         while (true) {
@@ -59,22 +66,22 @@ internal suspend fun drive(
 
 private class Run(
     val session: Session,
-    val format: OutputFormat,
+    val output: Output,
     val approver: Approver,
-    val console: Console,
+    val outcome: Outcome,
     val scope: CoroutineScope,
 ) {
-    val outcome = Outcome()
+    private val streaming = output.format == OutputFormat.STREAM_JSON
     private val pending = mutableMapOf<CallId, Job>()
 
     // This surface prints, so every event passes the one redaction first; folding the scrubbed copy keeps the result,
     // the alias and the text output scrubbed too.
     suspend fun handle(raw: Event) {
         val event = scrubEvent(raw)
-        if (format == OutputFormat.STREAM_JSON) console.out(CoxJson.encodeToString(Event.serializer(), event))
+        if (streaming) output.console.out(CoxJson.encodeToString(Event.serializer(), event))
         if (event is Event.ApprovalRequired) ask(event.call.id)
         val alias = outcome.fold(event)
-        if (format == OutputFormat.STREAM_JSON && alias != null) console.out(alias.toString())
+        if (streaming && alias != null) output.console.out(alias.toString())
     }
 
     suspend fun readDecisions() {

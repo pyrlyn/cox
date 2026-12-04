@@ -40,6 +40,14 @@ internal fun CommandBuilder.runCommand() {
             value = U32
             doc("Cap provider calls for this run (overrides `core.max_turns`).")
         }
+        option("json_schema") {
+            valueName = "FILE"
+            value = ValueKind.NonEmpty
+            doc(
+                "Check the final answer against this JSON Schema; on a mismatch one more\n" +
+                    "turn gets the errors, and a second mismatch fails the run (T67.11).",
+            )
+        }
         runAnswers()
     }
 }

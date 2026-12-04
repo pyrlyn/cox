@@ -7,7 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** `cox run` refuses its own input: [message] is printed as the error, and the exit code is 1. */
 internal class RunRefused(
     message: String,
-) : Exception(message)
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
 /**
  * The prompt `--prompt-stdin` reads: the first stdin line, a JSON string, so a prompt of many lines still takes one

@@ -60,11 +60,14 @@ internal class Outcome {
     var failed: Boolean = false
         private set
 
+    /** What `--json-schema` still found wrong with the answer after its retry; any makes the run fail. */
+    var schemaErrors: List<String> = emptyList()
+
     /** The process exit code: what the turn's stop says, except that a denied call is never a clean exit. */
     fun exitCode(): Int {
         val stop = stop
         return when {
-            failed || stop == null || stop is StopReason.Error -> EXIT_FAILURE
+            failed || schemaErrors.isNotEmpty() || stop == null || stop is StopReason.Error -> EXIT_FAILURE
             stop is StopReason.Refusal -> EXIT_DENIED
             stop == StopReason.Budget -> EXIT_BUDGET
             stop == StopReason.Interrupted -> EXIT_INTERRUPTED

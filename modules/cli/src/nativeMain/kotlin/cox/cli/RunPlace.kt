@@ -63,7 +63,8 @@ internal suspend fun runHeadless(
     val detached = CoroutineScope(context + SupervisorJob(context[Job]))
     return try {
         // Both are refused before a session opens, so a mistyped line costs nothing.
-        val asked = Asked(prompt(matches, place.host) ?: throw RunRefused(NO_LISTING), format(matches))
+        val prompt = prompt(matches, place.host) ?: throw RunRefused(NO_LISTING)
+        val asked = Asked(prompt, format(matches), answerSchema(matches, place.cwd))
         val opened = open(matches, loaded, place, detached)
         val outcome =
             try {
@@ -92,6 +93,7 @@ private const val NO_LISTING = "`cox run` needs a prompt (-p or --prompt-stdin);
 private class Asked(
     val prompt: String,
     val format: OutputFormat,
+    val schema: AnswerSchema?,
 )
 
 private fun format(matches: Matches): OutputFormat {
@@ -149,8 +151,12 @@ private suspend fun turn(
     val timeout =
         if (opened.config.permissions.approval == ApprovalPolicy.NEVER) null else hooksTimeoutS(loaded).seconds
     val approver = Approver(timeout) { host.stdin() }
-    val user = Submission.UserTurn(asked.prompt, emptyList(), confirmThink)
-    return drive(session, user, asked.format, approver, host.console)
+    val output = Output(asked.format, host.console)
+    val outcome = drive(session, Submission.UserTurn(asked.prompt, emptyList(), confirmThink), approver, output)
+    asked.schema?.hold(outcome) { retry ->
+        drive(session, Submission.UserTurn(retry, emptyList(), confirmThink), approver, output, outcome)
+    }
+    return outcome
 }
 
 private fun print(
@@ -162,6 +168,10 @@ private fun print(
         OutputFormat.TEXT -> console.out(outcome.result)
         OutputFormat.JSON -> console.out(outcome.summary().toString())
         OutputFormat.STREAM_JSON -> console.out(outcome.resultLine().toString())
+    }
+    if (outcome.schemaErrors.isNotEmpty()) {
+        console.err("Error: the answer does not match --json-schema after one retry:")
+        outcome.schemaErrors.forEach { console.err("- $it") }
     }
 }
 
