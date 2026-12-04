@@ -10,6 +10,7 @@ import cox.render.DiffMode
 import cox.render.Glyphs
 import cox.render.Highlighter
 import cox.render.Look
+import cox.render.Pointer
 import cox.render.SyntaxTheme
 import cox.render.Theme
 import cox.render.ThemeFile
@@ -168,6 +169,12 @@ public class State(
 
     /** The other cox sessions on this machine, as the runtime last listed them; `/agents` lists them. */
     public var presence: List<Presence> = emptyList()
+
+    /** Where the last frame put the cards and the text the mouse can reach. */
+    public var hoverRows: HoverRows = HoverRows()
+
+    /** The pointer shape last asked for through OSC 22, so a move onto the same shape asks for nothing. */
+    public var pointer: Pointer = Pointer.Default
 
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =

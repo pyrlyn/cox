@@ -50,6 +50,11 @@ public sealed interface Cmd {
         public val key: String,
         public val value: String,
     ) : Cmd
+
+    /** OSC 22: the mouse pointer's shape; asked for only where the terminal draws it, and only on a change. */
+    public data class Pointer(
+        public val pointer: cox.render.Pointer,
+    ) : Cmd
 }
 
 /** What the UI asks the runtime to fetch off-screen; the answer comes back as a [Msg]. The core never sees it. */
