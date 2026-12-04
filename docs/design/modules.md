@@ -42,6 +42,7 @@ names are working names and may change in that milestone's design doc.
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
 | `:provider-openai` | `:protocol`, `:models`, `:provider` | The OpenAI Responses and Chat Completions wires | K2 |
 | `:provider-gemini` | `:protocol`, `:models`, `:provider` | The Gemini wire | K2 |
+| `:provider-sidecar` | `:protocol`, `:provider`, `:jsonrpc` | The native end of the provider sidecar: a `Provider` whose calls a JVM process built on Koog makes, the child it runs as and the wire both ends share. `:provider` for the retry loop the native wires use, `:jsonrpc` for the peer and the child pipe | Koog |
 | `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
