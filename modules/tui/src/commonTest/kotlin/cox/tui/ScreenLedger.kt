@@ -108,17 +108,6 @@ object ScreenLedger {
                     "unit/cox_tui__view__tests__queue_renders_above_composer.snap",
                 ) +
                 drawn(
-                    "AgentsTest.agentsOverlayListsOneRowPerCard",
-                    "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
-                ) +
-                drawn(
-                    "OverlayScreensTest",
-                    "it/it__agents__agents_overlay_list.snap",
-                    "it/it__agents__agents_overlay_rollout.snap",
-                    "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
-                    "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
-                ) +
-                drawn(
                     "DiffViewTest",
                     "it/it__diff__side_by_side_at_140_columns.snap",
                     *screens("diff_view_side_by_side_on_a_wide_terminal"),
@@ -132,6 +121,24 @@ object ScreenLedger {
                     "ModalScreensTest",
                     "it/it__approval__diff_two_files.snap",
                     "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
+                ) +
+                drawn(
+                    "AgentsTest.agentsOverlayListsOneRowPerCard",
+                    "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
+                ) +
+                drawn(
+                    "OverlayScreensTest",
+                    "it/it__agents__agents_overlay_list.snap",
+                    "it/it__agents__agents_overlay_rollout.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
+                ) +
+                drawn(
+                    "PickerScreensTest",
+                    "it/it__frames__composer_at_mention_open.snap",
+                    "it/it__frames__composer_slash_palette.snap",
+                    "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
+                    "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
                 )
         ).toMap()
 
@@ -173,12 +180,6 @@ object ScreenLedger {
                     "unit/cox_tui__view__tests__placeholder_hints_follow_context.snap",
                 ) +
                 corrected(
-                    "OverlayScreensTest.contextOverlayInEachTheme",
-                    "unit/cox_tui__view__tests__context_overlay_dark.snap",
-                    "unit/cox_tui__view__tests__context_overlay_light.snap",
-                    "unit/cox_tui__view__tests__context_overlay_no_color.snap",
-                ) +
-                corrected(
                     "DiffViewTest",
                     "it/it__diff__diff_view_shows_a_two_file_patch_as_two_headed_blocks.snap",
                     "it/it__diff__stacked_at_80_columns.snap",
@@ -191,7 +192,17 @@ object ScreenLedger {
                     "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
                     "it/it__question__modal_question_with_options.snap",
                 ) +
-                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal"))
+                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal")) +
+                corrected(
+                    "OverlayScreensTest.contextOverlayInEachTheme",
+                    "unit/cox_tui__view__tests__context_overlay_dark.snap",
+                    "unit/cox_tui__view__tests__context_overlay_light.snap",
+                    "unit/cox_tui__view__tests__context_overlay_no_color.snap",
+                ) +
+                corrected(
+                    "PickerScreensTest",
+                    *screens("file_picker_on_at_mention", "slash_command_palette", "theme_picker_over_the_built_ins"),
+                )
         ).toMap()
 
     val deferred: Map<String, LedgerEntry.Deferred> =
@@ -236,17 +247,8 @@ object ScreenLedger {
                 )
         ).toMap()
 
-    /** The modal, picker and overlay slices draw these. */
-    val notDrawnYet: Set<String> =
-        setOf(
-            "it/it__frames__composer_at_mention_open.snap",
-            "it/it__frames__composer_slash_palette.snap",
-            "screens/screenshots__screen_file_picker_on_at_mention.snap",
-            "screens/screenshots__screen_slash_command_palette.snap",
-            "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
-            "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
-            "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
-        )
+    /** Empty once the modal, picker and overlay slices met; the exit check (K6x) drops the set. */
+    val notDrawnYet: Set<String> = emptySet()
 
     /** The entry for [path], or `null` when the ledger does not place it. */
     fun entry(path: String): LedgerEntry? =

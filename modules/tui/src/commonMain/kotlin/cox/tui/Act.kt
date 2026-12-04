@@ -24,8 +24,9 @@ internal fun act(
 
         is CommandAction.Fork, is CommandAction.Handoff -> leave(state, action)
 
-        // Themes are the theme slice's, `/refine` is K8's and plugins are K7's: each says so rather than vanish.
-        is CommandAction.Theme -> said(state, Level.WARN, "theme: the picker is not built yet")
+        is CommandAction.Theme -> theme(state, action.name)
+
+        // `/refine` is K8's and plugins are K7's: each says so rather than vanish.
 
         is CommandAction.Refine -> said(state, Level.WARN, "refine: not built yet")
 

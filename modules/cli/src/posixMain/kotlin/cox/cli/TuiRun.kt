@@ -40,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tessera.terminal.Terminal
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /** How often the status line's git segment and the sibling sessions are refreshed, as the archive polled them. */
@@ -96,6 +97,9 @@ private suspend fun session(
     val session = opened.session
     val state = setup.state(opened)
     if (start.resume != null) Replay.seed(state, session.history())
+    state.files = atFiles(state.cwd)
+    state.gitBranches = gitBranches(state.cwd)
+    state.sessions = projectSessions(setup.place.home, state.cwd, Clock.System.now().epochSeconds)
     val inbox = Channel<Msg>(Channel.UNLIMITED)
     var cleared = false
     coroutineScope {
@@ -134,6 +138,10 @@ private fun perform(
 
         is Cmd.Fetch -> {
             fetcher.fetch(cmd.ask, work, inbox)
+        }
+
+        is Cmd.PersistConfig -> {
+            fetcher.persist(cmd, work, inbox)
         }
 
         is Cmd.Fork, is Cmd.Handoff -> {

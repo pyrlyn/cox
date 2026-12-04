@@ -44,6 +44,12 @@ public sealed interface Cmd {
         public val title: String,
         public val body: String,
     ) : Cmd
+
+    /** Keep [value] at the config [key] in the user's file, as `cox config set` does: a `/theme` choice. */
+    public data class PersistConfig(
+        public val key: String,
+        public val value: String,
+    ) : Cmd
 }
 
 /** What the UI asks the runtime to fetch off-screen; the answer comes back as a [Msg]. The core never sees it. */
