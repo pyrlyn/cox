@@ -6,7 +6,10 @@ import cli.Settings
 import cli.help
 import cli.parse
 import cox.config.ConfigException
+import cox.config.GuardViolation
 import cox.config.loadConfigFiles
+import cox.jsonrpc.LineTransport
+import cox.jsonrpc.ProcessStdio
 import cox.protocol.SessionId
 import kotlinx.io.files.Path
 
@@ -73,13 +76,9 @@ private suspend fun run(
             cwd = deepest.value("cwd")?.let(::Path) ?: host.cwd,
             home = deepest.value("home")?.let(::Path) ?: coxHome(host.environment),
         )
-    val loaded =
-        loadConfigFiles(line.cwd, line.home, host.environment, flagLayer(deepest, root, verbosity(arguments)))
-    loaded.violations.forEach { v ->
-        host.console.err(
-            "cox: warning: project config ignores ${v.key} = ${v.projectValue} (guard); using ${v.revertedTo}",
-        )
-    }
+    val flags = flagLayer(deepest, root, verbosity(arguments))
+    val loaded = loadConfigFiles(line.cwd, line.home, host.environment, flags)
+    loaded.violations.forEach { host.console.err("cox: warning: ${guardWarning(it)}") }
     val command = root.subcommand
     return when (command?.name) {
         RUN -> {
@@ -88,6 +87,11 @@ private suspend fun run(
 
         "stats" -> {
             stats(command.matches, line, host.console)
+        }
+
+        ACP -> {
+            val load = { cwd: Path -> loadConfigFiles(cwd, line.home, host.environment, flags) }
+            serveAcp(RunPlace(line.cwd, line.home, host), load, LineTransport(ProcessStdio()))
         }
 
         "config" -> {
@@ -154,11 +158,17 @@ internal fun withProjectValue(arguments: List<String>): List<String> {
  */
 internal fun coxHome(environment: Map<String, String>): Path {
     environment["COX_HOME"]?.takeIf { it.isNotEmpty() }?.let { return Path(it) }
-    val user =
-        (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() }
-            ?: throw ConfigException("core.home", "neither COX_HOME nor HOME is set")
+    val user = userHome(environment) ?: throw ConfigException("core.home", "neither COX_HOME nor HOME is set")
     return Path(user, ".cox")
 }
+
+/** The user's home: `HOME`, else `USERPROFILE` on Windows, which sets no `HOME`. */
+internal fun userHome(environment: Map<String, String>): String? =
+    (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() }
+
+/** A project config key the guard reverted, as every surface words it. */
+internal fun guardWarning(violation: GuardViolation): String =
+    "project config ignores ${violation.key} = ${violation.projectValue} (guard); using ${violation.revertedTo}"
 
 private fun printPlain(
     exit: Parsed.Exit,

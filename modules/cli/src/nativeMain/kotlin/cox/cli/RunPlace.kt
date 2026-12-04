@@ -123,7 +123,7 @@ private suspend fun open(
                 Places(
                     cwd = cwd.toString(),
                     home = place.home,
-                    userHome = (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() },
+                    userHome = userHome(environment),
                     projectRoot = findGitRoot(cwd)?.toString(),
                 ),
             answer = matches.value("answer"),
