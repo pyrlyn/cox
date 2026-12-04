@@ -110,11 +110,12 @@ internal class Exchange(
         live.emit(Event.ItemDone(reply.assistant))
         return when {
             reply.calls.isEmpty() -> {
+                live.index(reply.text)
                 reply.stop as? StopReason.Refusal ?: StopReason.EndTurn
             }
 
             else -> {
-                ToolBatch(live, interrupt).run(reply.calls)
+                ToolBatch(live, turn, interrupt).run(reply.calls)
                 if (interrupt.isCompleted) StopReason.Interrupted else null
             }
         }

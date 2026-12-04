@@ -21,6 +21,7 @@ import cox.protocol.ToolCall
  * rollout back. A resumed session therefore sends the request the live one would have sent, because there is one
  * way to turn events into messages and no second copy of the state to drift from it.
  */
+
 public class History {
     private val log = ArrayList<Message>()
 
@@ -34,6 +35,9 @@ public class History {
     private val calls = HashMap<CallId, ToolCall>()
     private val held = ArrayList<Grant>()
     private val refs = LinkedHashMap<CallId, ArchiveRef>()
+
+    // Where each main turn starts in the log, for a rewind that cuts the conversation.
+    private val marks = TurnMarks()
 
     /** The ordinal of the last turn that started. */
     public var turns: Int = 0
@@ -54,6 +58,10 @@ public class History {
     /** The session-wide grants in force, in the order they were given. */
     public val grants: List<Grant>
         get() = held.toList()
+
+    /** Where each main turn still in the conversation starts, oldest first. */
+    internal val turnMarks: List<TurnMark>
+        get() = marks.all
 
     /** Where the full output of every finished call was archived. */
     public val archives: Map<CallId, ArchiveRef>
@@ -91,6 +99,15 @@ public class History {
                 open.clear()
             }
 
+            // The user's cut: the conversation stops before the turn. The rollout keeps every line, so the cut is
+            // the fold's to replay.
+            is Event.Rewound -> {
+                if (event.conversation) {
+                    flush()
+                    marks.cut(event.toTurn)?.let { log.subList(it, log.size).clear() }
+                }
+            }
+
             else -> {}
         }
     }
@@ -101,6 +118,7 @@ public class History {
         settle()
         turns = maxOf(turns, event.seq)
         turnStart = log.size
+        marks.start(event.seq, log.size)
     }
 
     private fun item(event: Event) {
@@ -226,5 +244,37 @@ public class History {
             events.forEach(history::apply)
             return history
         }
+    }
+}
+
+/** Where main turn [seq] starts: the index of its first message in the conversation. */
+internal data class TurnMark(
+    val seq: Int,
+    val index: Int,
+)
+
+/** The start of every main turn still in the conversation, oldest first. */
+internal class TurnMarks {
+    private val marks = ArrayList<TurnMark>()
+
+    val all: List<TurnMark> get() = marks.toList()
+
+    fun start(
+        seq: Int,
+        index: Int,
+    ) {
+        marks += TurnMark(seq, index)
+    }
+
+    /**
+     * Forgets the turns from [toTurn] on and returns where their messages begin; null when no such turn is left,
+     * as after a compaction that already took them.
+     */
+    fun cut(toTurn: Int): Int? {
+        val at = marks.indexOfFirst { it.seq >= toTurn }
+        if (at < 0) return null
+        val start = marks[at].index
+        marks.subList(at, marks.size).clear()
+        return start
     }
 }

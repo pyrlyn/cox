@@ -16,6 +16,7 @@ import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolResult
+import cox.protocol.TurnId
 import cox.protocol.Workspace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -32,8 +33,10 @@ import kotlinx.coroutines.sync.withPermit
  */
 internal class ToolBatch(
     private val live: Live,
+    private val turn: TurnId,
     private val interrupt: Deferred<Unit>,
 ) {
+    private val checkpoints = Checkpoints(live)
     private val setup = live.setup
     private val tools = setup.tools.associateBy { it.spec.name }
 
@@ -55,9 +58,10 @@ internal class ToolBatch(
             }
         }
         results += execute(cleared)
-        for (call in calls) {
-            live.emit(Event.ToolCallDone(call.id, results[call.id] ?: failed("tool did not return")))
-        }
+        val done = calls.map { it.id to (results[it.id] ?: failed("tool did not return")) }
+        done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, result)) }
+        // Tool results are text the user will search for.
+        live.index(done.joinToString("\n") { it.second.visible })
     }
 
     // What a call is to the permission decision. An unknown tool has nothing to judge and fails on its own.
@@ -129,8 +133,10 @@ internal class ToolBatch(
                 output = { live.emit(Event.ToolCallOutput(call.id, it)) },
                 relay = Questions(live),
             )
+        val pending = checkpoints.before(turn, one.tool, call)
         val output =
             interruptible(interrupt) { invoke(one.tool, call, cx) } ?: errorOutput(ToolError.Cancelled.describe())
+        checkpoints.after(turn, call.id, pending)
         // The whole output is archived before anything else reads it, so no later step can lose a byte of it.
         val bytes = output.text.encodeToByteArray()
         val archived =
@@ -171,10 +177,7 @@ internal class ToolBatch(
     private fun workspace(): Workspace =
         Workspace(
             cwd = setup.cwd,
-            // No configured root means the working directory, never "anywhere" and never "nowhere".
-            roots =
-                setup.config.core.workspaceRoots
-                    .ifEmpty { listOf(setup.cwd) },
+            roots = live.roots,
             sandbox = setup.config.sandbox.policy(),
         )
 

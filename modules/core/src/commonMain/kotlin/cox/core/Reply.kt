@@ -46,6 +46,11 @@ internal class Reply(
     var error: ProviderError? = null
         private set
 
+    private val said = StringBuilder()
+
+    /** The answer's text so far. */
+    val text: String get() = said.toString()
+
     private var replying = false
     private var thought: Thought? = null
     private var building: Building? = null
@@ -80,12 +85,30 @@ internal class Reply(
             startReply()
         }
         when (event) {
-            is ProviderEvent.TextDelta -> live.emit(Event.TextDelta(assistant, event.text))
-            is ProviderEvent.ThinkingDelta -> think(event.text)
-            is ProviderEvent.Stop -> stop = event.stop
-            is ProviderEvent.Usage -> usage = event.usage
-            is ProviderEvent.Error -> error = event.error
-            else -> build(event)
+            is ProviderEvent.TextDelta -> {
+                said.append(event.text)
+                live.emit(Event.TextDelta(assistant, event.text))
+            }
+
+            is ProviderEvent.ThinkingDelta -> {
+                think(event.text)
+            }
+
+            is ProviderEvent.Stop -> {
+                stop = event.stop
+            }
+
+            is ProviderEvent.Usage -> {
+                usage = event.usage
+            }
+
+            is ProviderEvent.Error -> {
+                error = event.error
+            }
+
+            else -> {
+                build(event)
+            }
         }
     }
 

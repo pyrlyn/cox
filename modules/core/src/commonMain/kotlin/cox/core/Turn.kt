@@ -79,9 +79,11 @@ internal class Turn(
     private suspend fun start(
         tier: Tier,
         model: ModelId,
-    ) {
+    ): Int {
         started = true
-        live.emit(Event.TurnStarted(id, live.read { turns } + 1, Job.Main, tier, model))
+        val seq = live.dial { ++turnSeq }
+        live.emit(Event.TurnStarted(id, seq, Job.Main, tier, model))
+        return seq
     }
 
     private suspend fun begin(
@@ -90,7 +92,9 @@ internal class Turn(
     ) {
         val images = setup.provider.acceptsImages(route.model)
         val (kept, held) = Context.admit(input.attachments, route.model, images)
-        start(route.tier, route.model)
+        val seq = start(route.tier, route.model)
+        live.index(seq, input.text)
+        Checkpoints(live).markTurn(seq)
         val item = ItemId.new()
         live.emit(Event.ItemStarted(item, ItemKind.UserMessage(input.text, kept)))
         live.emit(Event.ItemDone(item))

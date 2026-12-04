@@ -146,8 +146,9 @@ internal suspend fun open(
     config: Config = testConfig(),
     tools: List<Tool> = STUB_TOOLS,
     store: MemoryStore = MemoryStore(),
+    tweak: SessionSetup.() -> SessionSetup = { this },
 ): Opened {
-    val setup = SessionSetup(config, provider, tools, store, store, CWD)
+    val setup = SessionSetup(config, provider, tools, store, store, CWD).tweak()
     return Opened(Session.open(setup), store, setup)
 }
 

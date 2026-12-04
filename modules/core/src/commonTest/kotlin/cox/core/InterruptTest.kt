@@ -72,7 +72,13 @@ class InterruptTest {
             assertTrue(Event.ItemDone(reply) in events)
             val last = opened.session.history().last()
             assertEquals(Role.ASSISTANT to listOf<Content>(Content.Text("half an ans")), last.role to last.content)
-            assertTrue(opened.store.usageRows().isEmpty(), "no usage was reported")
+            assertTrue(
+                opened.store
+                    .recorded()
+                    .usage
+                    .isEmpty(),
+                "no usage was reported",
+            )
         }
 
     @Test
@@ -357,7 +363,12 @@ class InterruptTest {
 
             assertTrue(Event.Error(CoreError.Provider(ProviderError.Overloaded), fatal = false) in events)
             assertEquals(StopReason.Error, stopOf(events))
-            assertTrue(opened.store.usageRows().isEmpty())
+            assertTrue(
+                opened.store
+                    .recorded()
+                    .usage
+                    .isEmpty(),
+            )
         }
 
     @Test
@@ -380,7 +391,11 @@ class InterruptTest {
             val opened = open(Staged({ emit(ProviderEvent.TextDelta("hi")) }))
 
             val events = runTurn(opened, "go")
-            val row = opened.store.usageRows().single()
+            val row =
+                opened.store
+                    .recorded()
+                    .usage
+                    .single()
 
             assertEquals(StopReason.EndTurn, stopOf(events))
             assertTrue(row.usage.estimated)

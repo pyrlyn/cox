@@ -1,9 +1,11 @@
 package cox.core
 
 import cox.protocol.Archive
+import cox.protocol.Checkpointer
 import cox.protocol.Config
 import cox.protocol.CoreError
 import cox.protocol.Event
+import cox.protocol.HunkReverter
 import cox.protocol.Level
 import cox.protocol.Message
 import cox.protocol.Provider
@@ -45,6 +47,10 @@ public data class SessionSetup(
      * run unconfined and unasked.
      */
     public val confines: Boolean = false,
+    /** Reads and restores files for checkpoints and rewind; `null` means the session keeps no checkpoints. */
+    public val checkpointer: Checkpointer? = null,
+    /** Puts one review hunk back; `null` refuses a hunk revert. */
+    public val hunkReverter: HunkReverter? = null,
     /** The tier main turns run on until a submission changes it. */
     public val tier: Tier = Tier.CODE,
     /** Measures how long a thought and a tool call took. */
@@ -110,6 +116,10 @@ public class Session private constructor(
                 switchModel(submission)
             }
 
+            is Submission.Rewind, Submission.Redo, is Submission.RevertFile, is Submission.RevertHunk -> {
+                rewind(submission)
+            }
+
             Submission.Shutdown -> {}
 
             else -> {
@@ -150,6 +160,18 @@ public class Session private constructor(
             // A fresh signal: an interrupt that came between turns stopped nothing and must not stop this one.
             val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
             if (signal != null) Turn(live, signal).run(input)
+        }
+    }
+
+    // Files and history must not move under a running turn; holding the turn lock also keeps one from starting.
+    private suspend fun rewind(submission: Submission) {
+        val idle = turns.tryLock()
+        try {
+            Rewinder(live, idle).handle(submission)
+        } catch (e: StoreException) {
+            live.emit(Event.Error(CoreError.Store(e.error), fatal = false))
+        } finally {
+            if (idle) turns.unlock()
         }
     }
 
@@ -266,6 +288,8 @@ public class Session private constructor(
             live: Live,
             truncated: Boolean,
         ): Session {
+            val seq = maxOf(live.read { turns }, lastCheckpointTurn(live))
+            live.dial { turnSeq = seq }
             val mode = live.mode()
             val session = Session(live)
             session.live.emit(Event.StateChanged(mode), Reach.ROLLOUT)
@@ -273,6 +297,16 @@ public class Session private constructor(
             if (truncated) session.live.emit(Event.Notice(Level.WARN, TRUNCATED), Reach.STREAM)
             return session
         }
+
+        // A rewind numbers the pre-images it writes with a turn no event records; only its rows remember it.
+        private suspend fun lastCheckpointTurn(live: Live): Int =
+            try {
+                live.setup.store
+                    .checkpointList(live.id)
+                    .maxOfOrNull { it.turn } ?: 0
+            } catch (_: StoreException) {
+                0
+            }
 
         private fun started(
             setup: SessionSetup,

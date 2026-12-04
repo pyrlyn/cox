@@ -6,6 +6,7 @@ import cox.protocol.Event
 import cox.protocol.Job
 import cox.protocol.PermissionMode
 import cox.protocol.SessionId
+import cox.protocol.StoreException
 import cox.protocol.Tier
 import cox.protocol.Usage
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +35,14 @@ internal class Dials {
 
     // The questions tools asked the person; a reply of null dismisses one.
     val questions = HashMap<CallId, CompletableDeferred<String?>>()
+
+    // The last turn number given out. A rewind takes one of its own for the pre-images it writes, and no event
+    // says so, which is why the count lives here and not in the fold.
+    var turnSeq = 0
+    var checkpointWarned = false
+
+    // The turn a redo last went back to, so a second redo does not undo the first.
+    var redone: Int? = null
 }
 
 /** Where an event goes. */
@@ -68,6 +77,11 @@ internal class Live(
     private val dials = Dials()
 
     val events: ReceiveChannel<Event> get() = out
+
+    /** Where the tools may write. No configured root means the working directory, never anywhere or nowhere. */
+    val roots: List<String> =
+        setup.config.core.workspaceRoots
+            .ifEmpty { listOf(setup.cwd) }
 
     /**
      * Records [event]: the rollout first, then the fold, then the stream. A caller cancelled half way would
@@ -113,6 +127,23 @@ internal class Live(
         overrides: Overrides,
         confirmThink: Boolean,
     ): Routed = Router.pick(setup.config, Job.Main, setup.tier, overrides, confirmThink)
+
+    /** Indexes [text] for session search under turn [seq]; best effort, as the store's contract says. */
+    suspend fun index(
+        seq: Int,
+        text: String,
+    ) {
+        try {
+            setup.store.rolloutIndex(id, seq, text)
+        } catch (_: StoreException) {
+            // The rollout holds the text; only search misses it.
+        }
+    }
+
+    /** [index] under the turn running now. */
+    suspend fun index(text: String) {
+        index(dial { turnSeq }, text)
+    }
 
     /** No event leaves the session after this; what was sent can still be read. */
     fun close() {
