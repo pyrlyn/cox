@@ -6,6 +6,11 @@ import cox.protocol.SandboxPolicy
 /** Part of macOS since 10.5; an absolute path because the sandbox must not depend on what `PATH` resolves. */
 internal const val SANDBOX_EXEC: String = "/usr/bin/sandbox-exec"
 
+private const val POSIX_SHELL = "/bin/sh"
+
+// `$0` and `$@` are the program and its arguments, appended after the line: nothing is quoted into it.
+private const val EXEC_ARGV = "exec \"\$0\" \"\$@\""
+
 /** What one call is confined to: the policy and the workspace roots it applies over. */
 public data class SandboxScope(
     /** The sandbox settings in effect. */
@@ -91,6 +96,24 @@ public class Sandbox(
         scope: SandboxScope,
         program: List<String>,
     ): List<String> = wrap(active(scope.policy), scope, program)
+
+    /**
+     * The argv that runs [program] with [args] (a server, an agent: anything started by name rather than as a shell
+     * line) under the scope's policy. The backend wraps `/bin/sh -c 'exec "$0" "$@"'` with the program and its
+     * arguments after it, so `PATH` is searched inside the sandbox and no argument is ever quoted into a shell line.
+     * Under bubblewrap the directory holding [program] is mounted back if it lives under the private `/tmp`. Landlock
+     * is refused as in [argv]; danger-full-access and a host with no backend get the hop bare, and deciding whether
+     * that is acceptable is the caller's.
+     */
+    public fun programArgv(
+        scope: SandboxScope,
+        program: String,
+        args: List<String>,
+    ): List<String> {
+        val backend = active(scope.policy)
+        val wrapped = wrap(backend, scope, listOf(POSIX_SHELL, "-c", EXEC_ARGV, program) + args)
+        return if (backend == Backend.BWRAP) Bwrap.exposeUnderPrivateTmp(paths, wrapped, listOf(program)) else wrapped
+    }
 
     /** The one place a policy becomes an argv; [backend] is a parameter so the Landlock refusal is testable. */
     internal fun wrap(
