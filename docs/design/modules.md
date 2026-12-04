@@ -67,7 +67,7 @@ names are working names and may change in that milestone's design doc.
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
-  archive's trycmd cases.
+  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor` and `cox completions` since K5w.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -84,10 +84,11 @@ names are working names and may change in that milestone's design doc.
 - `:config` (K5): the layered config checked against the archive's schema, the project guard list, provenance
   and the comment-keeping edits. See [k5-surfaces.md](k5-surfaces.md).
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
-  files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory. See
+  files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
+  servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
   [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
-  server that offers cox's tools over stdio. Session wiring and the `cox mcp` commands are not in it yet. See
+  server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
 
 Every other row is filled by its milestone.

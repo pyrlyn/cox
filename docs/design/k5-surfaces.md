@@ -13,7 +13,8 @@ request of the milestone.
 | K5b | `:session` (assembly) and `cox run -p` with text, json, stream-json and `--json-schema`; the archive's `run_*` fixtures | Done on `k5b-run` |
 | K5c | `:target`: run targets over ssh, Docker, Lima and Colima | Ported on its own branch |
 | K5d | `:mcp`: MCP client and server | Being ported |
-| K5e | `:acp`, `:serve` (app server), `doctor`, `sessions`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | After K5b |
+| K5w | MCP in the session and `cox mcp`, `--on`, `cox doctor`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | Done on `k5w-wiring` |
+| K5e | `:acp`, `:serve` (app server), `sessions` | After K5b |
 
 ## `:config`
 
@@ -126,10 +127,99 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
 - Not ported yet, so not on the command line: `--loop` and `--max-iterations`, `--image`, `--autonomous`;
   `cox run` without a prompt fails with a message instead of listing sessions to resume (that comes with
   `cox sessions`).
-- Not assembled yet: MCP servers, run targets (`--on`), plugins and the ABI provider map, hooks, skills,
+- Not assembled yet: plugins and the ABI provider map, hooks, skills,
   instruction files and the memory index in the system prompt, external and cloud agents, `refine`, `web_fetch`
   (#120) and the docs tools. `COX_PROVIDER=replay` is refused as unsupported until the replay provider is wired.
-- Keys come from the environment only: the keyring is not wired into `cox run` yet.
+- Provider keys come from the environment only: the keyring holds MCP tokens, and is not asked for provider keys
+  yet.
 - The architect-mode hint (`pass --mode architect to confirm it`) is not printed: the core has no `core.mode` yet.
 - The `--prompt-stdin` refusal does not quote the JSON parser's own message, which differs from serde's.
 
+## MCP, run targets, doctor and completions (K5w)
+
+### MCP in the session
+
+`:session` ports the archive's `cox-session/src/mcp.rs`. `McpServers` discovers the servers in effect for the
+working directory (config, the project's `.mcp.json`, `~/.claude.json`) and connects them; `openSession` takes an
+`McpHost` (the platform, the secrets, the opener and the login prompt) and connects before the tools are fixed, so
+`tool_search` indexes the servers' tools too. `mcp.enabled = false` (`--no-mcp`) connects nothing. A server that
+does not start, or that the sandbox cannot wrap, is a line in `Opened.warnings`; `cox run` prints each as
+`cox: warning: <line>`, scrubbed of secrets and control sequences, and goes on.
+
+Every stdio server runs under the session's sandbox through `Sandbox.programArgv` (the `/bin/sh -c 'exec "$0" "$@"'`
+hop under `sandbox-exec` or `bwrap`) unless its config sets `sandbox = false` or the session is
+`danger-full-access`. Where nothing can wrap an argv (no backend, or Landlock, which confines in a hook an argv
+cannot carry) the server is dropped with one notice, never started bare. Tool trust lives in the store's
+`mcp_tool_trust` table (migration 2) behind `StoreTrust`. MCP tokens live in the OS keyring under service `cox`,
+account `mcp/<server>`: `platformKeyring` is the macOS Keychain (Security framework), `COX_KEYRING=off` turns it off,
+and Linux and Windows have no keyring in this build yet (every write fails with that reason). The command line's
+host carries the keyring, the opener, the MCP platform and the stdio `cox mcp` serves on as injected `Devices`; a
+test's keyring is off and its opener opens nothing. The binary names itself `cox <version>` as client and server.
+
+### `cox mcp`
+
+| Line | What it does |
+|---|---|
+| `cox mcp [--allow-write] [--tools A,B]`, `cox mcp serve …` | Serves `read`, `grep`, `glob` (`--allow-write` adds `edit`, `write`, `apply_patch`; `bash` only by name) over stdio, each call through the permission engine with the `never` policy: an ask is refused with its reason |
+| `cox mcp login <server>` | OAuth for an HTTP server in the browser; prints `cox: mcp login: open <url>` and stores the token |
+| `cox mcp logout <server>` | Forgets the token |
+| `cox mcp trust [<server>]` | Approves a server's current tool hashes, or lists the `pending` and `changed` tools |
+| `cox mcp list` | One line per server in effect: name, `stdio` or `http`, and where it is configured |
+
+The served workspace is the configured roots, else the working directory (not its git checkout, as in the
+archive), under the configured sandbox. The MCP conformance tests are the archive's `mcp_serve.rs` (through the
+injected stdio, with the real tools over a scratch folder) and #98, the archive's `serve_contract.rs` from PR #490
+(`ServeContractTest` in `:mcp`: schemas, one text block, an unknown tool as a protocol error that leaves the
+connection up, bad arguments and a `ToolException` as error results, overlapping calls).
+
+### `--on <target>`
+
+`:session` resolves a target from `[targets.<name>]`, then `desktop.remote_hosts` (as `ssh:<alias>`), then the
+literal `kind:name`, with `[launchers]` per kind (`resolveTarget`, `configuredTargets`). `:cli` ports
+`on_target.rs`: only `--model`, `--mode`, `--permission-mode`, `--sandbox`, and for `cox run` `--max-turns`,
+`--output-format`, `--resume` and `--continue` cross to the remote `cox`, with `--cwd` set to the target's `cwd`;
+any other flag set on the line is refused by name. `cox run --on` sends the prompt as a JSON string on the first
+stdin line (`--prompt-stdin`), never on the command line, then passes stdin through as the approvals channel; the
+TUI form asks for a terminal and shares this one. The exit code is the remote's; a launcher killed by a signal is 1.
+The launcher starts with exactly the environment `:target` keeps. Tests inject the runner, so none reaches ssh,
+docker, Lima or Colima; `ProcessRunnerTest` runs the real runner against `/bin/cat` and `/bin/sh`.
+
+### `cox doctor`
+
+Rows, in the archive's order, for the subsystems this build has: `COX_HOME writable`, `db` (with the newer-schema
+fix), `API keys` (the code tier's section; anthropic and typesafe fail without a key, other sections warn),
+`sandbox`, `git`, `terminal` (`TERM` and `COLORTERM`), `voice` (`not built in this cox`), `mcp sandbox` (stdio
+servers set to `sandbox = false`) and one `mcp auth <server>` row per HTTP server (`none`, `ok (expires in …)`, or a
+warning for an expired token or an unreadable keyring). Output is the archive's (`<check>: ✓|⚠|✗ <detail>`, then
+`  fix: …`) or, with `--json`, a pretty array of `{check, status, detail, fix}`; any `fail` exits 1. The shared rows
+live in `:session` (`CheckResult`), as the archive kept them in `cox-session` for the desktop checklist.
+
+### `cox completions <shell>`
+
+The kit's `cli.completions` writes clap_complete 4.6's script for `bash`, `elvish`, `fish`, `powershell` and `zsh`.
+The line is answered before the config loads, so a broken config or a missing home does not stop it and nothing is
+created. A missing or unknown shell is a usage error (exit 2).
+
+### Differences from the archive
+
+- `cox mcp serve` and `cox mcp list` are new names: the archive served on a bare `cox mcp` (still the same here)
+  and listed servers under `cox ext`.
+- `cox mcp trust` connects only the named server; the archive connected all of them and filtered.
+- Plugins' MCP servers are not discovered: plugins are not ported.
+- No elicitation asker is wired to a surface yet: `cox run` has no person to ask, and the TUI is K6.
+- `doctor` drops rows whose subsystem is not built: `toolchain` (a `rustc` check means nothing for this binary),
+  prices, catalog prices, LM Studio, `.claude/settings.json`, prefix, keybindings, LSP, external agents, plugins,
+  the typesafe client and the plugin cache print nothing; the terminal row has no size, theme or capability
+  probes. Its API key row reads the environment only, as `cox run` does, though its fix text still names the
+  keyring entry the archive read.
+- No `clink` completions: the kit does not write them.
+- No `cox targets` listing: the archive had none.
+
+### Left
+
+- A keyring on Linux (Secret Service) and Windows (Credential Manager); provider keys from the keyring.
+- The elicitation asker and the login prompt for the TUI, ACP and the app server.
+- The doctor rows above, as their subsystems are ported.
+- A real-sandbox spawn test of a wrapped stdio server (the wrap is tested on argv only).
+- Under `bwrap`, a stdio server's program given as a bare name is not resolved on `PATH` before the private `/tmp`
+  is set up, so a program that lives under `/tmp` must be given by its path.
