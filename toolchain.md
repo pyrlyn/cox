@@ -35,6 +35,9 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows and the closest-line hint; the archive used `similar` |
 | `org.kotlincrypto.hash:sha2` 0.8.0 | local | https://github.com/KotlinCrypto/hash | SHA-256 for the line anchors of `read` and `edit` |
 | `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`; native targets only |
+| `org.jetbrains.kotlinx:kotlinx-io-core` 0.9.3 | local | https://github.com/Kotlin/kotlinx-io | The store's files: rollouts, archived outputs, the lock holder, on JVM, POSIX and Windows |
+| `app.cash.sqldelight` 2.4.1 (plugin), `sqlite-3-38-dialect` | local | https://github.com/sqldelight/sqldelight | The store's schema (the migrations) and its queries, checked at build time and generated as typed Kotlin |
+| `app.cash.sqldelight:sqlite-driver` 2.4.1 | local | https://github.com/sqldelight/sqldelight | The JDBC SQLite of the JVM test target, with FTS5; test bed only |
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
 
@@ -48,6 +51,8 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | --- | --- | --- | --- |
 | `pyrlyn.kit:http`, `pyrlyn.kit:http-ktor` (`pyrlyn/packages` 97f3980) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The HTTP client behind `KitTransport`; brings the Ktor client 3.6.0 with its Darwin, Curl and WinHttp engines; native targets only |
 | `pyrlyn.kit:loopback` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | A local HTTP/1.1 server that serves the recorded streams to the real engine; test only |
+| `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
+| `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks; native targets only |
 
 ### C sources fetched at build time
 
