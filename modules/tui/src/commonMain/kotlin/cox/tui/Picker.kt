@@ -30,6 +30,8 @@ public enum class PickerKind(
     Commands("/"),
     History("history: "),
     Sessions("resume: "),
+    Rewind("rewind to: "),
+    RewindWhat("restore: "),
 }
 
 /** What a key did to a [Picker]. */
