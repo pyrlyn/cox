@@ -31,7 +31,7 @@ names are working names and may change in that milestone's design doc.
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
 | `:render` | `:protocol`, `:sanitize`, `:syntax`, `:patch` | UI-neutral rendering model for markdown and diffs. `:syntax` because highlighting runs on its grammars and capture names, which `:render` colours (so its JVM tests colour scripted captures); `:patch` for the one line diff whose hunks a tool's diff, Review's diff and a hunk revert all cut | K6 |
-| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem; and the line diff and its unified hunks | K3 |
+| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem; and the line diff, its unified hunks and the unified diff every surface prints | K3 |
 | `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
 | `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines, the bash parser behind the risk classifier and the highlight queries (cinterop) | K3 |
@@ -60,7 +60,7 @@ names are working names and may change in that milestone's design doc.
 | `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
-| `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:tools` for the unified diff an agent's whole-file edit becomes | K5 |
+| `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:patch`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:patch` for the unified diff an agent's whole-file edit becomes, `:tools` for splitting the editor's text into lines as every tool does | K5 |
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
 | `:weft` | - | Weft UI model and agent control API. Deferred with K9 | K9 |
@@ -109,12 +109,13 @@ names are working names and may change in that milestone's design doc.
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
   [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c): terminal capabilities and escapes, the keymap and its files, slash commands, the composer and
-  vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]` settings
-  (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
+- `:tui` (K6t, K6c, K6m, K6o): terminal capabilities and escapes, the keymap and its files, slash commands, the
+  composer and vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]`
+  settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
-  it is not built yet. The `Ctrl+G` diff view and the rewind timeline since K6v; K6o adds the agents, rollout and
-  context overlays, the theme editor and the user's theme files. Modals and pickers come with the other slices. See
+  it is not built yet. The `Ctrl+G` diff view and the rewind timeline since K6v, the approval and question modals
+  since K6m, and since K6o the agents, rollout and context overlays, the theme editor and the user's theme files.
+  Pickers come with the next slices. See
   [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
 
 Every other row is filled by its milestone.

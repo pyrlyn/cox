@@ -52,7 +52,7 @@ public object View {
         val input = bands.take(state.composer.lineCount.coerceIn(1, COMPOSER_ROWS))
         val queue = queueLines(state)
         paint.draw(frame, bands.take(queue.size), queue)
-        val band = modalLines(state)
+        val band = modalLines(state, width)
         paint.draw(frame, bands.take(band.size), band)
         if (state.showTodo) {
             val todo = todoRows(state, width, paint)
