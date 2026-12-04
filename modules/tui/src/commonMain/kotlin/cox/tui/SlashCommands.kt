@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.protocol.COMMANDS
+import cox.protocol.CommandRow
 import cox.protocol.Effort
 import cox.protocol.ModelId
 import cox.protocol.PermissionMode
@@ -70,28 +71,35 @@ public object SlashCommands {
             "theme" to { a -> CommandAction.Theme(a.joined) },
         )
 
+    /** The built-in commands, then each of [files] whose name no built-in takes. */
+    public fun rows(files: List<CommandRow>): List<CommandRow> =
+        COMMANDS + files.filter { file -> COMMANDS.none { it.name == file.name } }
+
     /**
      * What [line] asks for, or `null` when it is neither a slash command nor a `!` shell line. [tier] is the one
-     * `/model` switches when its first argument does not name one.
+     * `/model` switches when its first argument does not name one. A name of [files] goes to the session as a command,
+     * as a built-in the session answers does.
      */
     public fun parse(
         line: String,
         tier: Tier,
+        files: List<CommandRow> = emptyList(),
     ): CommandAction? =
         when {
             line.startsWith('!') -> shell(line.substring(1))
-            line.startsWith('/') -> slash(line.substring(1), tier)
+            line.startsWith('/') -> slash(line.substring(1), tier, files)
             else -> null
         }
 
     private fun slash(
         rest: String,
         tier: Tier,
+        files: List<CommandRow>,
     ): CommandAction? {
         val words = rest.split(Regex("\\s+")).filter { it.isNotEmpty() }
         val name = words.firstOrNull() ?: return null
         val args = Args(words.drop(1), tier)
-        return screens[name] ?: parsers[name]?.invoke(args) ?: if (COMMANDS.any { it.name == name }) {
+        return screens[name] ?: parsers[name]?.invoke(args) ?: if (rows(files).any { it.name == name }) {
             CommandAction.Submit(Submission.Command(SlashCommand(name, args.words)))
         } else {
             CommandAction.Notice("unknown command /$name; /help lists them")
@@ -170,15 +178,19 @@ public object SlashCommands {
 
 /** The text the slash commands print. */
 public object CommandText {
-    /** `/help`: the keymap as bound now, one line per context, then one line per command. */
-    public fun help(keymap: Keymap): String {
+    /** `/help`: the keymap as bound now, one line per context, then one line per command, [files] last. */
+    public fun help(
+        keymap: Keymap,
+        files: List<CommandRow> = emptyList(),
+    ): String {
         val keys =
             KeyContext.entries.map { context ->
                 val rows = keymap.rows(context).joinToString(" · ") { (key, action) -> "$key ${actionLabel(action)}" }
                 "${context.label.padEnd(CONTEXT_WIDTH)} $rows"
             }
-        val width = COMMANDS.maxOf { it.usage.length }
-        val commands = COMMANDS.map { "${it.usage.padEnd(width)}  ${it.help}" }
+        val all = SlashCommands.rows(files)
+        val width = all.maxOf { it.usage.length }
+        val commands = all.map { "${it.usage.padEnd(width)}  ${it.help}" }
         return (keys + commands).joinToString("\n")
     }
 
