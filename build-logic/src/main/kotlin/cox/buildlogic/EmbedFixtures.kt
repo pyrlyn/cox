@@ -62,7 +62,7 @@ abstract class EmbedFixtures : DefaultTask() {
         var bytes = 0
         var index = 0
         while (index < text.length) {
-            val width = if (text[index].isHighSurrogate() && index + 1 < text.length) 2 else 1
+            val width = if (text[index].isHighSurrogate() && index + 1 < text.length) SURROGATE_PAIR else 1
             val size = text.substring(index, index + width).toByteArray(Charsets.UTF_8).size
             if (bytes + size > MAX_LITERAL_BYTES) {
                 chunks += text.substring(start, index)
@@ -96,6 +96,7 @@ abstract class EmbedFixtures : DefaultTask() {
     private companion object {
         // The JVM stores a string constant in at most 65535 bytes; stay well inside it with each piece.
         const val MAX_LITERAL_BYTES = 32_768
+        const val SURROGATE_PAIR = 2
     }
 }
 
