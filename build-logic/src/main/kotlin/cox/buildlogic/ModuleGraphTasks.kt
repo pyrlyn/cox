@@ -58,6 +58,16 @@ abstract class ModuleGraphSelfTest : DefaultTask() {
         expectProblems("unknown module in the table", unknown, emptyMap(), 1)
         val onTop = rules + (":core" to ModuleRule(setOf(":cli")))
         expectProblems("dependency on a wiring module", onTop, emptyMap(), 1)
+
+        val declared = listOf("commonMainApi", "nativeMainImplementation", "commonMainCompileOnly", "implementation")
+        val ignored =
+            listOf(
+                "commonTestImplementation",
+                // The Kotlin plugin's lock-file aggregate in the first module lists every module of the build.
+                "swiftPMDependenciesForLockFilesMetadataClasspathDependencies",
+            )
+        expect(declared.all(ModuleGraph::declaresMainDependencies)) { "main configurations: $declared" }
+        expect(ignored.none(ModuleGraph::declaresMainDependencies)) { "other configurations: $ignored" }
     }
 
     private fun expectProblems(
