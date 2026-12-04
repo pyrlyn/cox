@@ -118,6 +118,12 @@ public data class Usage(
      */
     public fun contextTokens(): Int =
         (inputTokens.toLong() + cacheReadTokens + cacheWriteTokens).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+    /** The share of what the model saw that came from the cache: read over input plus read plus write; 0 for none. */
+    public fun cacheRatio(): Double {
+        val seen = inputTokens.toLong() + cacheReadTokens + cacheWriteTokens
+        return if (seen == 0L) 0.0 else cacheReadTokens.toDouble() / seen
+    }
 }
 
 /**
