@@ -58,7 +58,7 @@ private val OBJECT_SCHEMA = buildJsonObject { put("type", "object") }
 private fun JsonElement.string(key: String): String =
     ((this as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
 
-private fun stubSpec(
+internal fun stubSpec(
     name: String,
     description: String,
     risk: Risk,

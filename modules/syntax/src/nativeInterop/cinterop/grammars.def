@@ -1,0 +1,13 @@
+# The entry point of each grammar compiled into this library (build.gradle.kts passes the C files). Declared here
+# rather than read from a header: a grammar's own header is one line and differs only by this name.
+package = cox.syntax.grammars
+
+---
+typedef struct TSLanguage TSLanguage;
+
+const TSLanguage *tree_sitter_bash(void);
+const TSLanguage *tree_sitter_go(void);
+const TSLanguage *tree_sitter_python(void);
+const TSLanguage *tree_sitter_rust(void);
+const TSLanguage *tree_sitter_tsx(void);
+const TSLanguage *tree_sitter_typescript(void);

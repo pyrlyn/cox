@@ -71,7 +71,7 @@ abstract class CheckSourcesTracked : DefaultTask() {
             logger.warn("checkSourcesTracked skipped: git ls-files exited with ${result.exitValue}")
             return
         }
-        val ignored = output.toString(Charsets.UTF_8).lines().filter { it.isNotBlank() }
+        val ignored = output.toString(Charsets.UTF_8).lines().filter { it.isNotBlank() && !insideBuildOutput(it) }
         if (ignored.isNotEmpty()) {
             throw GradleException(
                 "git ignores these source files, so they would be missing from every other checkout:\n" +
@@ -79,6 +79,13 @@ abstract class CheckSourcesTracked : DefaultTask() {
                     "\nRename the directory or change .gitignore.",
             )
         }
+    }
+
+    // A tree fetched or generated into a build directory may bring a `src` of its own (the grammar sources do). Only a
+    // `build` below a `src` is the case this guards against, so a `src` below a `build` is left alone.
+    private fun insideBuildOutput(path: String): Boolean {
+        val segments = path.split('/')
+        return segments.indexOf("build") in 0 until segments.indexOf("src")
     }
 }
 

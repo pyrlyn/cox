@@ -31,8 +31,25 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `org.jetbrains.kotlinx:kotlinx-coroutines-core` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | The session loop: provider streams as flows, interrupt as cancellation |
 | `org.jetbrains.kotlinx:kotlinx-coroutines-test` 1.11.0 | local | https://github.com/Kotlin/kotlinx.coroutines | Virtual time in the loop's tests; test only |
 | `org.jetbrains.kotlinx:kotlinx-serialization-json` 1.13.0 | local | https://github.com/Kotlin/kotlinx.serialization | The wire contract and the rollout as JSON |
+| `io.github.petertrr:kotlin-multiplatform-diff` 1.4.0 | local | https://github.com/petertrr/kotlin-multiplatform-diff | The diff an edit shows and the closest-line hint; the archive used `similar` |
+| `org.kotlincrypto.hash:sha2` 0.8.0 | local | https://github.com/KotlinCrypto/hash | SHA-256 for the line anchors of `read` and `edit` |
+| `io.github.tree-sitter:ktreesitter` 0.26.0 | local | https://github.com/tree-sitter/kotlin-tree-sitter | The tree-sitter runtime and its Kotlin API for `:syntax`; native targets only |
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |
+
+### C sources fetched at build time
+
+No package manager ships a tree-sitter grammar for Kotlin/Native, so `scripts/grammars.py` downloads the generated
+C at the commit pinned in `data/grammars.json`, checks every file against its recorded SHA-256, and cinterop
+compiles it into `:syntax` with the Kotlin/Native toolchain of each target. Nothing is committed.
+
+| Package | Where | Source | Why here |
+| --- | --- | --- | --- |
+| tree-sitter-bash v0.25.1 | local | https://github.com/tree-sitter/tree-sitter-bash | The parse tree the shell risk classifier walks |
+| tree-sitter-go v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-go | Outlines of `read` |
+| tree-sitter-python v0.25.0 | local | https://github.com/tree-sitter/tree-sitter-python | Outlines of `read` |
+| tree-sitter-rust v0.24.2 | local | https://github.com/tree-sitter/tree-sitter-rust | Outlines of `read` |
+| tree-sitter-typescript v0.23.2 (typescript and tsx) | local | https://github.com/tree-sitter/tree-sitter-typescript | Outlines of `read` |
 
 ### GitHub Actions
 

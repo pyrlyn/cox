@@ -72,6 +72,10 @@ complexity, return and parameter counts), so keep functions small.
   `gradle/libs.versions.toml`. Scripts are Python.
 - **No directory named `build` under `src`.** `.gitignore` hides it, so it would be missing from every other
   checkout; `checkSourcesTracked` fails on it.
+- **A tool never opens a path itself.** It is constructed with the `ConfinedFiles` of `:sandbox` and reads and
+  writes through it, with the roots of the call's `Workspace`; its tests run against `FakeConfinedFiles` of
+  `:sandbox-testkit`. A path from a model, a plugin or a file is checked by `confine`, and no second guard is
+  written beside it.
 - **Secrets.** Never create, change or print one.
 - **Ten attempts.** If the same error survives ten attempts, stop and describe what was tried.
 

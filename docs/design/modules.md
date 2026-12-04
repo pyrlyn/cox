@@ -25,16 +25,18 @@ names are working names and may change in that milestone's design doc.
 |---|---|---|---|
 | `:protocol` | - | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
 | `:tokens` | `:protocol` | The byte-count estimate of a request. Below `:core` and the providers because both size a request and neither may depend on the other | K1 |
-| `:core` | `:protocol`, `:tokens`, `:models` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
+| `:core` | `:protocol`, `:tokens`, `:models`, `:glob` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
 | `:models` | `:protocol` | The model catalog: context windows, prices, capabilities. Pure data | K2 |
 | `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
 | `:render` | `:protocol`, `:sanitize` | UI-neutral rendering model for markdown and diffs | K6 |
-| `:patch` | - | The V4A patch engine: parse and stage, no filesystem | K3 |
-| `:search` | - | The grep and glob engine: ignore-aware walk, match and rank | K3 |
+| `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem | K3 |
+| `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
+| `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines and the bash parser behind the risk classifier (cinterop) | K3 |
 | `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
+| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
 | `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
@@ -69,6 +71,10 @@ names are working names and may change in that milestone's design doc.
   wires and the model catalog. See [k2-providers.md](k2-providers.md). `:provider-gemini` is not created: the
   archive served Gemini through the Chat wire of `:provider-openai`, and K2 ports that; a native wire is an open
   question.
+- `:glob`, `:sanitize`, `:patch`, `:search`, `:syntax`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3): the glob
+  matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
+  confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
+  See [k3-tools.md](k3-tools.md).
 
 Every other row is filled by its milestone.
 
@@ -83,5 +89,5 @@ The `cox.module` convention plugin (in `build-logic/`) gives each module:
 - a `check` that compiles main and test code for every target and links every debug executable, so a break on
   another OS shows up on the host you build on.
 
-Platform code goes in `appleMain`, `linuxMain` and `mingwMain`; a shared `posixMain` (macOS plus Linux) is added
-by the first module that needs it.
+Platform code goes in `macosMain`, `linuxMain` and `mingwMain`, and in `posixMain` for what macOS and Linux share
+(descriptors, `openat`, `realpath`); Windows stays apart in `mingwMain`.

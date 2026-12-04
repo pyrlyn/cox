@@ -4,7 +4,9 @@ import cox.protocol.ApprovalPolicy
 import cox.protocol.CallId
 import cox.protocol.DecidedBy
 import cox.protocol.PermissionMode
+import cox.protocol.PermissionsConfig
 import cox.protocol.Risk
+import cox.protocol.SandboxMode
 import cox.protocol.Segments
 import cox.protocol.ToolCall
 import cox.protocol.Why
@@ -28,7 +30,10 @@ class PermissionTest {
         mode: PermissionMode = PermissionMode.DEFAULT,
         policy: ApprovalPolicy = ApprovalPolicy.ON_REQUEST,
         grants: List<Grant> = emptyList(),
-    ): Outcome = Permission.decide(call, mode, policy, grants)
+    ): Outcome =
+        Permission
+            .compile(PermissionsConfig(), "/home/u", "/repo")
+            .decide(call, mode, policy, SandboxMode.WORKSPACE_WRITE, grants)
 
     @Test
     fun theRiskAloneDecidesInTheDefaultMode() {
@@ -96,6 +101,20 @@ class PermissionTest {
         assertEquals("read", Permission.canonicalTool("Read"))
         assertTrue(Permission.granted(call(Risk.EXEC, "project", "ls"), listOf(Grant("Bash", "ls"))))
         assertTrue(Permission.granted(call(Risk.EXEC, "mcp__git__log", "x"), listOf(Grant("mcp__git__*", "x"))))
+    }
+
+    @Test
+    fun onlyAsciiLettersAreFoldedInAToolName() {
+        // The Kelvin sign lower-cases to `k` under Unicode rules: an MCP server must not reach an allow rule for
+        // `mcp__kube__*` by naming itself with it.
+        assertEquals("mcp__Kube__x", Permission.canonicalTool("mcp__Kube__x"))
+        assertFalse(Permission.granted(call(Risk.EXEC, "mcp__Kube__x", "x"), listOf(Grant("mcp__kube__*", "x"))))
+    }
+
+    @Test
+    fun aWordBoundaryIsAnyUnicodeWhiteSpace() {
+        // NEL and the other White_Space characters end a word as they do for the archive's grants and rules.
+        assertTrue(Permission.granted(call(Risk.EXEC, "bash", "npm test\u0085x"), listOf(Grant("bash", "npm test"))))
     }
 
     @Test

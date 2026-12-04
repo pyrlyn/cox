@@ -37,6 +37,14 @@ public data class SessionSetup(
     public val archive: Archive,
     /** The working directory, as the model is told and as relative paths are read. */
     public val cwd: String,
+    /** The user's home directory, which `~/` in permission rules stands for; `null` leaves `~/` unexpanded. */
+    public val home: String? = null,
+    /**
+     * Whether the tools of this session run an exec call under the configured sandbox. While nothing does, the
+     * session is judged as one with full access: a policy that trusts the sandbox would otherwise let a command
+     * run unconfined and unasked.
+     */
+    public val confines: Boolean = false,
     /** The tier main turns run on until a submission changes it. */
     public val tier: Tier = Tier.CODE,
     /** Measures how long a thought and a tool call took. */
@@ -79,6 +87,10 @@ public class Session private constructor(
 
             is Submission.Approve -> {
                 approve(submission)
+            }
+
+            is Submission.Answer -> {
+                Questions(live).answer(submission)
             }
 
             is Submission.SetEffort -> {
@@ -184,11 +196,15 @@ public class Session private constructor(
         private const val TRUNCATED = "last rollout line was truncated and dropped"
         private const val PATH_SEPARATOR = '/'
 
-        /** A new session: its row in the store, then its first event. */
+        /**
+         * A new session: its row in the store, then its first event. A permission rule that does not parse
+         * throws [PermissionConfigException] before anything is stored.
+         */
         public suspend fun open(setup: SessionSetup): Session {
+            val permission = permission(setup)
             val id = SessionId.new()
             setup.store.sessionCreate(row(setup, id, parent = null))
-            val session = Session(Live(id, setup, History()))
+            val session = Session(Live(id, setup, History(), permission))
             session.live.emit(started(setup, id))
             session.live.emit(Event.StateChanged(setup.config.permissions.mode), Reach.ROLLOUT)
             return session
@@ -203,11 +219,17 @@ public class Session private constructor(
             parent: SessionId,
             seed: List<Event>,
         ): Session {
+            val permission = permission(setup)
             val id = SessionId.new()
             setup.store.sessionCreate(row(setup, id, parent))
             (listOf(started(setup, id)) + seed).forEach { setup.store.rolloutAppend(id, it) }
-            return reopened(setup, id, seed, truncated = false)
+            return reopened(Live(id, setup, History.of(seed), permission), truncated = false)
         }
+
+        // Compiled once per session, before the session leaves a trace, so a broken rule stops it at the start
+        // and never surfaces at the first tool call.
+        private fun permission(setup: SessionSetup): Permission =
+            Permission.compile(setup.config.permissions, setup.home, setup.cwd)
 
         private fun row(
             setup: SessionSetup,
@@ -231,25 +253,23 @@ public class Session private constructor(
             setup: SessionSetup,
             id: SessionId,
         ): Session {
+            val permission = permission(setup)
             val rollout = setup.store.rolloutRead(id)
             if (rollout.events.isEmpty()) throw StoreException(StoreError.NotFound)
-            return reopened(setup, id, rollout.events, rollout.truncated)
+            return reopened(Live(id, setup, History.of(rollout.events), permission), rollout.truncated)
         }
 
         // The mode a session opens in is recorded every time it opens, so a later resume never falls back to a
         // wider mode than the one the session last ran under. A rollout from before that record opens in the
         // configured mode.
         private suspend fun reopened(
-            setup: SessionSetup,
-            id: SessionId,
-            events: List<Event>,
+            live: Live,
             truncated: Boolean,
         ): Session {
-            val history = History.of(events)
-            val mode = history.permissionMode ?: setup.config.permissions.mode
-            val session = Session(Live(id, setup, history))
+            val mode = live.mode()
+            val session = Session(live)
             session.live.emit(Event.StateChanged(mode), Reach.ROLLOUT)
-            session.live.emit(started(setup, id), Reach.STREAM)
+            session.live.emit(started(live.setup, live.id), Reach.STREAM)
             if (truncated) session.live.emit(Event.Notice(Level.WARN, TRUNCATED), Reach.STREAM)
             return session
         }

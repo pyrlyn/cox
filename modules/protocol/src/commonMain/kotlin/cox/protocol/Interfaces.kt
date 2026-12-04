@@ -61,21 +61,49 @@ public interface Tool {
     public suspend fun shutdown() {}
 }
 
+/**
+ * Where a tool call may reach. It is not part of the call's input and gives a tool nothing to pass a trust guard
+ * with: a path still goes through confinement and a command through the sandbox.
+ */
+public data class Workspace(
+    /** The session's working directory, which a relative path is read against. */
+    public val cwd: String,
+    /** The roots a path must stay under to be read. */
+    public val roots: List<String>,
+    /** The roots a call may change. An isolated worktree leaves the main checkout out of this set. */
+    public val writableRoots: List<String> = roots,
+    /** The sandbox settings a command runs under. */
+    public val sandbox: SandboxPolicy = SandboxPolicy(),
+)
+
 /** What a running tool call may use. */
 public class ToolCx(
     /** The session the call runs in. */
     public val session: SessionId,
     /** The call itself. */
     public val call: CallId,
-    /** The session's working directory. */
-    public val cwd: String,
-    /** The workspace roots a path must stay under. */
-    public val roots: List<String>,
+    /** Where the call may read, write and run. */
+    public val workspace: Workspace,
     /** Where a tool stores output it does not hand back. */
     public val archive: Archive,
     /** Streams one chunk of output to the surface while the call runs. */
     public val output: suspend (String) -> Unit,
+    /** The way to the person the session talks to; `null` when nobody can be asked. */
+    public val relay: Relay? = null,
 )
+
+/** How a running tool call reaches the person the session talks to. */
+public fun interface Relay {
+    /**
+     * Raises [question] for [call] with the suggested [options] and waits for the reply; `null` means the person
+     * dismissed it. Cancelling the caller withdraws the question.
+     */
+    public suspend fun ask(
+        call: CallId,
+        question: String,
+        options: List<String>,
+    ): String?
+}
 
 /** The tool-output archive: full outputs live here, the model reads a pointer. */
 public interface Archive {

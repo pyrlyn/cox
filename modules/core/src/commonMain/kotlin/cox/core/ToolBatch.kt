@@ -16,6 +16,7 @@ import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolResult
+import cox.protocol.Workspace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -123,10 +124,10 @@ internal class ToolBatch(
             ToolCx(
                 session = live.id,
                 call = call.id,
-                cwd = setup.cwd,
-                roots = setup.config.core.workspaceRoots,
+                workspace = workspace(),
                 archive = setup.archive,
                 output = { live.emit(Event.ToolCallOutput(call.id, it)) },
+                relay = Questions(live),
             )
         val output =
             interruptible(interrupt) { invoke(one.tool, call, cx) } ?: errorOutput(ToolError.Cancelled.describe())
@@ -166,6 +167,16 @@ internal class ToolBatch(
         } catch (failure: Exception) {
             errorOutput("tool ${call.name} failed: ${failure.message ?: failure::class.simpleName}")
         }
+
+    private fun workspace(): Workspace =
+        Workspace(
+            cwd = setup.cwd,
+            // No configured root means the working directory, never "anywhere" and never "nowhere".
+            roots =
+                setup.config.core.workspaceRoots
+                    .ifEmpty { listOf(setup.cwd) },
+            sandbox = setup.config.sandbox.policy(),
+        )
 
     private fun errorOutput(text: String): ToolOutput = ToolOutput(text = text, isError = true)
 

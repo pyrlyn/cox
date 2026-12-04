@@ -31,6 +31,9 @@ internal class Dials {
     var interrupt = CompletableDeferred<Unit>()
     var ended = false
     val waiting = HashMap<CallId, CompletableDeferred<Decision>>()
+
+    // The questions tools asked the person; a reply of null dismisses one.
+    val questions = HashMap<CallId, CompletableDeferred<String?>>()
 }
 
 /** Where an event goes. */
@@ -56,6 +59,8 @@ internal class Live(
     val id: SessionId,
     val setup: SessionSetup,
     private val history: History,
+    /** The rules of [setup], compiled once for the session. */
+    val permission: Permission,
 ) {
     private val out = Channel<Event>(EVENT_BUFFER)
     private val recording = Mutex()

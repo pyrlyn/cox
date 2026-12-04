@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -147,6 +148,46 @@ class ImportWiresTest(unittest.TestCase):
             archive_fixtures.import_wires(self.archive, self.root)
 
         self.assertIn(names[0], str(raised.exception))
+
+
+class ImportTreesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.archive = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for source, _ in archive_fixtures.TREE_COPIES:
+            (self.archive / source / "01-case.before" / "deep").mkdir(parents=True)
+            (self.archive / source / "01-case.patch").write_text("*** Begin Patch\n", encoding="utf-8")
+            (self.archive / source / "01-case.before" / "deep" / "a.txt").write_bytes(b"one\r\n")
+
+    def test_copies_the_whole_tree_byte_for_byte(self) -> None:
+        copied = archive_fixtures.import_trees(self.archive, self.root)
+
+        for source, target in archive_fixtures.TREE_COPIES:
+            self.assertIn(str(target / "01-case.patch"), copied)
+            self.assertEqual(b"one\r\n", (self.root / target / "01-case.before" / "deep" / "a.txt").read_bytes())
+            self.assertEqual(
+                sorted(path.relative_to(self.archive / source) for path in (self.archive / source).rglob("*")),
+                sorted(path.relative_to(self.root / target) for path in (self.root / target).rglob("*")),
+            )
+
+    def test_a_file_the_archive_dropped_does_not_survive(self) -> None:
+        _, target = archive_fixtures.TREE_COPIES[0]
+        (self.root / target).mkdir(parents=True)
+        (self.root / target / "stale.patch").write_text("old\n", encoding="utf-8")
+
+        archive_fixtures.import_trees(self.archive, self.root)
+
+        self.assertFalse((self.root / target / "stale.patch").exists())
+
+    def test_a_missing_directory_names_itself_and_copies_nothing(self) -> None:
+        source, target = archive_fixtures.TREE_COPIES[0]
+        shutil.rmtree(self.archive / source)
+
+        with self.assertRaises(SystemExit) as raised:
+            archive_fixtures.import_trees(self.archive, self.root)
+
+        self.assertIn(str(source), str(raised.exception))
+        self.assertFalse((self.root / target).exists())
 
 
 class ListsTest(unittest.TestCase):

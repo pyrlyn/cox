@@ -2,6 +2,8 @@
 // `mise run ci:gen`; `mise run ci:check` fails when the two differ. Edit this file, never the YAML.
 package ci
 
+import "list"
+
 // Third-party actions, pinned by commit; the tag is what the commit was when it was pinned.
 _actions: {
 	checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" // v7.0.1
@@ -27,36 +29,53 @@ workflows: ci: {
 	}
 	permissions: contents: "read"
 
+	// What every job needs before Gradle runs: the sources, the pinned tools and the two caches.
+	_setup: [
+		{uses: _actions.checkout},
+		{
+			name: "Install the tools pinned in mise.toml"
+			uses: _actions.mise
+		},
+		{
+			// The Kotlin/Native compiler and its LLVM toolchain; they change only with the Kotlin pin.
+			name: "Cache Kotlin/Native"
+			uses: _actions.cache
+			with: {
+				path: "~/.konan"
+				key:  "konan-${{ runner.os }}-${{ runner.arch }}-\(_toolchainHash)"
+			}
+		},
+		{
+			name: "Cache Gradle downloads"
+			uses: _actions.cache
+			with: {
+				path: """
+					~/.gradle/caches
+					~/.gradle/wrapper
+					"""
+				key: "gradle-${{ runner.os }}-${{ runner.arch }}-\(_toolchainHash)"
+			}
+		},
+	]
+
 	jobs: check: {
 		// macOS is checked on a developer Mac (`mise run check`); Windows tests wait for K11.
-		name:              "check (linuxX64, mingwX64 compiled)"
+		name:              "check (linuxX64 under bubblewrap, mingwX64 compiled)"
 		"runs-on":         "ubuntu-24.04"
 		"timeout-minutes": _timeoutMinutes
-		steps: [
-			{uses: _actions.checkout},
+		// The sandbox tests fail when the host picks another backend, so a refused bubblewrap cannot pass as Landlock.
+		env: COX_EXPECT_SANDBOX: "bwrap"
+		steps: list.Concat([_setup, [
 			{
-				name: "Install the tools pinned in mise.toml"
-				uses: _actions.mise
-			},
-			{
-				// The Kotlin/Native compiler and its LLVM toolchain; they change only with the Kotlin pin.
-				name: "Cache Kotlin/Native"
-				uses: _actions.cache
-				with: {
-					path: "~/.konan"
-					key:  "konan-${{ runner.os }}-${{ runner.arch }}-\(_toolchainHash)"
-				}
-			},
-			{
-				name: "Cache Gradle downloads"
-				uses: _actions.cache
-				with: {
-					path: """
-						~/.gradle/caches
-						~/.gradle/wrapper
-						"""
-					key: "gradle-${{ runner.os }}-${{ runner.arch }}-\(_toolchainHash)"
-				}
+				// Ubuntu 24.04 keeps unprivileged user namespaces behind AppArmor and ships no profile for bwrap.
+				// The last line is the probe cox itself runs, so a refusal fails here with bwrap's own message.
+				name: "Bubblewrap for the sandbox tests"
+				run: """
+					sudo apt-get update
+					sudo apt-get install -y bubblewrap
+					sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+					bwrap --unshare-user --unshare-pid --die-with-parent --ro-bind / / --proc /proc --dev /dev /bin/true
+					"""
 			},
 			{
 				name: "Generated CI is up to date"
@@ -78,6 +97,27 @@ workflows: ci: {
 				name: "Build, lint and test"
 				run:  "./gradlew check --console=plain"
 			},
-		]
+		]])
+	}
+
+	jobs: "sandbox-landlock": {
+		// A host without bubblewrap falls back to Landlock and the network filter, and must hold the same guarantees.
+		name:              "sandbox tests (linuxX64 under Landlock)"
+		"runs-on":         "ubuntu-24.04"
+		"timeout-minutes": _timeoutMinutes
+		env: COX_EXPECT_SANDBOX: "landlock"
+		steps: list.Concat([_setup, [
+			{
+				name: "No bubblewrap"
+				run: """
+					sudo apt-get remove -y bubblewrap || true
+					if command -v bwrap; then echo "bwrap still on PATH" && exit 1; fi
+					"""
+			},
+			{
+				name: "Sandbox and tool tests"
+				run:  "./gradlew :sandbox:linuxX64Test :tools:linuxX64Test --console=plain"
+			},
+		]])
 	}
 }

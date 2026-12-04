@@ -63,6 +63,11 @@ description = "Fail when data/models/*.json is malformed, inconsistent or not in
 run = "uv run --no-project scripts/models_data.py --check"
 dir = "{{config_root}}"
 
+[tasks."grammars:lock"]
+description = "Resolve each tag in data/grammars.json to its commit and rewrite the pinned file hashes (needs the network)"
+run = "uv run --no-project scripts/grammars.py lock"
+dir = "{{config_root}}"
+
 [tasks.check]
 description = "Everything CI runs: generated CI, fixture and model data drift, script tests, then ./gradlew check"
 depends = ["ci:check", "fixtures:check", "models:check", "scripts:test"]

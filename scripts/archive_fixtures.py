@@ -140,6 +140,15 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
 )
 
 
+# Golden corpora copied whole, because a case is a directory tree: (directory in the archive, directory here).
+# fixtures/v4a holds, per case, a patch, the tree before it and the tree it must produce; fixtures/outline the
+# source files whose outlines `read` is held to.
+TREE_COPIES: tuple[tuple[Path, Path], ...] = (
+    (Path("fixtures/v4a"), Path("fixtures/v4a")),
+    (Path("fixtures/outline"), Path("fixtures/outline")),
+)
+
+
 def to_json(toml_text: str) -> str:
     """Returns the JSON twin of one TOML scenario."""
     return json.dumps(tomllib.loads(toml_text), indent=2, ensure_ascii=False) + "\n"
@@ -201,6 +210,20 @@ def import_count_tokens(archive: Path, directory: Path) -> list[str]:
     return copy_listed(archive / ARCHIVE_COUNT_TOKENS, directory, [f"{name}.json" for name in COUNT_TOKENS_NAMES])
 
 
+def import_trees(archive: Path, root: Path) -> list[str]:
+    """Replaces each listed directory with the archive's; returns the paths it wrote, relative to [root]."""
+    missing = [str(source) for source, _ in TREE_COPIES if not (archive / source).is_dir()]
+    if missing:
+        raise SystemExit(f"not in {archive}: {', '.join(missing)}")
+    copied = []
+    for source, target in TREE_COPIES:
+        # A file the archive no longer has must not survive here, so the old copy goes first.
+        shutil.rmtree(root / target, ignore_errors=True)
+        shutil.copytree(archive / source, root / target)
+        copied += sorted(str(path.relative_to(root)) for path in (root / target).rglob("*") if path.is_file())
+    return copied
+
+
 def import_wires(archive: Path, root: Path) -> list[str]:
     """Copies the wire fixtures out of an archive checkout; returns the paths it wrote, relative to [root]."""
     copied = []
@@ -230,7 +253,7 @@ def main(argv: list[str]) -> int:
             print(f"copied {SCENARIOS / name}")
         for name in import_count_tokens(arguments.archive, ROOT / COUNT_TOKENS):
             print(f"copied {COUNT_TOKENS / name}")
-        for path in import_wires(arguments.archive, ROOT):
+        for path in import_wires(arguments.archive, ROOT) + import_trees(arguments.archive, ROOT):
             print(f"copied {path}")
     for name in generate(directory):
         print(f"updated {SCENARIOS / name}")

@@ -11,12 +11,16 @@ kotlin {
         commonMain.dependencies {
             api(project(":protocol"))
             implementation(project(":tokens"))
+            // Path rules read a pattern exactly as the file search does.
+            implementation(project(":glob"))
         }
         commonTest {
             // The archive's scripted sessions and the event streams it recorded for them: the exit check of K1.
             kotlin.srcDir(embeddedFixtures("fixtures/scenarios", "cox.core", "ScenarioFixtures"))
             dependencies {
                 implementation(project(":provider-testkit"))
+                // The question a tool asks goes through the session; the test runs the real pair.
+                implementation(project(":tools"))
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
