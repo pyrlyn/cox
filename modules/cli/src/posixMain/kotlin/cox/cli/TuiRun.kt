@@ -16,6 +16,7 @@ import cox.session.Opened
 import cox.session.Origin
 import cox.session.SessionException
 import cox.syntax.TreeSitterHighlights
+import cox.tui.Ask
 import cox.tui.Caps
 import cox.tui.CapsProbe
 import cox.tui.Cell
