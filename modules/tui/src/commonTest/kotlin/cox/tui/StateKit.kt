@@ -30,19 +30,24 @@ internal fun type(
     text.forEach { press(state, Key.char(it.toString())) }
 }
 
-/** Types [text] and sends it with a plain `Enter`, the way a user queues or sends a message. */
+/**
+ * Types [text] and sends it with a plain `Enter`, the way a user queues or sends a message. A leading `/` opens the
+ * command palette, which `Esc` closes while keeping the `/`, so a command types through as the archive's tests typed
+ * it.
+ */
 internal fun typeLine(
     state: State,
     text: String,
 ): List<Cmd> {
-    type(state, text)
+    text.firstOrNull()?.let { first ->
+        press(state, Key.char(first.toString()))
+        if (first == '/') press(state, KeyCode.Named.Esc)
+    }
+    type(state, text.drop(1))
     return press(state, KeyCode.Named.Enter)
 }
 
-/**
- * [line] after the picker its leading [sigil] opens was closed with `Esc`, which keeps the sigil in the composer;
- * then `Enter`. A slash command types this way.
- */
+/** [line] after the picker its leading [sigil] opens was closed with `Esc`, which keeps the sigil; then `Enter`. */
 internal fun typeAfterSigil(
     state: State,
     sigil: Char,
@@ -50,13 +55,14 @@ internal fun typeAfterSigil(
 ): List<Cmd> {
     press(state, Key.char(sigil.toString()))
     press(state, KeyCode.Named.Esc)
-    return typeLine(state, line.removePrefix(sigil.toString()))
+    type(state, line.removePrefix(sigil.toString()))
+    return press(state, KeyCode.Named.Enter)
 }
 
 internal fun typeCommand(
     state: State,
     line: String,
-): List<Cmd> = typeAfterSigil(state, '/', line)
+): List<Cmd> = typeLine(state, line)
 
 internal fun session(
     state: State,

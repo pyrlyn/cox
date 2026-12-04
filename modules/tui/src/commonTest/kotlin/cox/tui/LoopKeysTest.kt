@@ -110,4 +110,19 @@ class LoopKeysTest {
         assertNull(state.modal)
         assertEquals("a?", state.composer.text)
     }
+
+    @Test
+    fun ctrlCTwiceQuitsWhenIdleAndInterruptsWhenBusy() {
+        val state = fresh()
+        val ctrlC = Key.char("c", Modifier.Ctrl)
+        assertEquals(emptyList(), press(state, ctrlC))
+        assertTrue(state.ctrlCArmed)
+        type(state, "x")
+        assertTrue(!state.ctrlCArmed, "any other key disarms")
+        press(state, ctrlC)
+        assertEquals(listOf<Cmd>(Cmd.Quit), press(state, ctrlC))
+        state.status.busy = true
+        assertEquals(listOf<Cmd>(Cmd.Submit(Submission.Interrupt)), press(state, ctrlC))
+        assertEquals(listOf<Cmd>(Cmd.Submit(Submission.Interrupt)), press(state, KeyCode.Named.Esc))
+    }
 }
