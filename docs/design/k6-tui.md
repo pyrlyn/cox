@@ -14,6 +14,7 @@ grows with each pull request of the milestone.
 | K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
 | K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | |
+| K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | |
 | K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | this slice |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | |
@@ -337,6 +338,60 @@ the two whole-screen shots are corrected, and differ from the archive only in th
 - The plugin grant and removal dialogs: K7. `ask` and `askNext` are where a K7 grant joins the same queue.
 - Wiring an MCP server's elicitation from `:mcp` into the session's `QuestionAsked` with an `mcp:<server>` source;
   the modal is ready for it.
+
+## Overlays, agents and themes (K6o)
+
+### Ported
+
+Common code, tested on the JVM and natively:
+
+- `/agents` (`Agents`): one row per sibling session (`Presence`, which the runtime hands in with `Msg.Agents`) and
+  one per background task the session's events started, as the archive's narrow card: name, preset, tier, cost,
+  elapsed and state. `Up` and `Down` move, `Enter` on a sibling asks for its rollout (`Ask.Rollout`) and keeps the
+  list until `Msg.Rollout` answers; the rollout goes through `Replay.cells`, the one cell renderer, into the
+  read-only `Modal.Transcript`, which pages from its top. With nothing to list it is the old notice. The status line
+  counts the siblings after the mode, with `!` while one waits for its user.
+- `/context` (`contextLines`): the window, the share in use and one bar split into system, tools, instructions and
+  history with a fill character per part, then the legend and the cached count. The split is the core's `:tokens`
+  estimate from `Event.ContextBreakdown`; the parts are rescaled to `Status.contextUsed`, the provider's count once
+  a call reported one. Before the first request it says so; with no window it says the window is unknown.
+- The theme editor (`ThemeEditor`, `Modal.EditTheme`): the 17 tokens of one theme with a swatch and the value, the
+  selected one edited in place, ten rows at a time. Every input that parses is drawn at once; `Esc` puts back what was
+  drawn when it opened; `Enter` or `Ctrl+S` asks the runtime to save (`Ask.SaveTheme`), under `<name>-custom` for a
+  built-in, and `Msg.ThemeSaved` puts the file into the catalog and draws it. `openThemeEditor` opens it by name with
+  the theme to restore, for the theme picker's `Ctrl+E`.
+- `TuiSettings.apply` takes the theme catalog and sets the state's catalog and background.
+
+Native code:
+
+- `:render`: `readThemeCatalog` names every theme file it left out, and `saveThemeFile` writes
+  `<themes>/<stem>.toml` through `setToken`, from the file already there or the built-in a `-custom` name was made
+  from, replaced whole through the kit's `fs`. Only a plain lowercase file name is written, as the archive checked.
+- `:cli` reads `<home>/themes` once when the UI starts: a broken file is a notice and is skipped. The editor's save
+  runs off the loop's thread, then sets `tui.theme` in the user's config; a refused name, a failed write or a config
+  that cannot take the name is a warning, never fatal. The tests write only under a scratch home.
+
+The slice draws eight snapshots: five exactly (the agents list, its rows, the rollout, the editor in Unicode and
+ASCII) and the three context overlays corrected. With K6v and K6m merged the ledger stands at 39 drawn, 34
+corrected, 27 deferred and 7 not drawn yet.
+
+### Differences from the archive
+
+- A theme file that does not parse is warned about; the archive left it out silently.
+- The context overlays differ from their snapshots only in the status row, which keeps the sandbox segment the
+  archive's byte count dropped (`Corrected`, as in K6c).
+- The composer's hints lay their dim style under the whole row, as the archive's line widget did; K6c had drawn it
+  under the text only, which only a `Buffer` debug snapshot shows.
+- The editor's save and the config write are one runtime step, so the state needs no command to persist `tui.theme`.
+- `PresenceStatus` and `Presence` live in `:tui`: the archive's protocol type came with the store's presence records,
+  which cox does not write yet.
+
+### Left for later slices
+
+- Nothing lists the sibling sessions yet: the store's presence records (heartbeats) are not ported, so the runtime
+  never sends `Msg.Agents` and never answers `Ask.Rollout`. The overlay draws the background tasks until then.
+- The theme picker's `Ctrl+E` that opens the editor on its row (the picker slice), and `/theme` choosing a theme.
+- K8: the worktree marker and the last-message line on an agent's card.
 
 ## Pickers (K6p)
 
