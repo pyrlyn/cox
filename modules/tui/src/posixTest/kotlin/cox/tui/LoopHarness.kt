@@ -81,15 +81,15 @@ fun headless(
  * Runs [app] on [terminal] after queueing [events] and [messages]; with a terminal that quits when idle the run ends
  * when the events are used up (or the app quits). The terminal is returned for its output.
  */
-fun runLoop(
+fun <M> runLoop(
     settings: LoopSettings,
-    app: LoopApp<String>,
+    app: LoopApp<M>,
     events: List<Event>,
-    messages: List<String> = emptyList(),
+    messages: List<M> = emptyList(),
     terminal: HeadlessTerminal = headless(),
 ): HeadlessTerminal {
     events.forEach { terminal.send(it) }
-    val inbox = Channel<String>(Channel.UNLIMITED)
+    val inbox = Channel<M>(Channel.UNLIMITED)
     messages.forEach { inbox.trySend(it) }
     TuiLoop(terminal, settings, inbox, SteppingClock()).run(app)
     return terminal
