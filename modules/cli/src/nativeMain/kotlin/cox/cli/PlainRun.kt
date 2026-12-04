@@ -44,7 +44,7 @@ private suspend fun plain(
 ): Int =
     guarded(place.host.console) { detached ->
         val start = TuiStart(matches.value("prompt"), resumed(matches, place.home, Path(place.places().cwd)))
-        val opened = place.open(loaded.config, null, start.resume, detached)
+        val opened = place.open(loaded.config, null, start.resume, detached, asks = true)
         try {
             plainSession(opened, start, TuiSettings.of(loaded.tree["tui"]), place.host)
         } finally {

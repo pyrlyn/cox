@@ -60,6 +60,8 @@ public class StandIns(
     public val provider: Provider? = null,
     /** Tools another party backs (the ACP client's), which take the place of the built-in ones of their names. */
     public val tools: List<Tool> = emptyList(),
+    /** Someone is at the surface to answer `ask_user`, so its questions are asked and [SessionSpec.answer] unused. */
+    public val asks: Boolean = false,
 )
 
 /** A built session and what it holds open; [close] ends the session and gives everything back. */
@@ -119,8 +121,8 @@ public suspend fun openSession(
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
         if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
-        val sources =
-            ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached, spec.standIns.tools)
+        val memory = memoryHome(places.home, places.cwd)
+        val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
         val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
         val session = start(spec, config, SessionParts(provider, tools, store, approval, machine))
         val held = lock ?: claim(store, session.id, spec.surface)

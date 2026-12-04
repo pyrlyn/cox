@@ -61,7 +61,7 @@ internal suspend fun runTui(
         val setup = TuiSetup(TuiSettings.of(loaded.tree["tui"]), place, loaded, terminal)
         var next: TuiStart? = start
         while (next != null) {
-            val opened = place.open(loaded.config, null, next.resume, detached)
+            val opened = place.open(loaded.config, null, next.resume, detached, asks = true)
             val cleared =
                 try {
                     session(setup, opened, next)
