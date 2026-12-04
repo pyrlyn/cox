@@ -115,8 +115,13 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
 - `--max-turns` caps the run (`core.max_turns`); the archive parsed it and never applied it.
 - `--json-schema <file>` is new: archive card T67.11 was open. The final answer of a cleanly ended run must be JSON
   that matches the schema; one retry turn gets the errors, and a second mismatch exits 1 with the errors on stderr.
-  A run that already failed or was denied is not judged. The validator is `json-schema-validator`
-  ([dependencies.md](dependencies.md) row 9).
+  A run that already failed or was denied is not judged. The check is written in `:cli` (`SchemaCheck`) over
+  types, `enum`, `const`, objects, arrays, string and number bounds, `pattern`, the combinators and local `$ref`s;
+  a schema that uses any other keyword (beside annotations such as `title` and `format`) is refused, so nothing
+  the schema forbids passes unchecked. The one Kotlin Multiplatform validator, `io.github.optimumcode:
+  json-schema-validator` 0.5.5, was tried and dropped: its `com.doist.x:normalize` dependency links the system
+  `libunistring` on Linux (`-lunistring` in its cinterop manifest), which breaks the Linux link and would make the
+  Linux binary need that library.
 - `--allowed-tools` is parsed and, as in the archive, not applied.
 - Not ported yet, so not on the command line: `--loop` and `--max-iterations`, `--image`, `--autonomous`;
   `cox run` without a prompt fails with a message instead of listing sessions to resume (that comes with

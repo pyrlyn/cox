@@ -32,8 +32,6 @@ kotlin {
             // `cox run`: the assembled session, and the one redaction every printed event passes through.
             implementation(project(":session"))
             implementation(project(":sanitize"))
-            // `cox run --json-schema`: the final answer checked against the user's schema.
-            implementation(libs.json.schema.validator)
         }
     }
     sourceSets.nativeMain.dependencies {

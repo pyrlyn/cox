@@ -46,13 +46,6 @@ Row 8 is approved and **not wired in**: K3 turned out not to need it, for the re
 | 7 | `io.github.tree-sitter:ktreesitter` with the bash, rust, typescript (and tsx), python and go grammars | 0.26.0; the grammars at the versions the archive pinned, by commit and file hash in `data/grammars.json` | `:syntax`, native targets | The official Kotlin binding of tree-sitter. The grammars are not packaged for Kotlin/Native, so `scripts/grammars.py` fetches their generated C and cinterop compiles it into the module |
 | 8 | `kotlin-kit` from [pyrlyn/packages](https://github.com/pyrlyn/packages): `process`, `fs`, `icons` | - | `process`: `:tools` (native targets, K4); `fs`: `:store` (K4) | Approved for child processes, file helpers and display width. Not wired in K3: `process` has no terminal, session or streaming, the file walk goes through the confined file access, and `icons` has no `jvm` target. K4 uses `process` for git checkpoints, which want plain pipes, a timeout and an output cap, and nothing more |
 
-
-Added in K5 under the session's approval of new dependencies (Ivan, 2026-12-04).
-
-| # | Library | Version | Used by | Why this one |
-|---|---|---|---|---|
-| 9 | `io.github.optimumcode:json-schema-validator` | 0.5.5 | `:cli` | `cox run --json-schema` validates the final answer (archive card T67.11). The one maintained Kotlin Multiplatform JSON Schema validator: drafts 4, 6, 7, 2019-09 and 2020-12 on every cox target and `jvm`, on `kotlinx-serialization-json` (it asks for 1.11.0; cox's 1.13.0 wins, so nothing is bumped). `:config`'s own checker knows only the config schema's keywords (no `required`, no `enum`) |
-
 ## 3. Needed later
 
 Decided at the milestone's design doc; listed now so nothing arrives as a surprise. Preference order, from the

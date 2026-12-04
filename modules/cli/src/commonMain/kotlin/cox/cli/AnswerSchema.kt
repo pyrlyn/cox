@@ -1,9 +1,11 @@
 package cox.cli
 
-import io.github.optimumcode.json.schema.JsonSchema
-import io.github.optimumcode.json.schema.ValidationError
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The schema `cox run --json-schema` holds the final answer to (archive card T67.11). The answer is the whole of
@@ -12,7 +14,7 @@ import kotlinx.serialization.json.Json
 internal class AnswerSchema private constructor(
     /** The file the schema came from, as the line named it. */
     val file: String,
-    private val schema: JsonSchema,
+    private val schema: SchemaCheck,
 ) {
     /** What is wrong with [answer], one line each; empty when it matches. */
     fun errors(answer: String): List<String> {
@@ -22,9 +24,7 @@ internal class AnswerSchema private constructor(
             } catch (_: SerializationException) {
                 return listOf(NOT_JSON)
             }
-        val errors = mutableListOf<ValidationError>()
-        schema.validate(element, errors::add)
-        return errors.map { "${it.objectPath.toString().ifEmpty { "/" }}: ${it.message}" }
+        return schema.errors(element)
     }
 
     /**
@@ -53,15 +53,54 @@ internal class AnswerSchema private constructor(
     companion object {
         const val NOT_JSON: String = "the answer is not JSON"
 
-        /** The schema [text] of [file]; one that is no JSON Schema is refused before any session opens. */
+        /**
+         * The schema [text] of [file]. One that is no JSON, no schema, or uses a keyword the check does not read is
+         * refused before any session opens: an unread keyword would let through an answer the schema forbids.
+         */
         fun parse(
             file: String,
             text: String,
-        ): AnswerSchema =
-            try {
-                AnswerSchema(file, JsonSchema.fromDefinition(text))
-            } catch (e: IllegalArgumentException) {
-                throw RunRefused("--json-schema $file: ${e.message}", e)
+        ): AnswerSchema {
+            val schema =
+                try {
+                    Json.parseToJsonElement(text)
+                } catch (e: SerializationException) {
+                    throw RunRefused("--json-schema $file: not JSON (${e.message})", e)
+                }
+            val refusal =
+                when {
+                    schema !is JsonObject && (schema as? JsonPrimitive)?.isString != false -> "not a JSON Schema"
+                    else -> unread(schema) ?: badPattern(schema)
+                }
+            refusal?.let { throw RunRefused("--json-schema $file: $it") }
+            return AnswerSchema(file, SchemaCheck(schema))
+        }
+
+        private fun unread(schema: JsonElement): String? =
+            keywordsIn(schema).sorted().takeIf { it.isNotEmpty() }?.let { words ->
+                "cox does not check ${words.joinToString(", ") { "`$it`" }}"
+            }
+
+        // A pattern is compiled at every check, so one that does not compile is refused here, once.
+        private fun badPattern(schema: JsonElement): String? =
+            patternsIn(schema).firstNotNullOfOrNull { pattern ->
+                runCatching { Regex(pattern) }.exceptionOrNull()?.let { "the pattern `$pattern` does not compile" }
+            }
+
+        private fun patternsIn(schema: JsonElement): List<String> =
+            when (schema) {
+                is JsonObject -> {
+                    val own = (schema["pattern"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+                    listOfNotNull(own) + schema.values.flatMap(::patternsIn)
+                }
+
+                is JsonArray -> {
+                    schema.flatMap(::patternsIn)
+                }
+
+                else -> {
+                    emptyList()
+                }
             }
     }
 }
