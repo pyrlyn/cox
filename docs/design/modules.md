@@ -32,11 +32,11 @@ names are working names and may change in that milestone's design doc.
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
 | `:render` | `:protocol`, `:sanitize`, `:syntax`, `:patch` | UI-neutral rendering model for markdown and diffs. `:syntax` because highlighting runs on its grammars and capture names, which `:render` colours (so its JVM tests colour scripted captures); `:patch` for the one line diff whose hunks a tool's diff, Review's diff and a hunk revert all cut | K6 |
 | `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem; and the line diff and its unified hunks | K3 |
-| `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
+| `:glob` | - | The glob pattern matcher and the UTF-8 order of strings. Below `:core`, `:search` and `:sandbox` because permission rules and the file search must read a pattern the same way and neither may depend on the other, and a listing, a walk and a picker sort in the one order | K3 |
 | `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines, the bash parser behind the risk classifier and the highlight queries (cinterop) | K3 |
-| `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
-| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
+| `:sandbox` | `:protocol`, `:glob` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
+| `:sandbox-testkit` | `:protocol`, `:sandbox`, `:glob` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
 | `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |

@@ -1,7 +1,7 @@
 package cox.sandbox.testkit
 
+import cox.glob.Utf8Order
 import cox.sandbox.PathStyle
-import cox.sandbox.Utf8Order
 import cox.sandbox.comparisonKey
 import cox.sandbox.components
 import cox.sandbox.parent

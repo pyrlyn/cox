@@ -9,6 +9,8 @@ kotlin {
         commonMain.dependencies {
             api(project(":protocol"))
             api(project(":sandbox"))
+            // The in-memory tree lists in the same UTF-8 order the real listing does.
+            implementation(project(":glob"))
             // The scripted runner keeps time and honours cancellation the way the real one does.
             implementation(libs.kotlinx.coroutines.core)
         }
