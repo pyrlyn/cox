@@ -192,6 +192,42 @@ class KitTransportTest {
             assertEquals(mapOf("set-cookie" to "a", "x-thing" to "1"), headers)
         }
 
+    /** The Curl engine ends a body the server cut short with a plain end of stream, not an error. */
+    @Test
+    fun aBodyShorterThanItsDeclaredLengthIsANetworkError() =
+        runTest {
+            fun engine(vararg headers: Pair<String, String>): ScriptedClient {
+                var sent = false
+                return ScriptedClient { handle ->
+                    handle(
+                        HttpHead(200, headers.toList()),
+                        HttpBody { buffer ->
+                            if (sent) {
+                                -1
+                            } else {
+                                sent = true
+                                "ping".encodeToByteArray().copyInto(buffer)
+                                "ping".length
+                            }
+                        },
+                    )
+                }
+            }
+            val cut = engine("Content-Length" to "1000")
+            val error =
+                assertFailsWith<ProviderException> { KitTransport(cut).exchange(call("http://x/")) { it.text() } }
+            assertEquals(ProviderError.Network, error.error)
+
+            assertEquals(
+                "ping",
+                KitTransport(engine("Content-Length" to "4")).exchange(call("http://x/")) { it.text() },
+            )
+            assertEquals("ping", KitTransport(engine()).exchange(call("http://x/")) { it.text() })
+            // An engine that inflates a compressed body hands over a different count than the header declares.
+            val inflated = engine("Content-Length" to "1000", "Content-Encoding" to "gzip")
+            assertEquals("ping", KitTransport(inflated).exchange(call("http://x/")) { it.text() })
+        }
+
     private companion object {
         const val TIMEOUT_S = 5
         const val LONG_TIMEOUT_S = 3_600
