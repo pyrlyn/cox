@@ -86,7 +86,12 @@ typedef struct {
 #define COX_SYS_seccomp 317
 /* AUDIT_ARCH_X86_64 from include/uapi/linux/audit.h: EM_X86_64 | __AUDIT_ARCH_64BIT | __AUDIT_ARCH_LE. */
 #define COX_AUDIT_ARCH 0xC000003EU
+/* A 64-bit process may call through the x32 table by setting __X32_SYSCALL_BIT (arch/x86/include/uapi/asm/unistd.h),
+ * and the kernel reports that as the same architecture. socket and connect keep their numbers there, so the bit is
+ * dropped before the number is compared. */
+#define COX_SYSCALL_NUMBER_MASK 0xBFFFFFFFU
 #elif defined(__aarch64__)
+#define COX_SYSCALL_NUMBER_MASK 0xFFFFFFFFU
 #define COX_SYS_socket 198
 #define COX_SYS_connect 203
 #define COX_SYS_seccomp 277
@@ -196,15 +201,17 @@ static int cox_landlock_apply(char *const *writable) {
     return failed;
 }
 
-/* What the archive's seccompiler filter compiled to: a foreign architecture is killed, connect always fails with
- * EPERM, socket fails with EPERM when the low 32 bits of its family are AF_INET or AF_INET6, everything else runs.
- * Unix sockets can still be created, never connected. */
+/* What the archive's seccompiler filter compiled to, plus the x32 spellings of the same two calls, which that filter
+ * let through: a foreign architecture is killed, connect always fails with EPERM, socket fails with EPERM when the
+ * low 32 bits of its family are AF_INET or AF_INET6, everything else runs. Unix sockets can still be created, never
+ * connected. */
 static int cox_network_filter(void) {
     struct sock_filter code[] = {
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, COX_SECCOMP_ARCH),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_AUDIT_ARCH, 1, 0),
         BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_KILL_PROCESS),
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, COX_SECCOMP_NR),
+        BPF_STMT(BPF_ALU | BPF_AND | BPF_K, COX_SYSCALL_NUMBER_MASK),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_SYS_connect, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, COX_SECCOMP_RET_ERRNO | EPERM),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, COX_SYS_socket, 0, 5),
