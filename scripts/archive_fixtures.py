@@ -63,6 +63,82 @@ COUNT_TOKENS_NAMES = (
     "05_unicode",
 )
 
+# What the provider wires are held to: recorded SSE answers, and the request bodies and event lists the archive's
+# own tests recorded for them. Each row is (directory in the archive, directory here, file names).
+ANTHROPIC_SNAPSHOT = "cox_provider_anthropic__{}.snap"
+OPENAI_SNAPSHOT = "cox_provider_openai__{}.snap"
+WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
+    (
+        Path("fixtures/anthropic"),
+        Path("fixtures/anthropic"),
+        (
+            "live_tool_use.sse",
+            "max_tokens.sse",
+            "one_tool_call.sse",
+            "parallel_tool_calls.sse",
+            "refusal.sse",
+            "text_only.sse",
+        ),
+    ),
+    (
+        Path("crates/cox-provider-anthropic/src/snapshots"),
+        Path("fixtures/anthropic-snapshots"),
+        tuple(
+            ANTHROPIC_SNAPSHOT.format(name)
+            for name in (
+                "request__tests__anthropic_request_after_compaction",
+                "request__tests__anthropic_request_parallel_tool_results",
+                "request__tests__anthropic_request_plain_text",
+                "request__tests__anthropic_request_user_image",
+                "stream__tests__anthropic_stream_max_tokens",
+                "stream__tests__anthropic_stream_one_tool_call",
+                "stream__tests__anthropic_stream_parallel_tool_calls",
+                "stream__tests__anthropic_stream_refusal",
+                "stream__tests__anthropic_stream_text_only",
+            )
+        ),
+    ),
+    (
+        Path("fixtures/openai-chat"),
+        Path("fixtures/openai-chat"),
+        (
+            "gemini-tool-signature.sse",
+            "one_tool_call.sse",
+            "parallel_tool_calls.sse",
+            "reasoning.sse",
+            "text_only.sse",
+        ),
+    ),
+    (
+        Path("fixtures/openai-responses"),
+        Path("fixtures/openai-responses"),
+        ("one_tool_call.sse", "parallel_tool_calls.sse", "text_only.sse"),
+    ),
+    (
+        Path("crates/cox-provider-openai/src/snapshots"),
+        Path("fixtures/openai-snapshots"),
+        tuple(
+            OPENAI_SNAPSHOT.format(name)
+            for name in (
+                "chat__tests__chat_request_plain_text",
+                "chat__tests__chat_request_replays_signature_on_its_tool_call",
+                "chat__tests__chat_request_tool_roundtrip",
+                "chat__tests__chat_stream_one_tool_call",
+                "chat__tests__chat_stream_parallel_tool_calls",
+                "chat__tests__chat_stream_text_only",
+                "responses__tests__responses_request_parallel_tool_calls",
+                "responses__tests__responses_request_plain_text",
+                "responses__tests__responses_request_pointer_and_compaction_summary",
+                "responses__tests__responses_request_user_image",
+                "responses__tests__responses_stream_one_tool_call",
+                "responses__tests__responses_stream_parallel_tool_calls",
+                "responses__tests__responses_stream_text_only",
+            )
+        ),
+    ),
+    (Path("fixtures/lmstudio"), Path("fixtures/lmstudio"), ("models.json",)),
+)
+
 
 def to_json(toml_text: str) -> str:
     """Returns the JSON twin of one TOML scenario."""
@@ -125,6 +201,14 @@ def import_count_tokens(archive: Path, directory: Path) -> list[str]:
     return copy_listed(archive / ARCHIVE_COUNT_TOKENS, directory, [f"{name}.json" for name in COUNT_TOKENS_NAMES])
 
 
+def import_wires(archive: Path, root: Path) -> list[str]:
+    """Copies the wire fixtures out of an archive checkout; returns the paths it wrote, relative to [root]."""
+    copied = []
+    for source, target, names in WIRE_COPIES:
+        copied += [str(target / name) for name in copy_listed(archive / source, root / target, list(names))]
+    return copied
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="report drift instead of writing")
@@ -146,6 +230,8 @@ def main(argv: list[str]) -> int:
             print(f"copied {SCENARIOS / name}")
         for name in import_count_tokens(arguments.archive, ROOT / COUNT_TOKENS):
             print(f"copied {COUNT_TOKENS / name}")
+        for path in import_wires(arguments.archive, ROOT):
+            print(f"copied {path}")
     for name in generate(directory):
         print(f"updated {SCENARIOS / name}")
     return 0

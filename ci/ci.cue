@@ -67,6 +67,10 @@ workflows: ci: {
 				run:  "mise run fixtures:check"
 			},
 			{
+				name: "Model data is up to date"
+				run:  "mise run models:check"
+			},
+			{
 				name: "Script tests"
 				run:  "mise run scripts:test"
 			},

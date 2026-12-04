@@ -27,6 +27,9 @@ public class History {
     // Tool results wait here until the batch is over: a provider wants every result of one assistant message in
     // a single user message.
     private val pending = ArrayList<Content>()
+
+    // The calls the model asked for that have not reported back, in the order asked.
+    private val unanswered = LinkedHashSet<CallId>()
     private val open = HashMap<ItemId, ItemKind>()
     private val calls = HashMap<CallId, ToolCall>()
     private val held = ArrayList<Grant>()
@@ -84,7 +87,8 @@ public class History {
             }
 
             is Event.TurnDone -> {
-                endTurn(event.stop)
+                settle()
+                open.clear()
             }
 
             else -> {}
@@ -93,7 +97,8 @@ public class History {
 
     private fun startTurn(event: Event.TurnStarted) {
         if (event.job != Job.Main) return
-        flush()
+        // A session that died inside a batch never recorded the end of its turn; the next turn closes it.
+        settle()
         turns = maxOf(turns, event.seq)
         turnStart = log.size
     }
@@ -145,10 +150,12 @@ public class History {
         when (event) {
             is Event.ToolCallRequested -> {
                 calls[event.call.id] = event.call
+                unanswered += event.call.id
                 appendToAssistant(Content.ToolUse(event.call.id, event.call.name, event.call.input))
             }
 
             is Event.ToolCallDone -> {
+                unanswered -= event.callId
                 event.result.archive?.let { refs[event.callId] = it }
                 pending += Content.ToolResult(event.callId, event.result.visible, isError = !event.result.ok)
             }
@@ -185,10 +192,13 @@ public class History {
         log += kept
     }
 
-    private fun endTurn(stop: StopReason) {
-        // An interrupted batch is not shown to the model: some of its calls never ran to the end.
-        if (stop == StopReason.Interrupted) pending.clear() else flush()
-        open.clear()
+    // A wire refuses a `tool_use` that the next message does not answer. So a batch that was stopped keeps the
+    // results it has, a stopped call's "cancelled" included, and a call that never reported back is answered here.
+    // The fold does it, not the loop, so a resumed session sends what the live one would have.
+    private fun settle() {
+        unanswered.forEach { pending += Content.ToolResult(it, UNANSWERED, isError = true) }
+        unanswered.clear()
+        flush()
     }
 
     private fun appendToAssistant(content: Content) {
@@ -207,6 +217,9 @@ public class History {
     }
 
     public companion object {
+        /** What the model reads for a call that never reported back. */
+        public const val UNANSWERED: String = "interrupted before the tool returned"
+
         /** The fold of [events], as resume reads a rollout. */
         public fun of(events: List<Event>): History {
             val history = History()

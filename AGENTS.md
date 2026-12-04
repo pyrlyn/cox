@@ -22,12 +22,13 @@ If an `AGENTS.md` or `CLAUDE.md` exists higher in the tree, follow it too. On co
 Tools come from `mise.toml`; run `mise install` once. Nothing is installed or switched globally.
 
 ```bash
-mise run check                    # everything CI runs: ci:check, fixtures:check, scripts:test, ./gradlew check
+mise run check                    # everything CI runs: ci:check, fixtures:check, models:check, scripts:test, ./gradlew check
 mise exec -- ./gradlew check      # compile and link every target, host tests, ktlint, detekt, module graph
 mise exec -- ./gradlew :core:jvmTest          # one module's common tests, no native link: the fast loop
 mise exec -- ./gradlew :core:macosArm64Test   # one module's tests as native code on the host
 mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
 mise run fixtures:gen             # after editing fixtures/scenarios/*.toml: rewrite the JSON twins
+mise run models:gen -- --models-dev <api.json>   # refresh data/models/ from a models.dev dump
 mise exec -- ktlint --format "modules/*/src/**/*.kt" "modules/*/*.kts"   # fix formatting
 ```
 
@@ -43,6 +44,7 @@ complexity, return and parameter counts), so keep functions small.
 | `ci/` | The CI workflows in CUE. `.github/workflows/` is generated; never edit it |
 | `config/detekt.yml` | detekt rules that differ from the defaults |
 | `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`; never edited by hand. A module embeds a directory of it into its tests with `embedFixtures` |
+| `data/models/` | The model and price rows `:models` embeds; written only by `scripts/models_data.py`, never by hand |
 | `scripts/` | Python scripts (standard library only) with their tests |
 | `docs/` | Plan, tasks, archive analysis and design docs |
 | `mise.toml` | Every tool version, and the `mise run` tasks |

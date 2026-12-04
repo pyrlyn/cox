@@ -53,8 +53,18 @@ description = "Fail when a fixtures/scenarios/*.json differs from its .toml"
 run = "uv run --no-project scripts/archive_fixtures.py --check"
 dir = "{{config_root}}"
 
+[tasks."models:gen"]
+description = "Rewrite data/models/*.json: mise run models:gen -- --archive <dir> | --models-dev <api.json>"
+run = "uv run --no-project scripts/models_data.py"
+dir = "{{config_root}}"
+
+[tasks."models:check"]
+description = "Fail when data/models/*.json is malformed, inconsistent or not in canonical form"
+run = "uv run --no-project scripts/models_data.py --check"
+dir = "{{config_root}}"
+
 [tasks.check]
-description = "Everything CI runs: generated CI and fixture drift, script tests, then ./gradlew check"
-depends = ["ci:check", "fixtures:check", "scripts:test"]
+description = "Everything CI runs: generated CI, fixture and model data drift, script tests, then ./gradlew check"
+depends = ["ci:check", "fixtures:check", "models:check", "scripts:test"]
 run = "./gradlew check --console=plain"
 dir = "{{config_root}}"

@@ -75,9 +75,10 @@ results are reported in the model's order whatever order they finished in.
 | An approval | The answer is `Deny{"interrupted"}` | `ApprovalDecided`, the failed tool result, `TurnDone{Interrupted}` |
 | A running tool | The call is cancelled | `ToolCallDone` with the output `cancelled`, then `TurnDone{Interrupted}` |
 
-The first row fixes gap 1 (test first: `interruptDuringTheStreamEndsTheTurnInterrupted`). Gap 2 is kept as the
-archive had it and tracked as an issue for K2, where a real wire can show what providers accept. `Session.end()`
-cancels everything the session started, as `Session::end` did.
+The first row fixes gap 1 (test first: `interruptDuringTheStreamEndsTheTurnInterrupted`). Gap 2 was kept as the
+archive had it in K1 and fixed in K2: the fold answers every `tool_use`
+([k2-providers.md](k2-providers.md#a-tool_use-is-always-answered)). `Session.end()` cancels everything the
+session started, as `Session::end` did.
 
 **Rollout.** One JSON object per line, `{"seq", "ts", "event"}`, the archive's format. `Rollout.decode` drops one
 unparseable last line and says so; an unparseable middle line is an error. K1 has the format and `MemoryStore`,
@@ -121,11 +122,10 @@ Each of these has a test.
 | `SwitchModel` to a tier that cannot be routed | `submit` fails | Checked first; an `Error` event, the session stays where it was |
 | A submission the loop does not handle yet | Depends on the submission | A `WARN` notice, `<Name> is not supported yet` |
 | A turn refused before its first call (THINK without consent, unknown provider) | No turn number | Takes a turn number, so the rollout shows it |
+| An interrupted tool batch (gap 2, [#118](https://github.com/pyrlyn/cox/issues/118), since K2) | The `tool_use` stays without a `tool_result` | The batch keeps its results and every unanswered call gets an error result |
 
 Kept as the archive had it, and still open:
 
-- an interrupted tool batch leaves a `tool_use` without a `tool_result` (gap 2,
-  [#118](https://github.com/pyrlyn/cox/issues/118));
 - an interrupted stream writes no usage row, because the provider reported none;
 - resume restores the permission mode and the grants, not the model and effort overrides or the money spent.
   The budget needs the usage ledger (`:store`, K4).
@@ -148,7 +148,8 @@ the bash parser).
 ## Not in K1
 
 Hooks (the interface exists; the loop calls it from K7), compaction and microcompaction, dedup, subagents and
-background tasks, the repo map, image attachments (K2), redaction of the rollout copy (K3, with `:sanitize`),
+background tasks, the repo map, image attachments (added in K2), redaction of the rollout copy (K3, with
+`:sanitize`),
 telemetry spans (K11), auto titles, `/init`. Each is a call site in the archive's `step` and is added where the
 plan puts it.
 

@@ -1,12 +1,15 @@
 package cox.core
 
 import cox.protocol.Attachment
+import cox.protocol.CallId
 import cox.protocol.Caps
 import cox.protocol.Concurrency
 import cox.protocol.Config
+import cox.protocol.Content
 import cox.protocol.CoreConfig
 import cox.protocol.CoxJson
 import cox.protocol.Event
+import cox.protocol.Message
 import cox.protocol.ModelId
 import cox.protocol.Provider
 import cox.protocol.ProviderEvent
@@ -16,6 +19,7 @@ import cox.protocol.ProviderSection
 import cox.protocol.Providers
 import cox.protocol.Request
 import cox.protocol.Risk
+import cox.protocol.Role
 import cox.protocol.StopReason
 import cox.protocol.Submission
 import cox.protocol.Tool
@@ -194,6 +198,27 @@ internal fun toolResults(events: List<Event>): List<Pair<Boolean, String>> =
     events.filterIsInstance<Event.ToolCallDone>().map { it.result.ok to it.result.visible }
 
 internal fun stopOf(events: List<Event>): StopReason = (events.last() as Event.TurnDone).stop
+
+/**
+ * The calls a wire would refuse [messages] for: a `tool_use` whose result is not in the message right after the
+ * assistant message that asked for it.
+ */
+internal fun unansweredToolUses(messages: List<Message>): List<CallId> =
+    messages.flatMapIndexed { index, message ->
+        val asked = message.content.filterIsInstance<Content.ToolUse>().map { it.id }
+        val next = messages.getOrNull(index + 1)?.takeIf { it.role == Role.USER }
+        val answered =
+            next
+                ?.content
+                .orEmpty()
+                .filterIsInstance<Content.ToolResult>()
+                .map { it.callId }
+        asked - answered.toSet()
+    }
+
+/** Every tool result in [messages], as "is an error" and its text. */
+internal fun toolResultsIn(messages: List<Message>): List<Pair<Boolean, String>> =
+    messages.flatMap { it.content }.filterIsInstance<Content.ToolResult>().map { it.isError to it.content }
 
 internal inline fun <reified T : Event> List<Event>.count(): Int = filterIsInstance<T>().size
 

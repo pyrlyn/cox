@@ -42,7 +42,8 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | Milestone | Need | Candidate | Notes |
 |---|---|---|---|
 | K1 | Files (rollouts, scenario fixtures) | `kotlin-kit:fs` | Crash-safe writes over POSIX and Win32 through cinterop, no third-party dependency. Alternative: `kotlinx-io` 0.9.3 |
-| K2 | HTTP and SSE | `kotlin-kit:http` with `kotlin-kit:http-ktor` | Brings the Ktor client 3.6.2 (Darwin, Curl and WinHttp engines) and with it `kotlinx-io`; the Curl engine needs libcurl on Linux |
+| K2 | HTTP | `kotlin-kit:http` with `kotlin-kit:http-ktor` | Brings the Ktor client 3.6.2 (Darwin, Curl and WinHttp engines) and with it `kotlinx-io`; the Curl engine needs libcurl on Linux. **Not added in K2 and waiting for approval**: the wires are built and tested against the `HttpTransport` seam ([k2-providers.md](k2-providers.md)), and one class implementing it is all that is missing for a real call. SSE needs no library: the parser is in `:provider` |
+| K2 | Credentials | An environment lookup and the OS keyring (Keychain, Secret Service, Credential Manager) | `Credentials` takes both as functions. The environment is a few lines of platform code; the keyring is cinterop per OS or a library, decided with the HTTP engine |
 | K3 | Child processes and PTY | `kotlin-kit:process`, plus cinterop in `:sandbox` | `forkpty`, ConPTY and job objects have no library; they are cinterop definitions in this repository |
 | K3 | Outlines and the bash risk parser | tree-sitter with five grammars (bash, rust, typescript, python, go) | Vendored C sources through cinterop, as rtok-kotlin does |
 | K4 | SQLite with FTS5 | `kotlin-kit:db` with `db-room` (macOS, Linux) and `db-native` (Windows) | `db-room` brings `androidx.sqlite` with bundled SQLite; `db-native` builds SQLite with Conan for `mingwX64`. FTS5 support has to be confirmed in both before K4 starts |

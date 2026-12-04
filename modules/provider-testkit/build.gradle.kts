@@ -10,6 +10,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":protocol"))
+            api(project(":provider"))
             implementation(project(":tokens"))
         }
         commonTest {

@@ -59,7 +59,8 @@ modules/cli/build/bin/macosArm64/debugExecutable/cox.kexe --version
 ```
 
 How the build, the toolchain and CI fit together is in [docs/design/k0-foundation.md](docs/design/k0-foundation.md);
-the session loop is in [docs/design/k1-core-loop.md](docs/design/k1-core-loop.md); module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
+the session loop is in [docs/design/k1-core-loop.md](docs/design/k1-core-loop.md); the provider wires and the
+model catalog are in [docs/design/k2-providers.md](docs/design/k2-providers.md); module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
 
 ## Plan
 

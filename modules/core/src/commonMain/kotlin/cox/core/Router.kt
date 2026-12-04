@@ -153,7 +153,7 @@ public object Router {
     ): String? =
         when (name) {
             in providers.abi, Providers.ANTHROPIC, Providers.OPENAI -> null
-            else -> providers.sections[name]?.model?.takeIf { it.isNotEmpty() }
+            else -> providers.section(name)?.model?.takeIf { it.isNotEmpty() }
         }
 
     // The greatest supported level at or below the request, else the lowest supported one. A model the section

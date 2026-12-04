@@ -120,7 +120,40 @@ class ImportCountTokensTest(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
 
+class ImportWiresTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.archive = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for source, _, names in archive_fixtures.WIRE_COPIES:
+            (self.archive / source).mkdir(parents=True, exist_ok=True)
+            for name in names:
+                (self.archive / source / name).write_text(f"{source}/{name}\n", encoding="utf-8")
+            (self.archive / source / "not_listed.sse").write_text("data: no\n\n", encoding="utf-8")
+
+    def test_copies_every_listed_file_to_its_own_directory(self) -> None:
+        copied = archive_fixtures.import_wires(self.archive, self.root)
+
+        written = sorted(str(path.relative_to(self.root)) for path in self.root.rglob("*") if path.is_file())
+        self.assertEqual(sorted(copied), written)
+        for source, target, names in archive_fixtures.WIRE_COPIES:
+            for name in names:
+                self.assertEqual(f"{source}/{name}\n", (self.root / target / name).read_text(encoding="utf-8"))
+
+    def test_a_missing_file_names_itself(self) -> None:
+        source, _, names = archive_fixtures.WIRE_COPIES[-1]
+        (self.archive / source / names[0]).unlink()
+
+        with self.assertRaises(SystemExit) as raised:
+            archive_fixtures.import_wires(self.archive, self.root)
+
+        self.assertIn(names[0], str(raised.exception))
+
+
 class ListsTest(unittest.TestCase):
+    def test_no_wire_directory_is_written_twice(self) -> None:
+        targets = [target for _, target, _ in archive_fixtures.WIRE_COPIES]
+        self.assertEqual(len(targets), len(set(targets)))
+
     def test_every_snapshot_has_a_scenario(self) -> None:
         self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
 
