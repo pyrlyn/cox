@@ -1,0 +1,6 @@
+indexRollout:
+INSERT INTO rollout_fts (session_id, turn, text) VALUES (?, ?, ?);
+
+searchRollout:
+SELECT session_id, turn, snippet(rollout_fts, 2, '[', ']', '…', 12) AS snippet
+FROM rollout_fts WHERE rollout_fts MATCH ? ORDER BY rank LIMIT ?;

@@ -1,0 +1,9 @@
+insert:
+INSERT INTO usage (
+  session_id, turn, job, tier, provider, model, input_tokens, output_tokens, cache_read_tokens,
+  cache_write_tokens, estimated, cost_usd, latency_ms, context_tokens, created_at, effort
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- In the order the rows were written: `turn` restarts with each turn, so the id is the only total order.
+forSession:
+SELECT * FROM usage WHERE session_id = ? ORDER BY id;

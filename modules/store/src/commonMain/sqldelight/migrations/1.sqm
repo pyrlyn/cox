@@ -1,0 +1,96 @@
+-- The schema of K4: the archive's migrations 1, 2, 3, 5, 6 and 9 in one step, as their sum left it. The tables of
+-- later milestones (plugin grants and state, cloud runs, MCP tool trust, refine events) arrive in migrations of
+-- their own. PRAGMAs are set when a connection opens, not here.
+
+CREATE TABLE sessions (
+  id TEXT NOT NULL PRIMARY KEY,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  cwd TEXT NOT NULL,
+  project_slug TEXT NOT NULL,
+  title TEXT,
+  parent_id TEXT,
+  rollout_path TEXT NOT NULL,
+  turns INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL NOT NULL DEFAULT 0,
+  state TEXT NOT NULL CHECK (state IN ('open', 'closed', 'error')),
+  -- Who set the title: 'auto' for the title job, 'user' for a rename; NULL with no title.
+  title_source TEXT,
+  -- A session driven by an external ACP agent: the entry's name and the agent's own session id.
+  agent TEXT,
+  agent_session TEXT
+);
+
+CREATE TABLE usage (
+  id INTEGER NOT NULL PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id),
+  turn INTEGER NOT NULL,
+  job TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  input_tokens INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  cache_read_tokens INTEGER NOT NULL,
+  cache_write_tokens INTEGER NOT NULL,
+  estimated INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL NOT NULL,
+  latency_ms INTEGER NOT NULL,
+  -- What the model saw this call, for context-token turns.
+  context_tokens INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  -- The effort the router settled on; NULL when none was recorded.
+  effort TEXT
+);
+CREATE INDEX usage_session ON usage(session_id, turn);
+CREATE INDEX usage_day ON usage(created_at);
+
+CREATE TABLE archive (
+  id TEXT NOT NULL PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  call_id TEXT NOT NULL,
+  tool TEXT NOT NULL,
+  subject TEXT,
+  bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  inline BLOB,
+  path TEXT,
+  created_at TEXT NOT NULL,
+  CHECK ((inline IS NULL) <> (path IS NULL))
+);
+
+-- Pre-images kept before a tool call changed a file, plus one marker row per user turn. `archive_id` names the
+-- archive row with the bytes; NULL for a created file, a turn marker, or a pre-image too large to keep.
+CREATE TABLE checkpoints (
+  id INTEGER NOT NULL PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  turn INTEGER NOT NULL,
+  call_id TEXT,
+  path TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('pre', 'created', 'deleted', 'turn')),
+  archive_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX checkpoints_session ON checkpoints(session_id, turn);
+
+CREATE TABLE memory (
+  id INTEGER NOT NULL PRIMARY KEY,
+  project_slug TEXT NOT NULL,
+  name TEXT NOT NULL,
+  path TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (project_slug, name)
+);
+
+-- Files a memory entry names, so a search ranks it above an equal text match when the session touched one of them.
+-- `path` is canonical and absolute, the form the session's touched paths take.
+CREATE TABLE memory_files (
+  memory_id INTEGER NOT NULL REFERENCES memory(id) ON DELETE CASCADE,
+  path TEXT NOT NULL,
+  PRIMARY KEY (memory_id, path)
+);
+CREATE INDEX memory_files_path ON memory_files(path);
+
+CREATE VIRTUAL TABLE memory_fts USING fts5(name, body, project_slug UNINDEXED);
+CREATE VIRTUAL TABLE rollout_fts USING fts5(session_id UNINDEXED, turn UNINDEXED, text);

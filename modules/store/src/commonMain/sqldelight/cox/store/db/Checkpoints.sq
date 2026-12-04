@@ -1,0 +1,7 @@
+insert:
+INSERT INTO checkpoints (session_id, turn, call_id, path, kind, archive_id, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- In insertion order: a rewind restores the earliest pre-image of each file.
+forSession:
+SELECT * FROM checkpoints WHERE session_id = ? ORDER BY id;
