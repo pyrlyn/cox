@@ -45,5 +45,6 @@ pyrlyn-kit-fs = { module = "pyrlyn.kit:fs" }
 pyrlyn-kit-process = { module = "pyrlyn.kit:process" }
 pyrlyn-kit-toml = { module = "pyrlyn.kit:toml" }
 pyrlyn-kit-toml-aot = { module = "pyrlyn.kit:toml-aot" }
+pyrlyn-kit-yaml-aot = { module = "pyrlyn.kit:yaml-aot" }
 # tessera, the terminal UI library, built from the same pins file; macOS and Linux only until it gains mingwX64.
 tessera-widgets = { module = "io.github.pyrlyn:tessera-widgets" }
