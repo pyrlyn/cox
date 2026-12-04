@@ -252,7 +252,7 @@ created. A missing or unknown shell is a usage error (exit 2).
   failed or cancelled answer denies.
 - **Client-backed tools** (`clientTools`): `read` (text and keyword outline), `edit` and `write` through
   `fs/*_text_file`, and `bash` through `terminal/*`, when the client offers them. They take the place of the
-  built-in tools of the same names through `openSession(..., served)`, so `:session` does not depend on `:acp`.
+  built-in tools of the same names through `SessionSpec.standIns`, so `:session` does not depend on `:acp`.
 - **The update fold** (`UpdateFold`): an external ACP agent's `session/update`s as cox events, pure and
   sanitized; ported now because it is the part of the archive's client that needs nothing unported.
 - **`cox acp`**: each `session/new` loads the config of the folder the client names with the line's flags,
