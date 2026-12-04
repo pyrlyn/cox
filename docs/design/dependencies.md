@@ -46,6 +46,18 @@ Row 8 is approved and **not wired in**: K3 turned out not to need it, for the re
 | 7 | `io.github.tree-sitter:ktreesitter` with the bash, rust, typescript (and tsx), python and go grammars | 0.26.0; the grammars at the versions the archive pinned, by commit and file hash in `data/grammars.json` | `:syntax`, native targets | The official Kotlin binding of tree-sitter. The grammars are not packaged for Kotlin/Native, so `scripts/grammars.py` fetches their generated C and cinterop compiles it into the module |
 | 8 | `kotlin-kit` from [pyrlyn/packages](https://github.com/pyrlyn/packages): `process`, `fs`, `icons` | - | `process`: `:tools` (native targets, K4), `:mcp` (native targets, K5); `fs`: `:store` (K4) | Approved for child processes, file helpers and display width. Not wired in K3: `process` has no terminal, session or streaming, the file walk goes through the confined file access, and `icons` has no `jvm` target. K4 uses `process` for git checkpoints, which want plain pipes, a timeout and an output cap, and nothing more. K5 runs stdio MCP servers through its `spawnPipes` |
 
+### Koog and the provider sidecar
+
+Ivan decided on 2026-12-04 that provider work moves to JetBrains Koog, approved, not forked. Koog has no native
+target, so it runs in the JVM sidecar of [koog-sidecar.md](koog-sidecar.md) and nowhere else; nothing below reaches
+the `cox` executable.
+
+| Library | Version | Used by | Why this one |
+|---|---|---|---|
+| `ai.koog:prompt-executor-anthropic-client`, `ai.koog:prompt-executor-openai-client`, `ai.koog:http-client-ktor` (Apache-2.0) | 1.4.0 | `:provider-sidecar-jvm` | The creator's decision: Koog builds the vendor requests, makes the calls and parses the streams. Brings Ktor 3.3.3 client core, kotlin-logging 8, kotlin-reflect and Koog's own modules |
+| `io.ktor:ktor-client-java` (Apache-2.0) | 3.3.3 | `:provider-sidecar-jvm` | Koog ships no engine. The JDK's own HTTP client: no native code in the jar. Pinned to the Ktor Koog 1.4.0 was built against, since an engine must match its client core |
+| `io.github.oshai:kotlin-logging-jvm` (Apache-2.0) | 8.0.01, compile only | `:provider-sidecar-jvm` | Named in the signature of Koog's HTTP client factory; Koog brings it at run time at this version |
+
 ## 3. Needed later
 
 Decided at the milestone's design doc; listed now so nothing arrives as a surprise. Preference order, from the
@@ -73,7 +85,7 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | What | Why not |
 |---|---|
 | detekt and ktlint Gradle plugins, or `shared-settings` from pyrlyn/packages | The command-line tools pinned in `mise.toml` do the same job and keep every tool version in one file. `shared-settings` stays an option if cox should lint exactly like the other pyrlyn builds |
-| An LLM framework or a provider SDK | Decision D3: cox keeps its own thin provider layer |
+| A provider SDK, or an LLM framework other than Koog | D3 as changed on 2026-12-04: Koog is the one framework, in the sidecar only |
 | A second WebAssembly engine or terminal toolkit | kwa and tessera are required |
 | Kotest, MockK | `kotlin.test`, scripted providers and hand-written fakes are enough |
 

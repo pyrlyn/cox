@@ -72,6 +72,9 @@ names are working names and may change in that milestone's design doc.
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
   archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
   since K5.
+- `:provider-sidecar` and `:provider-sidecar-jvm` (2026-12-04): the provider sidecar on Koog, its native client
+  and the JVM program with its runnable jar; `cox run` and `cox acp` route provider calls through it when the JVM
+  and the jar are found, the native wires otherwise. See [koog-sidecar.md](koog-sidecar.md).
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
