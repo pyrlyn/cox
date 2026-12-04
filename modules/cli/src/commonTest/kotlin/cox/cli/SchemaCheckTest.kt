@@ -74,10 +74,10 @@ class SchemaCheckTest {
 
     @Test
     fun aSchemaWithAnUnreadKeywordOrABadPatternIsRefused() {
-        val unread = assertFailsWith<RunRefused> { AnswerSchema.parse("s.json", """{"dependentRequired":{}}""") }
+        val unread = assertFailsWith<Refused> { AnswerSchema.parse("s.json", """{"dependentRequired":{}}""") }
         assertEquals("--json-schema s.json: cox does not check `dependentRequired`", unread.message)
-        val pattern = assertFailsWith<RunRefused> { AnswerSchema.parse("s.json", """{"pattern":"("}""") }
+        val pattern = assertFailsWith<Refused> { AnswerSchema.parse("s.json", """{"pattern":"("}""") }
         assertTrue(pattern.message.orEmpty().endsWith("the pattern `(` does not compile"), pattern.message)
-        assertFailsWith<RunRefused> { AnswerSchema.parse("s.json", "\"a string\"") }
+        assertFailsWith<Refused> { AnswerSchema.parse("s.json", "\"a string\"") }
     }
 }

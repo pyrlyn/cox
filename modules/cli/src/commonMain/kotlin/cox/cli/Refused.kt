@@ -4,8 +4,8 @@ import cox.protocol.CoxJson
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
 
-/** `cox run` refuses its own input: [message] is printed as the error, and the exit code is 1. */
-internal class RunRefused(
+/** A command refuses its own input: [message] is printed as the error, and the exit code is 1. */
+internal class Refused(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
@@ -22,5 +22,5 @@ internal fun promptLine(line: String?): String {
             null
         }
     return value?.takeIf { it.isString }?.content
-        ?: throw RunRefused("--prompt-stdin: the first stdin line must be a JSON string")
+        ?: throw Refused("--prompt-stdin: the first stdin line must be a JSON string")
 }

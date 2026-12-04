@@ -36,6 +36,7 @@ internal fun coxCommand(): Command =
         runCommand()
         statsCommand()
         configCommand()
+        mcpCommand()
     }
 
 private fun CommandBuilder.globalFlags() {

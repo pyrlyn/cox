@@ -65,14 +65,14 @@ internal class AnswerSchema private constructor(
                 try {
                     Json.parseToJsonElement(text)
                 } catch (e: SerializationException) {
-                    throw RunRefused("--json-schema $file: not JSON (${e.message})", e)
+                    throw Refused("--json-schema $file: not JSON (${e.message})", e)
                 }
             val refusal =
                 when {
                     schema !is JsonObject && (schema as? JsonPrimitive)?.isString != false -> "not a JSON Schema"
                     else -> unread(schema) ?: badPattern(schema)
                 }
-            refusal?.let { throw RunRefused("--json-schema $file: $it") }
+            refusal?.let { throw Refused("--json-schema $file: $it") }
             return AnswerSchema(file, SchemaCheck(schema))
         }
 

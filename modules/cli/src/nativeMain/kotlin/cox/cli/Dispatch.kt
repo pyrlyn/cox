@@ -13,17 +13,30 @@ import kotlinx.io.files.Path
 /** The exit code clap uses for a usage error. */
 internal const val EXIT_USAGE = 2
 
-/** What the command line runs against: the streams, the environment and the folder it started in. */
+/** How help, a version line and a usage error reach a terminal: clap's settings and the printer that colours them. */
+internal class Terminal(
+    val settings: Settings,
+    val printExit: (Parsed.Exit) -> Unit,
+)
+
+/**
+ * What the command line runs against: the streams, the environment, the folder it started in, and the [devices]
+ * beyond them. A test's host has plain text, no stdin and devices that reach nothing real.
+ */
 internal class Host(
     val console: Console,
     val environment: Map<String, String>,
     val cwd: Path,
-    val settings: Settings = Settings(BIN),
-    /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
-    val printExit: (Parsed.Exit) -> Unit = { exit -> printPlain(exit, console) },
     /** The next line of standard input, `null` at its end; a test's is empty unless it says otherwise. */
     val stdin: suspend () -> String? = { null },
-)
+    terminal: Terminal? = null,
+    val devices: Devices = Devices(),
+) {
+    val settings: Settings = terminal?.settings ?: Settings(BIN)
+
+    /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
+    val printExit: (Parsed.Exit) -> Unit = terminal?.printExit ?: { exit -> printPlain(exit, console) }
+}
 
 /** One parsed line: the deepest level (where every global is visible), the root, and where it runs. */
 private class Line(
@@ -88,6 +101,10 @@ private suspend fun run(
 
         "stats" -> {
             stats(command.matches, line, host.console)
+        }
+
+        MCP -> {
+            mcpAction(command.matches, loaded, RunPlace(line.cwd, line.home, host))
         }
 
         "config" -> {

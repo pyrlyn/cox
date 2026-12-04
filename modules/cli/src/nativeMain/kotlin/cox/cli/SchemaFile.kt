@@ -18,7 +18,7 @@ internal fun answerSchema(
         try {
             SystemFileSystem.source(path).buffered().use { it.readString() }
         } catch (e: IOException) {
-            throw RunRefused("--json-schema $file: ${e.message}", e)
+            throw Refused("--json-schema $file: ${e.message}", e)
         }
     return AnswerSchema.parse(file, text)
 }

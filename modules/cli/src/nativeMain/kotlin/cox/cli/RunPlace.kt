@@ -4,6 +4,8 @@ import cli.Matches
 import cox.config.LoadedConfig
 import cox.config.findGitRoot
 import cox.config.parseToml
+import cox.mcp.KeyringSecrets
+import cox.mcp.Prompt
 import cox.protocol.ApprovalPolicy
 import cox.protocol.Config
 import cox.protocol.CoxJson
@@ -17,6 +19,9 @@ import cox.protocol.Tier
 import cox.provider.Credentials
 import cox.provider.testkit.Scenario
 import cox.provider.testkit.Scripted
+import cox.sanitize.sanitize
+import cox.sanitize.scrub
+import cox.session.McpHost
 import cox.session.Opened
 import cox.session.Places
 import cox.session.SessionException
@@ -46,7 +51,25 @@ internal class RunPlace(
     val cwd: Path,
     val home: Path,
     val host: Host,
-)
+) {
+    /** The session's places: the canonical folder, the cox home, the user's home and the git checkout. */
+    fun places(): Places {
+        val resolved = SystemFileSystem.resolve(cwd)
+        val environment = host.environment
+        return Places(
+            cwd = resolved.toString(),
+            home = home,
+            userHome = (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() },
+            projectRoot = findGitRoot(resolved)?.toString(),
+        )
+    }
+
+    /** MCP as this line reaches it: tokens in the keyring, and [login] where a person can open a URL. */
+    fun mcpHost(login: Prompt? = null): McpHost {
+        val devices = host.devices
+        return McpHost(devices.mcp(host.environment), KeyringSecrets(devices.keyring), devices.opener, login)
+    }
+}
 
 /**
  * `cox run -p <prompt>`: one user turn on a new or resumed session, printed as [OutputFormat] says, exiting with
@@ -63,9 +86,11 @@ internal suspend fun runHeadless(
     val detached = CoroutineScope(context + SupervisorJob(context[Job]))
     return try {
         // Both are refused before a session opens, so a mistyped line costs nothing.
-        val prompt = prompt(matches, place.host) ?: throw RunRefused(NO_LISTING)
+        val prompt = prompt(matches, place.host) ?: throw Refused(NO_LISTING)
         val asked = Asked(prompt, format(matches), answerSchema(matches, place.cwd))
         val opened = open(matches, loaded, place, detached)
+        // A server that did not start or could not be sandboxed: the run goes on without it.
+        opened.warnings.forEach { console.err("cox: warning: ${sanitize(scrub(it))}") }
         val outcome =
             try {
                 turn(opened, matches, loaded, place.host, asked)
@@ -74,7 +99,7 @@ internal suspend fun runHeadless(
             }
         print(outcome, asked.format, console)
         outcome.exitCode()
-    } catch (e: RunRefused) {
+    } catch (e: Refused) {
         fail(e.message.orEmpty(), console)
     } catch (e: SessionException) {
         fail(e.error.message, console)
@@ -98,7 +123,7 @@ private class Asked(
 
 private fun format(matches: Matches): OutputFormat {
     val wire = matches.value("output_format") ?: OutputFormat.TEXT.wire
-    return OutputFormat.of(wire) ?: throw RunRefused("unknown --output-format `$wire` (text | json | stream-json)")
+    return OutputFormat.of(wire) ?: throw Refused("unknown --output-format `$wire` (text | json | stream-json)")
 }
 
 private suspend fun prompt(
@@ -113,26 +138,21 @@ private suspend fun open(
     detached: CoroutineScope,
 ): Opened {
     val environment = place.host.environment
-    val cwd = SystemFileSystem.resolve(place.cwd)
+    val places = place.places()
     // Headless defaults to `never`: nobody is there to answer an ask.
     val config = if (matches.value("approve") == null) loaded.config.never() else loaded.config
     val spec =
         SessionSpec(
             config = config,
-            places =
-                Places(
-                    cwd = cwd.toString(),
-                    home = place.home,
-                    userHome = (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() },
-                    projectRoot = findGitRoot(cwd)?.toString(),
-                ),
+            places = places,
             answer = matches.value("answer"),
-            resume = resumed(matches, place.home, cwd),
+            resume = resumed(matches, place.home, Path(places.cwd)),
             provider = double(environment, place.host.cwd),
         )
-    // The keyring is not wired into this build yet: keys come from the environment only.
+    // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })
-    return openSession(spec, hostMachine(), credentials, detached)
+    // Headless: no login prompt, so a server that wants one is a warning and the run goes on.
+    return openSession(spec, hostMachine(), credentials, detached, place.mcpHost())
 }
 
 private suspend fun turn(
@@ -192,7 +212,7 @@ private suspend fun resumed(
 ): SessionId? {
     val text = matches.value("resume")
     return when {
-        text != null -> runCatching { SessionId(text) }.getOrNull() ?: throw RunRefused("invalid session id '$text'")
+        text != null -> runCatching { SessionId(text) }.getOrNull() ?: throw Refused("invalid session id '$text'")
         matches.flag("continue") -> latest(home, cwd)
         else -> null
     }

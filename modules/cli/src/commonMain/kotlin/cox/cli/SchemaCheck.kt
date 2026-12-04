@@ -89,7 +89,7 @@ internal class SchemaCheck(
             .split('/')
             .filter { it.isNotEmpty() }
             .fold(root as JsonElement?) { node, part -> (node as? JsonObject)?.get(unescape(part)) }
-            ?: throw RunRefused("--json-schema: `\$ref` $pointer points at nothing in the schema")
+            ?: throw Refused("--json-schema: `\$ref` $pointer points at nothing in the schema")
     }
 
     companion object {
