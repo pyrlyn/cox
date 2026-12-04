@@ -32,6 +32,14 @@ public class Machine(
     public val files: ConfinedFiles?,
     /** The shell side; `null` where nothing runs commands yet. */
     public val shell: ShellParts?,
-    /** The checkpointer of the cox home it is given, over [files]; `null` keeps no checkpoints. */
+    /** What the machine keeps under a cox home besides the store. */
+    public val home: HomeParts = HomeParts(),
+)
+
+/** What a machine keeps under a cox home besides the store; a part left `null` is not kept. */
+public class HomeParts(
+    /** The checkpointer of the cox home it is given, over the machine's files; `null` keeps no checkpoints. */
     public val checkpoints: ((home: String, files: ConfinedFiles) -> Checkpointer)? = null,
+    /** Where the presence records live; `null` keeps none, so the session neither shows up nor sees the others. */
+    public val presence: PresenceParts? = null,
 )

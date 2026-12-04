@@ -17,6 +17,7 @@ grows with each pull request of the milestone.
 | K6m | The approval and question modals: edit, the proposed diff, free-text answers, the MCP elicitation label, prompts waiting in turn | [#149](https://github.com/pyrlyn/cox/pull/149) |
 | K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | [#150](https://github.com/pyrlyn/cox/pull/150) |
 | K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | [#151](https://github.com/pyrlyn/cox/pull/151) |
+| K6s | Presence records: every session writes one, `/agents` lists the sibling sessions and opens their rollouts | [#153](https://github.com/pyrlyn/cox/pull/153) |
 | K6x | All of the above in one tree and the exit check | |
 
 K6r and K6t share no file, so they run side by side; everything after them builds on both.
@@ -382,13 +383,12 @@ deferred and 22 not drawn yet.
 - The composer's hints lay their dim style under the whole row, as the archive's line widget did; K6c had drawn it
   under the text only, which only a `Buffer` debug snapshot shows.
 - The editor's save and the config write are one runtime step, so the state needs no command to persist `tui.theme`.
-- `PresenceStatus` and `Presence` live in `:tui`: the archive's protocol type came with the store's presence records,
-  which cox does not write yet.
+- `PresenceStatus` and `Presence` lived in `:tui` until K6s moved them into `:protocol`, where the archive had them.
 
 ### Left for later slices
 
-- Nothing lists the sibling sessions yet: the store's presence records (heartbeats) are not ported, so the runtime
-  never sends `Msg.Agents` and never answers `Ask.Rollout`. The overlay draws the background tasks until then.
+- ~~Nothing lists the sibling sessions yet~~: done in K6s ([Presence](#presence-k6s)); the runtime sends
+  `Msg.Agents` and answers `Ask.Rollout`.
 - The theme picker's `Ctrl+E` that opens the editor on its row, and `/theme` choosing a theme: done by the picker
   slice and the exit check.
 - K8: the worktree marker and the last-message line on an agent's card.
@@ -439,12 +439,62 @@ deferred and 22 not drawn yet.
 - `@agent` rows tagged `agent` (K8) and the `/plugin new` language picker (K7).
 - `Ctrl+R`'s rows from other sessions are still not read by `:cli`.
 
+## Presence (K6s)
+
+The rest of archive P27, "Agents you can see": the presence records (archive `cox-ext/src/presence.rs`, plan A14),
+so `/agents` lists the other sessions of the workspace and opens their rollouts.
+
+### Ported
+
+- `cox.protocol.Presence` and `PresenceStatus`, moved out of `:tui` with every field of the archive's record. The JSON
+  is serde's byte for byte (field order, no spaces, no `worktree` when it is absent, unknown fields skipped), held by
+  `PresenceWireTest` against the archive's own bytes.
+- `:session` writes one record per session under `<cox home>/presence/<id>.json` (`PresenceWriter`): idle when the
+  session opens, then active with the turn counted on each turn, active on each tool call, waiting on an approval,
+  idle when the turn is done; the paths of successful `edit` and `write` calls, newest last, twelve at most. Each
+  change is a heartbeat; `Opened.close` takes the record away. A record is replaced whole through the kit's `fs`, and
+  a failed write is dropped, never fatal.
+- `Presences.others`: the other sessions of the project, newest heartbeat first, a record silent for ten minutes read
+  as stopped, one silent for a day deleted, one that does not parse skipped. `Opened.siblings()` asks it for the
+  session's own project; `Opened.rolloutOf` reads a sibling's rollout from the session's store, empty when it cannot.
+- The project identity: `:config`'s `findMainCheckout` gives the main checkout a linked worktree shares, and `:cli`
+  puts it in `Places.project`; without one the git root, then the folder, as the archive fell back.
+- `:cli`: the terminal UI polls the siblings every two seconds on the IO dispatcher, as its git poll runs, and sends
+  `Msg.Agents`; `Ask.Rollout` is answered with `Msg.Rollout` off the loop's thread. The write goes through the session
+  assembly, so `cox run -p` and `cox acp` show up as the UI does.
+
+The archive's tests are ported: `PresencesTest` (others, stale, sweep), `PresenceWriterTest` (the hook test's status,
+turn and edited paths, the end), and on top `PresenceSessionTest` (the assembled session), `HostPresenceFilesTest`,
+`MainCheckoutTest`, `PresenceRunTest` (`cox run -p` leaves no record behind) and a `TuiRunTest` case where a sibling's
+record in the home is counted on the status line. No snapshot changes: the overlay was drawn in K6o.
+
+### Differences from the archive
+
+- The record follows the session's events, not the hook seam. `:protocol` has the `Hook` interface, but the loop does
+  not call it until K7, so the writer watches the store the session writes every event through (`Watched`, a
+  decorator `openSession` hands the core). Every surface still writes it, and a subagent's events, which go to its own
+  rollout, do not move the parent's record.
+- A session writes its record when it opens, idle on turn 0; the archive wrote it at the first prompt, so a session
+  that had not been prompted yet was invisible.
+- An answered approval sets the record back to active; the archive kept it waiting until the approved call ended.
+- The project identity reads `.git` and `commondir` instead of running `git rev-parse --git-common-dir`. A clone and a
+  linked worktree give the same answer; a submodule or a separate git folder is its own project, where the archive
+  took the parent of its git folder (`.git/modules` for every submodule of a repository).
+
+### Left for later slices
+
+- K7: the hook that adds the others to each prompt as context (the archive's `describe` and `with_context` on
+  `UserPromptSubmit`), once the loop calls `Hook`; the writer may then move onto the hook seam.
+- K8 worktrees: `--worktree` filling `Presence.worktree`, and the warning when another live session holds the same
+  worktree (the archive's `holder`).
+
 ## Exit check (K6x)
 
 K6x merges the four screen slices (K6v [#148](https://github.com/pyrlyn/cox/pull/148), K6m
 [#149](https://github.com/pyrlyn/cox/pull/149), K6o [#150](https://github.com/pyrlyn/cox/pull/150), K6p
 [#151](https://github.com/pyrlyn/cox/pull/151)) into one tree over K6c and closes the ledger: the not-drawn-yet state
-is gone, and `ScreenLedgerTest` fails for any snapshot that is not drawn, corrected or deferred.
+is gone, and `ScreenLedgerTest` fails for any snapshot that is not drawn, corrected or deferred. The presence records
+(K6s, [#153](https://github.com/pyrlyn/cox/pull/153)) joined after; they change no snapshot.
 
 ### The ledger
 
@@ -481,7 +531,6 @@ Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and
 
 ### Not done in K6
 
-- The sibling sessions' presence records, so `/agents` lists only the background tasks (K6s).
 - OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows for capabilities and keymap
   conflicts, fork and handoff into child sessions (K6e).
 - The `--plain` screen-reader surface: `--plain` sets `tui.screen_reader`, which nothing reads yet.

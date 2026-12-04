@@ -3,6 +3,7 @@ package cox.tui
 import cox.protocol.CallId
 import cox.protocol.Mode
 import cox.protocol.PermissionMode
+import cox.protocol.Presence
 import cox.protocol.SandboxMode
 import cox.protocol.TodoItem
 import cox.render.Depth

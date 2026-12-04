@@ -3,6 +3,8 @@ package cox.tui
 import cox.protocol.Event
 import cox.protocol.ItemId
 import cox.protocol.ItemKind
+import cox.protocol.Presence
+import cox.protocol.PresenceStatus
 import cox.protocol.SessionId
 import cox.protocol.TaskId
 import cox.protocol.Tier
@@ -17,7 +19,18 @@ internal val SECOND = SessionId("01BX5ZZKBKACTAV9WEVGEMMVRZ")
 
 /** The archive's two sibling sessions: one running a turn, one waiting for its user. */
 internal fun twoSiblings(): List<Presence> =
-    listOf(Presence(FIRST, PresenceStatus.ACTIVE), Presence(SECOND, PresenceStatus.WAITING))
+    listOf(
+        sibling(FIRST, PresenceStatus.ACTIVE, listOf("crates/cox-tui/src/state.rs", "plan.md")),
+        sibling(SECOND, PresenceStatus.WAITING, emptyList()),
+    )
+
+private const val SIBLING_TURN = 3
+
+private fun sibling(
+    id: SessionId,
+    status: PresenceStatus,
+    touched: List<String>,
+): Presence = Presence(id, pid = 0, cwd = "/w", project = "/w", status, SIBLING_TURN, touched, updated = 0)
 
 /** `/agents`: one row per sibling session and background task, the rollout of one, and the status line's count. */
 class AgentsTest {
