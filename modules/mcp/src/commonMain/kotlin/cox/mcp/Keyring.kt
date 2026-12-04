@@ -20,6 +20,23 @@ public interface Keyring {
     public suspend fun delete(account: String)
 }
 
+/**
+ * A keyring that holds nothing: reads find no entry and writes fail with [why]. What `COX_KEYRING=off` gives, so a
+ * test or a dev run never raises a keychain prompt, and what a host without a platform keyring gets.
+ */
+public class DisabledKeyring(
+    private val why: String,
+) : Keyring {
+    override suspend fun get(account: String): String? = null
+
+    override suspend fun set(
+        account: String,
+        value: String,
+    ): Unit = throw CredentialException(why)
+
+    override suspend fun delete(account: String): Unit = Unit
+}
+
 /** Credentials in the keyring: entry `mcp/<server>`, the value [StoredCredentials] as JSON. */
 public class KeyringSecrets(
     private val keyring: Keyring,

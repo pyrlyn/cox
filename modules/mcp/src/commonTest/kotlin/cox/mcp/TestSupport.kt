@@ -79,33 +79,6 @@ internal class Echo(
     }
 }
 
-/** Two transports joined back to back, the in-memory duplex the archive's tests used. */
-internal fun memoryPair(): Pair<McpTransport, McpTransport> {
-    val toServer = Channel<JsonObject>(Channel.UNLIMITED)
-    val toClient = Channel<JsonObject>(Channel.UNLIMITED)
-    return ChannelTransport(toClient, toServer) to ChannelTransport(toServer, toClient)
-}
-
-private class ChannelTransport(
-    private val inbox: Channel<JsonObject>,
-    private val outbox: Channel<JsonObject>,
-) : McpTransport {
-    override suspend fun send(message: JsonObject) {
-        try {
-            outbox.send(message)
-        } catch (_: ClosedSendChannelException) {
-            throw ClosedException()
-        }
-    }
-
-    override suspend fun receive(): JsonObject? = inbox.receiveCatching().getOrNull()
-
-    override suspend fun close() {
-        inbox.close()
-        outbox.close()
-    }
-}
-
 /**
  * An MCP server made of a handler: it answers `initialize` itself (recording the client's capabilities) and hands
  * every other request to [handle], which can call the client back through [peer].
