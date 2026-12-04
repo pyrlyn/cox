@@ -42,8 +42,8 @@ import kotlinx.coroutines.withContext
 import tessera.terminal.Terminal
 import kotlin.time.Duration.Companion.seconds
 
-/** How often the status line's git segment is refreshed, as the archive polled it. */
-private const val GIT_POLL_SECONDS = 2
+/** How often the status line's git segment and the sibling sessions are refreshed, as the archive polled them. */
+private const val POLL_SECONDS = 2
 
 /**
  * Runs the terminal UI on [terminal] until the user quits: a session opened like `cox run`'s, its events folded
@@ -102,8 +102,10 @@ private suspend fun session(
         val work = CoroutineScope(coroutineContext + Dispatchers.Default + Job(coroutineContext[Job]))
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
+        // The records are files, read on the IO dispatcher so a slow disk never holds up the session's work.
+        work.launch(Dispatchers.IO) { pollSiblings(opened, inbox) }
         start.prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
-        val fetcher = TuiFetch(state.cwd, setup.place.home)
+        val fetcher = TuiFetch(state.cwd, setup.place.home, opened::rolloutOf)
         val app =
             CoxApp(state) { cmd ->
                 if (cmd == Cmd.Clear) cleared = true
@@ -149,6 +151,17 @@ private suspend fun pollGit(
 ) {
     while (true) {
         inbox.send(Msg.Git(gitStatus(cwd)))
-        delay(GIT_POLL_SECONDS.seconds)
+        delay(POLL_SECONDS.seconds)
+    }
+}
+
+/** The other sessions of this project for `/agents` and the status line's count. */
+private suspend fun pollSiblings(
+    opened: Opened,
+    inbox: SendChannel<Msg>,
+) {
+    while (true) {
+        inbox.send(Msg.Agents(opened.siblings()))
+        delay(POLL_SECONDS.seconds)
     }
 }

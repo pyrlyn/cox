@@ -2,9 +2,14 @@ package cox.cli
 
 import cox.config.loadConfigFiles
 import cox.config.userConfigPath
+import cox.protocol.CoxJson
+import cox.protocol.Presence
+import cox.protocol.PresenceStatus
+import cox.protocol.SessionId
 import cox.store.testkit.withHome
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import tessera.core.Size
 import tessera.terminal.Capabilities
 import tessera.terminal.CursorPositionEvent
@@ -17,6 +22,7 @@ import tessera.terminal.TerminalOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -141,6 +147,26 @@ class TuiRunTest {
             val (exit, console) = Scratch(root).run("hi", terminal)
             assertEquals(EXIT_OK, exit, console.err.toString())
             assertEquals(3, terminal.starts, terminal.output)
+        }
+
+    /** A sibling session's record in the home: the poll reads it and the status line counts it, waiting. */
+    @Test
+    fun aSiblingSessionOfTheFolderIsCountedOnTheStatusLine() =
+        withHome { root ->
+            val scratch = Scratch(root)
+            val folder = SystemFileSystem.resolve(scratch.cwd).toString()
+            val now = Clock.System.now().epochSeconds
+            val sibling = Presence(SessionId.new(), 1, folder, folder, PresenceStatus.WAITING, 1, emptyList(), now)
+            val record = CoxJson.encodeToString(Presence.serializer(), sibling)
+            scratch.write(Path(scratch.home, "presence", "${sibling.session}.json"), record)
+            // The screen writes only the cells that changed, and the row before has a `t` where `agent` ends.
+            val counted = "1 agen"
+            val terminal = DrivenTerminal(counted, emptyList())
+            val (exit, console) = scratch.run(null, terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertTrue(counted in terminal.output, terminal.output)
+            // The sibling's record is another process's: the UI leaves it where it was.
+            assertTrue(SystemFileSystem.exists(Path(scratch.home, "presence", "${sibling.session}.json")))
         }
 
     /** The keymap's files come from the homes the line names; a binding cox does not know is a notice, not an error. */

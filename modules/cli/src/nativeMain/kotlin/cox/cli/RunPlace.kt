@@ -3,6 +3,7 @@ package cox.cli
 import cli.Matches
 import cox.config.LoadedConfig
 import cox.config.findGitRoot
+import cox.config.findMainCheckout
 import cox.config.parseToml
 import cox.mcp.KeyringSecrets
 import cox.mcp.Prompt
@@ -53,7 +54,10 @@ internal class RunPlace(
     val home: Path,
     val host: Host,
 ) {
-    /** The places of a session in [folder]: the canonical folder, the cox home, the user's home and the checkout. */
+    /**
+     * The places of a session in [folder]: the canonical folder, the cox home, the user's home, the checkout and the
+     * main checkout its worktrees share.
+     */
     fun places(folder: Path = cwd): Places {
         val resolved = SystemFileSystem.resolve(folder)
         return Places(
@@ -61,6 +65,7 @@ internal class RunPlace(
             home = home,
             userHome = userHome(host.environment),
             projectRoot = findGitRoot(resolved)?.toString(),
+            project = findMainCheckout(resolved)?.toString(),
         )
     }
 
