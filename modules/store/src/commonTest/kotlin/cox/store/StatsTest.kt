@@ -1,5 +1,7 @@
 package cox.store
 
+import cox.protocol.ArchivePut
+import cox.protocol.CallId
 import cox.protocol.Job
 import cox.protocol.ModelId
 import cox.protocol.ProviderId
@@ -8,6 +10,8 @@ import cox.protocol.SessionRow
 import cox.protocol.Tier
 import cox.protocol.Usage
 import cox.protocol.UsageRow
+import cox.store.testkit.withHome
+import cox.store.testkit.withStore
 import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -125,7 +129,59 @@ class StatsTest {
             }
         }
 
+    /** Ported from `stats_usage_by_period_buckets_one_day`. */
+    @Test
+    fun eachPeriodHasOneBucketPerTierAndJob() =
+        withHome { home ->
+            withStore(home) { store ->
+                val id = store.create()
+                store.spend(id, 100, 0.01)
+                store.usageInsert(
+                    UsageRow(
+                        id,
+                        2,
+                        Job.Compact,
+                        Tier.CHEAP,
+                        ProviderId.Anthropic,
+                        ModelId("m"),
+                        null,
+                        Usage(50, 0, 0, 0, false, 0.001, 1),
+                    ),
+                )
+                val days = store.usageByPeriod(Period.DAY)
+                assertEquals(2, days.size, "one bucket per (tier, job)")
+                assertTrue(days.all { it.period.length == DAY_LENGTH }, "$days")
+                assertTrue(store.usageByPeriod(Period.MONTH).all { it.period.length == MONTH_LENGTH })
+                val all = store.usageByPeriod(Period.ALL)
+                assertTrue(all.all { it.period == "all" })
+                assertEquals(2, all.sumOf { it.calls })
+            }
+        }
+
+    /** Ported from `stats_top_tools_orders_by_bytes`. */
+    @Test
+    fun topToolsAreOrderedByBytes() =
+        withHome { home ->
+            withStore(home) { store ->
+                val session = SessionId.new()
+                for ((tool, size) in listOf("read" to SMALL_OUTPUT, "bash" to LARGE_OUTPUT)) {
+                    store.put(ArchivePut(session, CallId.new(), tool, subject = null, bytes = ByteArray(size)))
+                }
+                val top = store.topTools(null, TREE_LIMIT)
+                assertEquals(
+                    listOf(ToolBytes("bash", LARGE_OUTPUT.toLong(), 1), ToolBytes("read", SMALL_OUTPUT.toLong(), 1)),
+                    top,
+                )
+                assertEquals(top, store.topTools(session, TREE_LIMIT))
+                assertEquals(emptyList(), store.topTools(SessionId.new(), TREE_LIMIT))
+            }
+        }
+
     private companion object {
+        const val DAY_LENGTH = 10
+        const val MONTH_LENGTH = 7
+        const val SMALL_OUTPUT = 5
+        const val LARGE_OUTPUT = 100
         const val TREE_LIMIT = 10
         const val COST_TOLERANCE = 1e-12
     }
