@@ -3,6 +3,7 @@ package cox.tools
 import cox.patch.Change
 import cox.patch.Patch
 import cox.patch.V4a
+import cox.patch.unifiedDiff
 import cox.protocol.Concurrency
 import cox.protocol.Diff
 import cox.protocol.Risk

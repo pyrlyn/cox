@@ -31,16 +31,16 @@ internal fun onTool(
         }
 
         is Event.ApprovalRequired -> {
-            state.modal = Modal.Approval(event.call, event.why, event.source?.agent)
+            ask(state, Modal.Approval(event.call, event.why, event.source?.agent))
             notify(state, "approval: ${event.call.name} ${event.call.subject}")
         }
 
         is Event.ApprovalDecided -> {
-            emptyList<Cmd>().also { if (state.modal is Modal.Approval) state.modal = null }
+            emptyList<Cmd>().also { approvalDecided(state, event.callId) }
         }
 
         is Event.QuestionAsked -> {
-            state.modal = Modal.Question(event.callId, event.question, event.options, event.source?.agent)
+            ask(state, Modal.Question(event.callId, event.question, event.options, event.source?.agent))
             notify(state, "question: ${event.question}")
         }
 
