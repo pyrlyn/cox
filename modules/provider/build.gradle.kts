@@ -14,6 +14,14 @@ kotlin {
             // The price table costs a call where it is made, so no caller looks prices up itself.
             api(project(":models"))
         }
+        // The kit's client exists on the native targets only; the JVM target stays a test bed for the wires.
+        nativeMain.dependencies {
+            // `api`: KitTransport takes the kit's client and factory.
+            api(libs.pyrlyn.kit.http.ktor)
+        }
+        nativeTest.dependencies {
+            implementation(libs.pyrlyn.kit.loopback)
+        }
         commonTest {
             // The model list a live LM Studio server answered with.
             kotlin.srcDir(embeddedFixtures("fixtures/lmstudio", "cox.provider.lmstudio", "LmStudioFixtures"))

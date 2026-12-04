@@ -18,3 +18,6 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 ktreesitter = { module = "io.github.tree-sitter:ktreesitter", version.ref = "ktreesitter" }
+# The pyrlyn kit, built from the included build data/shared-builds.json pins: the commit is the version.
+pyrlyn-kit-http-ktor = { module = "pyrlyn.kit:http-ktor" }
+pyrlyn-kit-loopback = { module = "pyrlyn.kit:loopback" }

@@ -23,5 +23,9 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
+        // The recorded streams again, this time through the platform engine and a local server.
+        nativeTest.dependencies {
+            implementation(libs.pyrlyn.kit.loopback)
+        }
     }
 }
