@@ -11,15 +11,15 @@ import cox.protocol.Request
  * blocks is skipped rather than an error: context assembly owns the layout, and a stale index must never fail a
  * turn.
  */
-internal class Breakpoints private constructor(
+public class Breakpoints private constructor(
     /** Indices into `system`. */
-    val system: Set<Int>,
+    public val system: Set<Int>,
     /** Indices into `messages`. */
-    val messages: Set<Int>,
+    public val messages: Set<Int>,
 ) {
-    companion object {
+    public companion object {
         /** [blockCounts] is the number of blocks each message is sent with. */
-        fun place(
+        public fun place(
             request: Request,
             blockCounts: List<Int>,
         ): Breakpoints {
