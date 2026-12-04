@@ -48,7 +48,8 @@ private class Line(
 
 /**
  * Runs the `cox` command line and returns the exit code. Like the archive's main, the config is loaded before any
- * command, so a broken config file stops every command with the key it names.
+ * command but `completions`, so a broken config file stops every command with the key it names, yet a shell's
+ * startup file can still print its script.
  */
 internal suspend fun runCli(
     arguments: List<String>,
@@ -61,16 +62,30 @@ internal suspend fun runCli(
         }
 
         is Parsed.Run -> {
-            try {
-                run(parsed.matches, arguments, host)
-            } catch (e: FlagException) {
-                host.printExit(Parsed.Exit(e.text, stderr = true, code = EXIT_USAGE))
-                EXIT_USAGE
-            } catch (e: ConfigException) {
-                val error = e.error
-                fail(if (error.key.isEmpty()) error.message else error.describe(), host.console)
+            val command = parsed.matches.subcommand
+            if (command?.name ==
+                COMPLETIONS
+            ) {
+                printCompletions(command.matches, host.console)
+            } else {
+                configured(parsed, arguments, host)
             }
         }
+    }
+
+private suspend fun configured(
+    parsed: Parsed.Run,
+    arguments: List<String>,
+    host: Host,
+): Int =
+    try {
+        run(parsed.matches, arguments, host)
+    } catch (e: FlagException) {
+        host.printExit(Parsed.Exit(e.text, stderr = true, code = EXIT_USAGE))
+        EXIT_USAGE
+    } catch (e: ConfigException) {
+        val error = e.error
+        fail(if (error.key.isEmpty()) error.message else error.describe(), host.console)
     }
 
 private suspend fun run(

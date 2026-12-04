@@ -38,6 +38,7 @@ internal fun coxCommand(): Command =
         configCommand()
         mcpCommand()
         doctorCommand()
+        completionsCommand()
     }
 
 private fun CommandBuilder.globalFlags() {
