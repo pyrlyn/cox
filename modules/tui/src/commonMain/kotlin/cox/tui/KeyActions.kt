@@ -88,7 +88,7 @@ private fun unqueue(state: State): List<Cmd>? {
 /** `Ctrl+E`: the last tool card's output opened past its fold, or folded again. */
 private fun expandLast(state: State): List<Cmd> {
     val last = state.transcript.indexOfLast { it is Cell.Tool }
-    if (last >= 0 && !state.expanded.remove(last)) state.expanded += last
+    if (last >= 0) toggleFold(state, last)
     return emptyList()
 }
 

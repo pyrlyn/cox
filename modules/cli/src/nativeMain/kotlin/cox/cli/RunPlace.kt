@@ -24,6 +24,7 @@ import cox.sanitize.sanitize
 import cox.sanitize.scrub
 import cox.session.McpHost
 import cox.session.Opened
+import cox.session.Origin
 import cox.session.Places
 import cox.session.SessionException
 import cox.session.SessionSpec
@@ -86,10 +87,7 @@ internal suspend fun runHeadless(
     place: RunPlace,
 ): Int {
     val console = place.host.console
-    // Where a detached `bash` keeps running; it ends with the run.
-    val context = currentCoroutineContext()
-    val detached = CoroutineScope(context + SupervisorJob(context[Job]))
-    return try {
+    return guarded(console) { detached ->
         // Both are refused before a session opens, so a mistyped line costs nothing.
         val prompt = prompt(matches, place.host) ?: throw Refused(NO_LISTING)
         val asked = Asked(prompt, format(matches), answerSchema(matches, place.cwd))
@@ -104,16 +102,6 @@ internal suspend fun runHeadless(
             }
         print(outcome, asked.format, console)
         outcome.exitCode()
-    } catch (e: Refused) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: SessionException) {
-        fail(e.error.message, console)
-    } catch (e: ProviderException) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: StoreException) {
-        fail(e.message.orEmpty(), console)
-    } finally {
-        detached.cancel()
     }
 }
 
@@ -146,7 +134,7 @@ private suspend fun open(
     val config = if (matches.value("approve") == null) loaded.config.never() else loaded.config
     val resume = resumed(matches, place.home, Path(place.places().cwd))
     // Headless: no login prompt, so a server that wants one is a warning and the run goes on.
-    return place.open(config, matches.value("answer"), resume, detached)
+    return place.open(config, matches.value("answer"), resume?.let(Origin::Resume), detached)
 }
 
 private suspend fun turn(

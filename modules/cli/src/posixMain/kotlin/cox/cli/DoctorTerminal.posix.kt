@@ -40,7 +40,7 @@ internal actual fun terminalUiRows(
     val environment = place.host.environment
     val settings = TuiSettings.of(loaded.tree["tui"])
     val facts =
-        place.host.devices.tty
+        place.host.devices.terminal.tty
             .probe(settings.theme == "auto" && shouldQueryBackground(environment::get))
     val queried = facts?.let { Queried(it.kittyKeyboard, it.osc22, it.dark) }
     val details = DoctorReport.terminal(environment::get, settings, queried, facts?.let { it.columns to it.rows })

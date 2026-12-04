@@ -146,9 +146,9 @@ private suspend fun run(
             appServer(line.home, host)
         }
 
-        // A bare `cox`, with or without a first prompt: the terminal UI on a session built like `cox run`'s.
+        // A bare `cox`, with or without a first prompt.
         else -> {
-            interactive(root, loaded, RunPlace(line.cwd, line.home, host))
+            bare(root, loaded, RunPlace(line.cwd, line.home, host))
         }
     }
 }

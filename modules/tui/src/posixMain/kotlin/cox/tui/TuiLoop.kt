@@ -39,7 +39,7 @@ public class TuiLoop<M>(
             var tick = clock() + settings.tickMillis
             var quit = false
             while (!quit && !terminal.terminationRequested) {
-                val inputs = listOfNotNull(screen.poll(settings.pollMillis)?.let(::toInput)) + drain()
+                val inputs = listOfNotNull(screen.poll(settings.pollMillis)?.let { toInput(it, screen) }) + drain()
                 val ticked = clock() >= tick
                 if (ticked) tick = clock() + settings.tickMillis
                 quit = (if (ticked) inputs + LoopInput.Tick else inputs).any { perform(app.update(it)) }
@@ -63,13 +63,22 @@ public class TuiLoop<M>(
     private fun drain(): List<LoopInput<M>> =
         generateSequence { inbox.tryReceive().getOrNull() }.map { LoopInput.Message(it) }.toList()
 
-    private fun toInput(event: Event): LoopInput<M>? =
+    private fun toInput(
+        event: Event,
+        screen: InlineScreen,
+    ): LoopInput<M>? =
         when (event) {
             is KeyEvent -> event.toKey()?.let { LoopInput.Press(it) }
+
             is PasteEvent -> LoopInput.Paste(event.text)
+
             is FocusEvent -> LoopInput.Focus(event.focused)
-            is MouseEvent -> LoopInput.Mouse(event)
+
+            // The terminal counts rows from the top of the screen; the UI draws, and so hit-tests, in its region's.
+            is MouseEvent -> LoopInput.Mouse(event.copy(y = event.y - screen.area.y))
+
             is ResizeEvent -> LoopInput.Resize(event.width, event.height)
+
             else -> null
         }
 

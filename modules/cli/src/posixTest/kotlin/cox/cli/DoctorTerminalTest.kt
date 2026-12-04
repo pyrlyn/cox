@@ -26,7 +26,7 @@ class DoctorTerminalTest {
         runBlockingTest {
             runCli(
                 listOf("doctor", "--json"),
-                Host(console, env, scratch.cwd, devices = Devices(tty = tty)),
+                Host(console, env, scratch.cwd, devices = Devices(terminal = TerminalDevices(tty = tty))),
             )
         }
         val rows = Json.parseToJsonElement(console.out.joinToString("\n")) as JsonArray

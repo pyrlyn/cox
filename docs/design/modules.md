@@ -62,14 +62,15 @@ names are working names and may change in that milestone's design doc.
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
 | `:weft` | - | Weft UI model and agent control API. Deferred with K9 | K9 |
-| `:cli` | any module | The `cox` executable: command surface and dispatch, nothing else | K0 |
+| `:cli` | any module | The `cox` executable: command surface and dispatch, and the line-based `--plain` surface | K0 |
 
 ## What exists today
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
   archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
-  since K5.
+  since K5; the `--plain` screen-reader surface on every target since K6l
+  ([k6-tui.md](k6-tui.md#plain-surface-and-pointer-k6l)).
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -108,17 +109,17 @@ names are working names and may change in that milestone's design doc.
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
   [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c, K6v, K6m, K6o, K6p, K6s, K6e): terminal capabilities and escapes, the keymap and its files,
-  slash commands, the composer and vim keys, the state with its fold of the session's events, the cells, the status
-  line and `[tui]` settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the
-  snapshot writers (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet;
-  `cox sessions` shares its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the
-  rewind timeline since K6v, the approval and question modals since K6m, the agents, rollout and context overlays,
-  the theme editor and the user's theme files since K6o, the pickers ranked through `:search` since K6p, the sibling
-  sessions in `/agents` from the presence records since K6s. K6e adds OSC 8 links, the OSC 11 background query, the
-  `tui.status_line` command (run by `:cli`), the `cox doctor` rows for the terminal and keybindings, and `/fork` and
-  `/handoff` into child sessions through `:session`'s `SessionSpec.origin`. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c), [k6-tui.md](k6-tui.md#pickers-k6p) and
+- `:tui` (K6t, K6c, K6v, K6m, K6o, K6p, K6s, K6e, K6l): terminal capabilities and escapes, the keymap and its files,
+  slash commands, the composer and vim keys, the state with its fold of the session's events, the cells, the status line
+  and `[tui]` settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the
+  snapshot writers (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet; `cox
+  sessions` shares its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the rewind
+  timeline since K6v, the approval and question modals since K6m, the agents, rollout and context overlays, the theme
+  editor and the user's theme files since K6o, the pickers ranked through `:search` since K6p, the sibling sessions in
+  `/agents` from the presence records since K6s, the pointer shape under the mouse and a click that folds a card since
+  K6l. K6e adds OSC 8 links, the OSC 11 background query, the `tui.status_line` command (run by `:cli`), the `cox
+  doctor` rows for the terminal and keybindings, and `/fork` and `/handoff` into child sessions through `:session`'s
+  `SessionSpec.origin`. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c), [k6-tui.md](k6-tui.md#pickers-k6p) and
   [k6-tui.md](k6-tui.md#terminal-extras-k6e).
 
 Every other row is filled by its milestone.

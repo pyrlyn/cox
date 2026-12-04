@@ -19,6 +19,7 @@ grows with each pull request of the milestone.
 | K6p | The pickers: `@` files, the `/` palette, sessions nested under their parent, `/theme`, `git` completion, ranked as the archive ranked them | [#151](https://github.com/pyrlyn/cox/pull/151) |
 | K6s | Presence records: every session writes one, `/agents` lists the sibling sessions and opens their rollouts | [#153](https://github.com/pyrlyn/cox/pull/153) |
 | K6e | Terminal extras: OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows, fork and handoff into child sessions, turn marks on resume | [#154](https://github.com/pyrlyn/cox/pull/154) |
+| K6l | The `--plain` screen-reader surface; the pointer shape follows the cell under the mouse | [#155](https://github.com/pyrlyn/cox/pull/155) |
 | K6x | All of the above in one tree and the exit check | |
 
 K6r and K6t share no file, so they run side by side; everything after them builds on both.
@@ -543,15 +544,64 @@ already carries OSC 8 for `InlineScreen.draw` and `insertAbove`.
 - The plugin OSC 8 snapshots stay with K7. This slice draws no snapshot: the ledger stays at 28 drawn, 22
   corrected, 27 deferred and 30 not drawn yet.
 
+## Plain surface and pointer (K6l)
+
+### Ported
+
+- The archive's `plain.rs` (T29.1) in `:cli` common code over an injected console and keyboard, so it runs on every
+  native target, mingw included, and in a pipe. `--plain`, `tui.screen_reader` or `COX_PLAIN=1` runs it in place of
+  the terminal UI, on a session opened as `cox run` and the UI open one (the line's first prompt, `--resume`,
+  `--continue`). It prints labelled lines only (`you:`, `cox:`, `thinking:` with `show_thinking = "full"`, `tool:`,
+  `result:`, `notice:`, `warning:`, `error:`, `cost:`, `status:`), never moves the cursor, rings BEL before each
+  prompt, and brings a prompt back below any line printed under it.
+- Approvals read `1` allow, `2` allow for the session, `3` deny; a question lists numbered options and takes a
+  number or free text, an empty line dismisses it. Prompts that arrive together wait in turn.
+- Markdown tables read as `Header: value; Header: value` rows; a tool result shows its line count, its first and
+  last three lines and, when shortened, `cox expand <id>`. A turn ends with its cost and tokens and the status row as
+  text (`StatusLine.text`, folding only the events the row shows).
+- Slash commands are read as typed text: one that submits or sets the permission mode runs, `/help`, `/cost` and
+  `/quit` answer in place, and any other says it needs the full TUI. Ctrl+C interrupts a busy turn, and
+  twice at an idle prompt quits; the end of standard input denies what waits and ends cox. `COX_AX_STARTUP_QUIET_MS`
+  waits before the first prompt.
+- In the terminal's line mode Ctrl+C is SIGINT: a cinterop handler (`interrupts.def`, `sigaction` with `SA_RESTART`
+  on POSIX, `signal` on Windows) only counts presses, since a signal handler may not run Kotlin, and
+  `SystemKeyboard` polls the count. A typed line is echoed by the terminal; read from a pipe, cox prints it.
+- The archive's unit tests and its PTY transcript (`it__plain__plain_transcript.snap`, imported by
+  `scripts/archive_fixtures.py` into `fixtures/plain/`), which a scripted terminal drives through the command line.
+- T5.9: the pointer follows the cell under the mouse. tessera delivers motion (`MouseMode.Motion`, `MouseAction.Move`),
+  so no tessera change was needed. The view records which rows hold a card and which hold text on every draw
+  (`HoverRows`); a move maps the row through `:render`'s `Pointer.of(Interaction)` and writes OSC 22 only when the
+  shape changes. A click on a card folds or unfolds it (the archive's T22.9), which is what makes a card `clickable`.
+
+### Differences from the archive
+
+- Ctrl+C during a turn interrupts it and drops the waiting prompts without sending a deny for each: the core's
+  interrupt already ends the calls they belong to.
+- The status row follows every event the TUI's status row follows, model switches and the context breakdown
+  included; every event passes through `scrubEvent` first, as in `cox run`; MCP servers that did not start are
+  printed as `warning:` lines.
+- The pointer is moved only where the terminal answered the OSC 22 probe (`caps.osc22`); while a modal is open a
+  card is not clickable.
+- The transcript test masks token counts as the archive did and also treats any run of masked digits as one, since
+  cox's tool schemas and system prompt are not the archive's.
+- Two bugs found on the way are fixed with tests: `ask_user` got the headless fixed answer in the TUI too, so every
+  question failed (surfaces now ask the person, through `StandIns.asks`), and the TUI's status row ignored
+  `[budget]`.
+
+### Left for later slices
+
+- Nothing of T29.1 or T5.9.
+
 ## Exit check (K6x)
 
 K6x merges the four screen slices (K6v [#148](https://github.com/pyrlyn/cox/pull/148), K6m
 [#149](https://github.com/pyrlyn/cox/pull/149), K6o [#150](https://github.com/pyrlyn/cox/pull/150), K6p
 [#151](https://github.com/pyrlyn/cox/pull/151)) into one tree over K6c and closes the ledger: the not-drawn-yet state
 is gone, and `ScreenLedgerTest` fails for any snapshot that is not drawn, corrected or deferred. The presence records
-(K6s, [#153](https://github.com/pyrlyn/cox/pull/153)) and the terminal extras (K6e,
-[#154](https://github.com/pyrlyn/cox/pull/154)) joined after; neither changes a snapshot, so OSC 8 and OSC 11 leave
-the plain-text frames as they were.
+(K6s, [#153](https://github.com/pyrlyn/cox/pull/153)), the terminal extras (K6e,
+[#154](https://github.com/pyrlyn/cox/pull/154)) and the plain surface with the pointer shape (K6l,
+[#155](https://github.com/pyrlyn/cox/pull/155)) joined after; none changes a screen snapshot, so OSC 8 and OSC 11
+leave the plain-text frames as they were.
 
 ### The ledger
 
@@ -583,21 +633,26 @@ Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and
   and the sibling sessions, and runs the status line; a command goes to the status-line runner, leaves the loop for
   `/clear`, `/fork` or `/handoff`, or reaches `TuiFetch`. The theme catalog and the OSC 11 answer both feed
   `TuiSettings.apply`.
+- With K6l: every session the TUI opens, a `/fork` or `/handoff` child and the parent it falls back to included,
+  asks the person at it `ask_user`'s questions (`asks = true`); the views copy the frame's links and record the
+  foldable cards' rows for the pointer; `Cmd.Pointer` sits next to the commands that leave the loop. `:cli`'s
+  `RunPlace.open` takes one `Origin` (resume, fork or handoff) in place of a session to resume and a child, and
+  `Devices` reaches the terminal through `TerminalDevices` (`doctor`'s probe and the plain surface's keyboard), which
+  keeps both within detekt's parameter limits.
 
 ### Gates
 
 `mise exec -- ./gradlew check ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph --console=plain`:
-`BUILD SUCCESSFUL` after the K6e merge, every test passing: 1448 on the JVM and 1845 natively (macosArm64), of
-them `:tui` 160 and 263, `:cli` 40 and 138, `:session` 53 and 55. `mise run fixtures:check` and
+`BUILD SUCCESSFUL` after the K6l merge, every test passing: 1464 on the JVM and 1872 natively (macosArm64), of
+them `:tui` 170 and 277, `:cli` 46 and 151, `:session` 53 and 55. `mise run fixtures:check` and
 `mise run scripts:test` (94 tests) pass.
 
 ### Not done in K6
 
 - The status line on a Linux host whose only sandbox is Landlock, and the handoff summary, which comes with
   compaction in K8 (see Terminal extras).
-- The `--plain` screen-reader surface: `--plain` sets `tui.screen_reader`, which nothing reads yet.
-- The pointer shape following the cell under it (the archive's T5.9): the OSC 22 escape is there, nothing hovers.
-- The Windows terminal and screen readers are tessera gaps; the event fold shared with the app Timeline is K10's.
+- The Windows terminal is a tessera gap (the plain surface runs there); the event fold shared with the app Timeline is
+  K10's.
 
 ## Highlighting
 
@@ -668,4 +723,4 @@ files and the real grammars):
 | OSC 8 links | tessera's cells have no link; `:tui` writes OSC 8 around the marked ranges when it prints a frame |
 | OSC 52, OSC 9 and 777, OSC 9;4, OSC 22 | raw writes through tessera's `Terminal.write`, in `:tui` |
 | Windows terminal | tessera has no `mingwX64` target |
-| Screen reader | the archive used a separate plain surface (`--plain`), not the TUI; `--plain` sets `tui.screen_reader`, and the surface itself is not built yet |
+| Screen reader | the plain surface (`--plain`), as in the archive, not the TUI (K6l) |

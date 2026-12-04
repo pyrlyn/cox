@@ -2,17 +2,23 @@ package cox.cli
 
 import kotlinx.coroutines.test.runTest
 
-/** Records what a command prints, for the assertions. */
-internal class RecordingConsole : Console {
+/** Records what a command prints, for the assertions; [raw] is the result stream byte for byte, line ends included. */
+internal open class RecordingConsole : Console {
     val out = mutableListOf<String>()
     val err = mutableListOf<String>()
+    val raw = StringBuilder()
 
     override fun out(line: String) {
         out += line
+        write(line + "\n")
     }
 
     override fun err(line: String) {
         err += line
+    }
+
+    override fun write(text: String) {
+        raw.append(text)
     }
 }
 

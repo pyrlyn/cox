@@ -35,6 +35,8 @@ public class ToolSources(
     public val detached: CoroutineScope,
     /** Tools that replace the built-in ones of the same names, or join them when this machine has none by that name. */
     public val served: List<Tool> = emptyList(),
+    /** Someone is there to answer: `ask_user` asks the surface, and [answer] is not used. */
+    public val asks: Boolean = false,
 )
 
 /**
@@ -68,7 +70,12 @@ public fun builtinTools(
     if (files != null) {
         tools += listOf(GrepTool(files), GlobTool(files))
     }
-    tools += listOf(TodoTool(), ExpandTool(), AskUserTool(Answers.Fixed(sources.answer)))
+    tools +=
+        listOf(
+            TodoTool(),
+            ExpandTool(),
+            AskUserTool(if (sources.asks) Answers.Surface else Answers.Fixed(sources.answer)),
+        )
     if (files != null) {
         tools +=
             listOf(

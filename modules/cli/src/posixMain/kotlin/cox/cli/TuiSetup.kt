@@ -44,7 +44,7 @@ internal class TuiSetup(
     /** A fresh state for [opened], dressed by the settings, with what the user should know as notices. */
     fun state(opened: Opened): State {
         val config = opened.config
-        val state = State(config.permissions.mode, config.sandbox.mode, TERMINAL_COLUMNS)
+        val state = statusState(config, TERMINAL_COLUMNS)
         val said = settings.apply(state, env::get, backgroundDark = queried.dark, catalog = themes.themes)
         state.keymap = keys.first.keymap
         state.caps = caps

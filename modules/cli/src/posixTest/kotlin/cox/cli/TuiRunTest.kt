@@ -109,10 +109,11 @@ class TuiRunTest {
     private fun Scratch.run(
         prompt: String?,
         terminal: DrivenTerminal,
+        config: String = "",
     ): Pair<Int, RecordingConsole> {
         write(Path(cwd, "scenario.toml"), HELLO)
         // No git in a test: the status line's poll would run the developer's git in the scratch folder.
-        write(userConfigPath(home), "[tui]\ngit = false\n")
+        write(userConfigPath(home), "[tui]\ngit = false\n$config")
         val environment =
             mapOf(
                 "COX_HOME" to home.toString(),
@@ -136,6 +137,16 @@ class TuiRunTest {
             assertTrue("hello again" in terminal.output, terminal.output)
             // The probe, then the loop.
             assertEquals(2, terminal.starts)
+        }
+
+    /** The status row's cost is shown against the session budget the config sets, not a built-in one. */
+    @Test
+    fun theStatusRowShowsTheConfiguredBudget() =
+        withHome { root ->
+            val terminal = DrivenTerminal("hello again", emptyList())
+            val (exit, console) = Scratch(root).run("hi", terminal, "[budget]\nsession_usd = 20\n")
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertTrue("\$0.00/20" in terminal.output, terminal.output)
         }
 
     /** `/clear` closes the session and the UI starts again on a fresh one. */

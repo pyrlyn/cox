@@ -151,6 +151,8 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
     (Path("crates/cox-acp/tests/fixtures"), Path("fixtures/acp"), ("acp_updates.jsonl",)),
     # The golden event stream the archive's cell snapshots replay: `:tui` replays it to draw the same cells.
     (Path("fixtures/events"), Path("fixtures/tui-events"), ("transcript.jsonl",)),
+    # `cox --plain` on a scripted turn under a terminal, as the screen reader hears it: `:cli` drives the same turn.
+    (Path("crates/cox/tests/it/snapshots"), Path("fixtures/plain"), ("it__plain__plain_transcript.snap",)),
     (
         Path("crates/cox-acp/src/snapshots"),
         Path("fixtures/acp-snapshots"),
