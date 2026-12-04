@@ -277,7 +277,7 @@ public sealed interface Event {
         /** The item holding its result. */
         @SerialName("result_item") public val resultItem: ItemId,
         /** What it cost, in USD. */
-        @SerialName("cost_usd") public val costUsd: Double,
+        @SerialName("cost_usd") @Serializable(with = SerdeDouble::class) public val costUsd: Double,
         /** A shell task's exit code; absent for subagents. */
         @SerialName("exit_code") @EncodeDefault(EncodeDefault.Mode.NEVER) public val exitCode: Int? = null,
         /** Where a shell task's full output was archived. */

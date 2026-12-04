@@ -212,9 +212,9 @@ public sealed interface CoreError {
     @SerialName("budget")
     public data class Budget(
         /** Amount spent so far, in USD. */
-        public val spent: Double,
+        @Serializable(with = SerdeDouble::class) public val spent: Double,
         /** The configured cap, in USD. */
-        public val cap: Double,
+        @Serializable(with = SerdeDouble::class) public val cap: Double,
     ) : CoreError
 
     /** The turn was cancelled by an interrupt. */

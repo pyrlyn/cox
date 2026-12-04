@@ -5,6 +5,7 @@ import cox.protocol.Job
 import cox.protocol.Tier
 import cox.protocol.UsageRow
 import cox.protocol.formatDecimal
+import cox.protocol.jsonNumber
 import cox.store.ProjectTotals
 import cox.store.TierJobRow
 import cox.store.ToolBytes
@@ -76,7 +77,7 @@ internal fun summaryJson(s: SessionSummary): JsonElement =
         put("session", s.session)
         put("turns", s.turns)
         put("context_token_turns", s.contextTokenTurns)
-        put("cost_usd", s.costUsd)
+        put("cost_usd", jsonNumber(s.costUsd))
         put(
             "by_tier_job",
             buildJsonArray {
@@ -91,7 +92,7 @@ internal fun summaryJson(s: SessionSummary): JsonElement =
                             put("cache_read_tokens", t.cacheReadTokens)
                             put("cache_write_tokens", t.cacheWriteTokens)
                             put("context_tokens", t.contextTokens)
-                            put("cost_usd", t.costUsd)
+                            put("cost_usd", jsonNumber(t.costUsd))
                         },
                     )
                 }
@@ -121,7 +122,7 @@ internal fun periodJson(r: TierJobRow): JsonElement =
         put("cache_read_tokens", r.cacheReadTokens)
         put("cache_write_tokens", r.cacheWriteTokens)
         put("context_tokens", r.contextTokens)
-        put("cost_usd", r.costUsd)
+        put("cost_usd", jsonNumber(r.costUsd))
     }
 
 internal fun projectJson(
@@ -132,7 +133,7 @@ internal fun projectJson(
         put("project", slug)
         put("sessions", t.sessions)
         put("turns", t.turns)
-        put("cost_usd", t.costUsd)
+        put("cost_usd", jsonNumber(t.costUsd))
         put("tokens", t.tokens)
     }
 
