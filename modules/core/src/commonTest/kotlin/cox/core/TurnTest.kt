@@ -63,7 +63,12 @@ class TurnTest {
 
             assertMatchesArchive("text_only", events)
             assertEquals(StopReason.EndTurn, stopOf(events))
-            assertEquals(1, opened.store.usageRows().size)
+            assertEquals(
+                1,
+                opened.store
+                    .recorded()
+                    .usage.size,
+            )
         }
 
     @Test
@@ -72,7 +77,12 @@ class TurnTest {
             val (events, opened) = run("one_tool")
 
             assertMatchesArchive("one_tool", events)
-            assertEquals(2, opened.store.usageRows().size)
+            assertEquals(
+                2,
+                opened.store
+                    .recorded()
+                    .usage.size,
+            )
         }
 
     @Test
@@ -264,7 +274,7 @@ class TurnTest {
     fun everyRequestHasAUsageRow() =
         runTest {
             val (events, opened) = run("one_tool")
-            val rows = opened.store.usageRows()
+            val rows = opened.store.recorded().usage
 
             assertEquals(2, events.count<Event.Usage>())
             assertEquals(2, rows.size)
@@ -389,14 +399,31 @@ class TurnTest {
             )
         }
 
+    /** What the model saw is indexed for session search: the user's text, the tool results and the answer. */
+    @Test
+    fun theLoopIndexesWhatTheModelSaw() =
+        runTest {
+            val opened = open(scenario("one_tool"))
+            runTurn(opened, "say hi")
+            val id = opened.session.id
+            assertEquals(
+                listOf(
+                    MemoryStore.Indexed(id, 1, "say hi"),
+                    MemoryStore.Indexed(id, 1, "hi"),
+                    MemoryStore.Indexed(id, 1, "done"),
+                ),
+                opened.store.recorded().indexed,
+            )
+        }
+
     @Test
     fun aSubmissionThisVersionCannotServeSaysSo() =
         runTest {
             val opened = open(scenario("text_only"))
             opened.session.events.receive()
 
-            opened.session.submit(Submission.Redo)
+            opened.session.submit(Submission.Compact())
 
-            assertEquals(Event.Notice(Level.WARN, "Redo is not supported yet"), opened.session.events.receive())
+            assertEquals(Event.Notice(Level.WARN, "Compact is not supported yet"), opened.session.events.receive())
         }
 }

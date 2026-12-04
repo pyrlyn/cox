@@ -1,0 +1,29 @@
+{
+  "turn": [
+    {
+      "text": "removing",
+      "tool_calls": [
+        {
+          "name": "shell",
+          "input": {
+            "cmd": "rm gone.txt"
+          }
+        }
+      ]
+    },
+    {
+      "text": "again",
+      "tool_calls": [
+        {
+          "name": "shell",
+          "input": {
+            "cmd": "true"
+          }
+        }
+      ]
+    },
+    {
+      "text": "done"
+    }
+  ]
+}

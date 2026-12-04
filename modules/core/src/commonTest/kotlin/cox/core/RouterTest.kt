@@ -196,11 +196,21 @@ class RouterTest {
             assertEquals(Event.ModelSwitched(Tier.THINK, ModelId(CODE_MODEL), ModelId("claude-fable-5-1")), switched)
             assertIs<StopReason.Refusal>(stopOf(refused))
             assertTrue(refused.any { it is Event.Notice && "\$10/\$50" in it.text })
-            assertTrue(opened.store.usageRows().isEmpty(), "no provider call")
+            assertTrue(
+                opened.store
+                    .recorded()
+                    .usage
+                    .isEmpty(),
+                "no provider call",
+            )
 
             val confirmed = runTurn(opened, "plan it", confirmThink = true)
             assertEquals(StopReason.EndTurn, stopOf(confirmed))
-            val row = opened.store.usageRows().single()
+            val row =
+                opened.store
+                    .recorded()
+                    .usage
+                    .single()
             assertEquals(Tier.THINK to "claude-fable-5-1", row.tier to row.model.value)
         }
 
@@ -219,7 +229,10 @@ class RouterTest {
             assertEquals(0, events.count<Event.ModelSwitched>())
             assertEquals(
                 listOf(Tier.THINK to "claude-fable-5-1", Tier.THINK to "claude-fable-5-1", Tier.CODE to CODE_MODEL),
-                opened.store.usageRows().map { it.tier to it.model.value },
+                opened.store
+                    .recorded()
+                    .usage
+                    .map { it.tier to it.model.value },
             )
         }
 
@@ -270,7 +283,8 @@ class RouterTest {
                 assertEquals(
                     want,
                     opened.store
-                        .usageRows()
+                        .recorded()
+                        .usage
                         .last()
                         .effort,
                 )

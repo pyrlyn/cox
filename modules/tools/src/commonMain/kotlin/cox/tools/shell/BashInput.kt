@@ -1,8 +1,8 @@
 package cox.tools.shell
 
 import cox.protocol.ToolException
-import cox.tools.denied
-import cox.tools.stringOrNull
+import cox.protocol.denied
+import cox.protocol.stringOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject

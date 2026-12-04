@@ -18,6 +18,11 @@ kotlin {
             implementation(libs.kotlin.multiplatform.diff)
             implementation(libs.kotlincrypto.hash.sha2)
         }
+        nativeMain.dependencies {
+            // Git for checkpoints runs on plain pipes: a terminal would rewrite the bytes of a pre-image.
+            implementation(libs.pyrlyn.kit.process)
+            implementation(libs.kotlinx.io.core)
+        }
         commonTest {
             // The archive's golden patches, run through the tool: the one place confinement, the archive and the
             // atomic write are exercised together.

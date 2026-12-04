@@ -11,6 +11,7 @@ kotlin {
         commonMain.dependencies {
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlincrypto.hash.sha2)
         }
         commonTest {
             // The archive recorded event streams as JSON; decoding and re-encoding them is the wire-compatibility test.

@@ -6,6 +6,9 @@ import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
+import cox.protocol.denied
+import cox.protocol.field
+import cox.protocol.strField
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject

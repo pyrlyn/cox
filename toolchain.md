@@ -16,7 +16,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
 | Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
 | uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |
-| git | System package (any recent version) | `scripts/shared_builds.py` checks the pinned pyrlyn builds out with it | https://github.com/git/git |
+| git | System package (any recent version) | `scripts/shared_builds.py` checks the pinned pyrlyn builds out with it; at run time, checkpoints snapshot the workspace with it (without git a session runs with checkpoints off) | https://github.com/git/git |
 
 ## Packages
 
@@ -52,6 +52,7 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:http`, `pyrlyn.kit:http-ktor` (`pyrlyn/packages` 97f3980) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The HTTP client behind `KitTransport`; brings the Ktor client 3.6.0 with its Darwin, Curl and WinHttp engines; native targets only |
 | `pyrlyn.kit:loopback` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | A local HTTP/1.1 server that serves the recorded streams to the real engine; test only |
 | `pyrlyn.kit:db-sqldelight`, `pyrlyn.kit:db-room` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The store's SQLite on macOS and Linux: the SQLDelight driver over androidx.sqlite with its bundled SQLite and FTS5, so no system `libsqlite3` is linked |
+| `pyrlyn.kit:process` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | Runs git for checkpoints on plain pipes with a timeout and an output cap; native targets only |
 | `pyrlyn.kit:fs` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The OS lock on an open file (`flock`, `LockFileEx`) behind the session locks; native targets only |
 
 ### C sources fetched at build time

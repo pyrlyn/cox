@@ -99,6 +99,8 @@ class LedgerTest {
                 store.checkpointInsert(rows[0].copy(session = SessionId.new()))
                 val stored = store.checkpoints(session)
                 assertEquals(rows, stored.map { it.row })
+                // What the loop reads through the store interface is the same list.
+                assertEquals(rows, store.checkpointList(session))
                 assertTrue(stored.all { it.createdAt.startsWith("20") }, "$stored")
             }
         }

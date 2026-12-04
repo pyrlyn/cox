@@ -9,6 +9,10 @@ import cox.protocol.ToolError
 import cox.protocol.ToolException
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
+import cox.protocol.denied
+import cox.protocol.field
+import cox.protocol.strField
+import cox.protocol.stringOrNull
 import cox.sandbox.ConfinedFiles
 import cox.syntax.Outlines
 import kotlinx.serialization.json.JsonElement

@@ -6,6 +6,7 @@ import cox.protocol.CallId
 import cox.protocol.SessionId
 import cox.protocol.StoreError
 import cox.protocol.StoreException
+import cox.protocol.contentDigest
 import cox.store.testkit.withHome
 import cox.store.testkit.withStore
 import cox.store.testkit.writeBytes
@@ -86,7 +87,7 @@ class ArchiveStoreTest {
     fun theDigestIsLowercaseHex() {
         assertEquals(
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-            ArchiveStore.sha256Hex(ByteArray(0)),
+            contentDigest(ByteArray(0)),
         )
     }
 

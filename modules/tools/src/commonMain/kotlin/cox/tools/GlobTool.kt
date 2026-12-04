@@ -6,6 +6,8 @@ import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
 import cox.protocol.ToolSpec
+import cox.protocol.strField
+import cox.protocol.stringOrNull
 import cox.sandbox.ConfinedFiles
 import cox.search.Candidate
 import cox.search.FileFinder

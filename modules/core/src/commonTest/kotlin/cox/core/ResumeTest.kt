@@ -202,7 +202,8 @@ class ResumeTest {
             assertEquals(
                 opened.session.id,
                 opened.store
-                    .sessionRows()
+                    .recorded()
+                    .sessions
                     .last()
                     .parentId,
             )

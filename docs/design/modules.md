@@ -45,7 +45,7 @@ names are working names and may change in that milestone's design doc.
 | `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
-| `:memory` | `:protocol`, `:store` | Cross-session memory; vector memory behind a measured gate | K4 |
+| `:memory` | `:protocol`, `:store`, `:sandbox` | Cross-session memory: the fact files, the index the prompt carries, the memory tools (a fact links the workspace files it names, confined like any tool path) and extraction's dedup; vector memory behind a measured gate | K4 |
 | `:mcp` | `:protocol` | MCP client and server over stdio and HTTP, OAuth, elicitation | K5 |
 | `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads); pure so guest SDKs can build on it | K7 |

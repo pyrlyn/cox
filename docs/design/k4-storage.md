@@ -1,6 +1,7 @@
 # K4 Storage, archive, memory
 
-Status: **store and `cox stats` done; the tools and memory over the store next** (see [Still in K4](#still-in-k4)).
+Status: **done**: the store, `cox stats`, checkpoints and rewind, and `:memory`. A binary runs none of it in a
+session until session assembly in K5 (see [Left for K5](#left-for-k5)).
 Exit check ([plan.md](../plan.md), section 7): `cox stats` and the archive's store tests at parity. Issue: [#107](https://github.com/pyrlyn/cox/issues/107); archive phases P10 (memory, #12), P16 (concurrent
 sessions, #18), P26 (checkpoints and rewind, #28); vector memory #94 and #95.
 
@@ -16,8 +17,11 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
 | Usage ledger and the `cox stats` queries (projects, periods, top tools, the session tree, spend) | `lib.rs`, `queries.rs` | 6 | `:store`, `cox stats` in `:cli` |
 | Tool-output archive: up to 16 KiB inline, larger in a file; SHA-256 checked on every read | `lib.rs` | 2 | `:store` |
 | Full-text search over rollouts and memory (FTS5), the user prompts, the session list | `fts.rs` | 1 | `:store` |
-| Checkpoint rows (pre-images, created, deleted, turn markers) | `lib.rs` | 1 | `:store`; rewind in `:tools` |
-| Memory: upsert, search, files a fact names lifting it in the ranking | `lib.rs`, `memory.rs` | 8 | `:store`, `:memory` |
+| Checkpoint rows (pre-images, created, deleted, turn markers) | `lib.rs` | 1 | `:store` |
+| Checkpoints before a mutating call, rewind, redo, file and hunk revert (`cox-core` `checkpoint.rs`, `rewind.rs`) | `cox-core` | 18 | `:core` |
+| Git snapshots of the workspace in a private repository (`cox-tools` `checkpoint.rs`) | `cox-tools` | 7 | `:tools` |
+| Memory: upsert, search, files a fact names lifting it in the ranking | `lib.rs`, `memory.rs` | 8 | `:store` |
+| Memory files, the budgeted index, `memory_save`, `memory_search`, `memory_get`, extraction's parse and dedup | `cox-ext`, `cox-tools`, `cox-core` `memory*.rs` | 17 | `:memory` |
 | Session locks between processes, with the holder's name | `lock.rs` | 8 | `:store` |
 | Change feed for a second process (`data_version`) | `watch.rs` | 3 | `:store` |
 | Plugin grants and state, cloud runs, MCP tool trust, refine events | `lib.rs`, `cloud_runs.rs`, `mcp_trust.rs`, `refine.rs` | 9 | K5, K7 and K8, with the code that uses them |
@@ -53,6 +57,38 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
   milestones come as later migrations with the code that uses them. cox does not open the archive's `cox.db`: its
   migration table was diesel's, and nothing promised to carry it over.
 
+## Checkpoints and rewind
+
+- **The loop decides when, the tools decide how.** `cox.protocol.Checkpointer` is the seam: `:core` asks for the
+  pre-images of the paths a call names, or for a snapshot before and after a call that names none (a shell
+  command), and archives what changed; `GitCheckpointer` in `:tools` answers with git. Calls that change files
+  without naming them run one at a time, so two snapshots never overlap.
+- **A row exists before the write.** The pre-image is archived and its checkpoint row inserted before the call runs;
+  a turn marker row is written when a turn starts, so a resumed session knows every turn number already used.
+- **Snapshots stay out of the workspace.** Each root gets a bare repository under `<cox home>/checkpoints/<digest>`;
+  when the root is itself a git checkout, its object store is borrowed through `GIT_ALTERNATE_OBJECT_DIRECTORIES`,
+  so a snapshot writes trees, not blobs. Git runs on plain pipes with a timeout and an output cap (the kit's
+  `process`), never under a terminal.
+- **A missing git costs the feature, never the turn.** The first failure warns once ("checkpoints off for this
+  session"), and the session runs on.
+- **Rewind, redo and revert** go through `Rewinder` in `:core`: a rewind restores files and, if asked, cuts the
+  conversation at the turn; a file revert puts one file back to before a turn; a hunk revert asks the surface's
+  `HunkReverter` for the file with one hunk put back and refuses if the file changed since the surface drew it.
+
+## Memory
+
+- **One owner of the format.** `:memory` writes the fact files (`---` front matter with `name`, `description`,
+  `type`, then the body), rebuilds `MEMORY.md` from the folder and reads both back; the memory tools live in the same
+  module. The archive kept the format in `cox-ext` and a mirror of it in `cox-tools`, held together by a test.
+- **Recall costs no model call.** `indexText` gives the index for the system prompt within a token budget, whole
+  entries only and a "… N more" line when it stops short; `memory_search` asks the store first, with facts linked to
+  the files this session read or edited lifted, then scans the files for what the index missed; `memory_get` reads
+  one fact's body.
+- **A fact links files only through confinement.** The words of a body that look like paths pass the tools'
+  `ConfinedFiles` and must be files under the workspace, so a fact cannot point at `/etc/passwd`.
+- **Extraction is opt-in and pays for a model call**, so only its pure half is here: parsing the answer into
+  candidates and the trigram dedup against the store. Running it at shutdown is session assembly (K5).
+
 ## Differences from the archive
 
 | Archive | cox | Why |
@@ -65,6 +101,12 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
 | A lock holder file with a pid of the wrong JSON shape failed the read | An unknown holder | Bug found while porting; the test came first |
 | Lock and change-feed tests start a child process | A second open file or a second connection in the same process | The OS lock and `data_version` are per open file and per connection, so this is the same case without spawning |
 | `--cache` without `--session` was ignored | A usage error | A flag that silently does nothing hides a typo |
+| Pre-image digests and the checkpoint folder name from Rust's `DefaultHasher` or SHA-256 in two places | `contentDigest` (SHA-256) in `:protocol`, used by the archive, the hunk revert check and the folder name | One digest, stable across builds; `DefaultHasher` is not |
+| A resumed session numbered its next turn from the conversation, so after a rewind it reused the rewind's own turn number and two turns shared checkpoint rows | The next turn number is past both the conversation and the last checkpoint row | Bug found while porting; the test came first |
+| A rewind while a turn ran raced the turn's own writes | Refused with a notice while a turn holds the session | The restore and a running call would write the same files |
+| `memory_save` replaced one index line; the extension rebuilt the index from the folder | Both rebuild from the folder | One way to write the index; a concurrent save only delays an entry |
+| `memory_get` held a store it never read | It takes the memory folder only | Dead parameter |
+| A file search counted term hits on bytes and cut the excerpt on characters | Characters throughout | A multi-byte character before the hit moved the excerpt |
 | Costs rounded by `format!("{:.4}")` | `formatDecimal`, ties away from zero | Kotlin/Native has no `String.format`; the archive's half-to-even shows only on exact binary ties, which costs never are |
 
 ## Parity
@@ -79,20 +121,24 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
 | Session locks | 8 | 6 |
 | Change feed | 3 | 2 |
 | `cox stats` (`stats.rs`, `run_cli.rs`) | 6 | 8 |
+| Checkpoints and rewind in the loop | 18 | 21 |
+| Git snapshots (`cox-tools` `checkpoint.rs`) | 7 | 6 |
+| Memory files, index, tools and extraction | 17 | 17 |
 
 The lock and change-feed tests of the archive that spawn a child process are folded into the in-process cases above;
 the plugin, cloud, MCP and refine tests move with their tables. Store and `cox stats` tests pass on the JVM and on
-macOS; `mise run check` compiles and links them for Linux and Windows.
+macOS; `mise run check` compiles and links them for Linux and Windows. The archive's warm-snapshot benchmark, an
+ignored test, is not ported: measurements wait for the benchmark tasks.
 
-## Still in K4
+## Left for K5
 
-The rest of [#107](https://github.com/pyrlyn/cox/issues/107) builds on this store and comes in the next K4 pull
-request, before K5:
+Everything above is a library with its tests. Putting it into a running session is session assembly
+([#107](https://github.com/pyrlyn/cox/issues/107) closes with this, the wiring lands with K5):
 
-- the `expand` tool over the tool-output archive;
-- checkpoints and rewind as tools, including shell changes;
-- `:memory`: memory files and recall at zero model cost by default;
-- `:core` writing the rollout index, the usage ledger and archived outputs as a session runs.
+- installing `GitCheckpointer` and the memory tools in the tool set, and a surface's `HunkReverter`;
+- the memory index in the instructions block, with the instruction files, and the `[memory]` config section
+  (budget, extraction, salience);
+- running extraction at shutdown on the `memory` job and saving what survives the dedup.
 
 ## Not in K4
 

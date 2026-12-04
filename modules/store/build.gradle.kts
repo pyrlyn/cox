@@ -25,7 +25,6 @@ kotlin {
             api(project(":protocol"))
             // Paths are part of the API: the store's home is a kotlinx-io path.
             api(libs.kotlinx.io.core)
-            implementation(libs.kotlincrypto.hash.sha2)
         }
         jvmMain.dependencies {
             // The JVM target is a test bed only; its SQLite is the JDBC one, built with FTS5.
