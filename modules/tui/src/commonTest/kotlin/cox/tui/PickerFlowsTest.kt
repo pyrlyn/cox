@@ -2,6 +2,7 @@ package cox.tui
 
 import cox.protocol.Level
 import cox.render.BuiltInThemes
+import cox.render.SyntaxTheme
 import cox.render.ThemeFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -166,12 +167,13 @@ class ThemePickerTest {
     @Test
     fun ctrlEEditsTheSelectedThemeAndEscRestoresTheScreenBeforeThePicker() {
         val before = drawn(fresh())
-        val state = opened()
+        val state = opened(listOf("cox-dark", "cox-light", "syntax: ${SyntaxTheme.LIGHT.id}"))
         repeat(2) { press(state, KeyCode.Named.Down) }
         press(state, KeyCode.Named.Up)
         press(state, Key.char("e", Modifier.Ctrl))
         assertEquals("cox-light", assertIs<Modal.EditTheme>(state.modal).editor.name)
         assertEquals(false, state.dark, "the editor draws its theme at once")
+        assertEquals(SyntaxTheme.LIGHT, state.syntax, "the picker's syntax preview stays while the editor is open")
         press(state, KeyCode.Named.Esc)
         assertNull(state.modal)
         assertEquals(before, drawn(state))

@@ -106,11 +106,7 @@ internal fun themeEdit(state: State): List<Cmd> {
     val picker = (state.modal as? Modal.Choose)?.picker
     val row = picker?.matches?.getOrNull(picker.selected)
     val prev = state.themePrev ?: ThemeLook(state.dark, state.theme, state.syntax)
-    if (row != null && openThemeEditor(state, row, prev.theme, prev.dark)) {
-        // The editor puts back only the colours, so a syntax row the picker previewed is undone now.
-        state.syntax = prev.syntax
-        state.themePrev = null
-    }
+    if (row != null && openThemeEditor(state, row, prev.theme, prev.dark, prev.syntax)) state.themePrev = null
     return emptyList()
 }
 
