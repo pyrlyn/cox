@@ -19,6 +19,21 @@ request of the milestone.
 | Wiring | MCP in the session and `cox mcp` with the MCP conformance tests, `--on`, `cox doctor`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | [#141](https://github.com/pyrlyn/cox/pull/141) |
 | Exit check | All of the above in one tree, `:mcp` on `:jsonrpc`, and the K5 exit check | this pull request |
 
+## Exit check
+
+The exit check in [plan.md](../plan.md) is "output fixtures for `run -p`; ACP and MCP conformance tests". It was run
+on 2026-12-04 on macOS arm64 over every K5 pull request merged into one tree (`k5x-exit-check`):
+
+| Part | Tests | Result |
+|---|---|---|
+| `run -p` output fixtures | `RunFixturesTest`: the archive's `run_text`, `run_json`, `run_bad_format`, `run_stream_json`, `run_denied` | 6 of 6 pass |
+| ACP conformance | `ConformanceTest` (the archive's `tests/conformance.rs`), `AcpCommandTest` | 2 and 3 pass |
+| MCP conformance | `ServeContractTest` (#98), `McpCommandTest` (the archive's `mcp_serve.rs`), `ClientTest` (the archive's `tests/client.rs`) | 6, 6 and 9 pass |
+| Everything | `./gradlew check` over 27 modules | 1173 JVM and 1417 macOS tests, none failed or skipped |
+| Gates | `ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph moduleGraphSelfTest`, `mise run fixtures:check`, `mise run scripts:test` (92) | pass |
+
+Linux runs in CI (bubblewrap and Landlock jobs); Windows is compiled only until its host is set up (#126).
+
 ## `:config`
 
 `:config` owns the layering the archive did with figment: defaults < user < project < the Claude Code import <
