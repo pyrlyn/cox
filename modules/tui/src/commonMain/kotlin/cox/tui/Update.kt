@@ -90,7 +90,7 @@ private fun wheel(
     val step = if (up) WHEEL_LINES else -WHEEL_LINES
     when (val open = state.modal) {
         is Modal.Diff -> {
-            state.modal = open.copy(scroll = (open.scroll - step).coerceAtLeast(0))
+            state.modal = open.scrolledBy(-step)
         }
 
         null -> {

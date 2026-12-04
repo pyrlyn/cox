@@ -96,10 +96,3 @@ private fun escape(state: State): List<Cmd>? {
         null
     }
 }
-
-/** `/rewind` and `Esc Esc`: the timeline is the picker slice's; until then the line says so. */
-internal fun openRewind(state: State): List<Cmd> {
-    val text = if (state.status.busy) "rewind: interrupt the turn first" else "rewind: the timeline is not built yet"
-    notice(state, Level.WARN, text)
-    return emptyList()
-}
