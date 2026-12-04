@@ -100,6 +100,10 @@ names are working names and may change in that milestone's design doc.
   terminal UI folds the session's events itself, as the archive's did ([k6-tui.md](k6-tui.md)). See
   [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
+- `:tui` (K6t): the terminal layer only, on `:protocol` and `:sanitize` so far: terminal capabilities and escapes,
+  the keymap and its files, slash commands, the composer and vim keys (common code), and the loop on tessera's
+  inline screen with a placeholder view and the snapshot writers (POSIX). No command opens it yet; the state, the
+  view and `cox` without a prompt come with K6c. See [k6-tui.md](k6-tui.md#terminal-layer-k6t).
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. No surface draws
   it yet; `:tui` maps its lines onto tessera. See [k6-tui.md](k6-tui.md#render-k6r).

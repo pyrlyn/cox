@@ -11,7 +11,7 @@ grows with each pull request of the milestone.
 |---|---|---|
 | K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | this pull request |
 | K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | |
-| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | |
+| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | branch `k6t-terminal-cox-k6t` ([below](#terminal-layer-k6t)) |
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6x | All of the above in one tree and the exit check | |
@@ -20,8 +20,9 @@ K6r and K6t share no file, so they run side by side; everything after them build
 
 ## Which archive screens K6 owns
 
-Of the 107 snapshots, 79 show K6 features (21 of them draw data another milestone produces, which K6 tests feed
-as events). The other 28 exist only because of a later feature, and the ledger defers them to it:
+Of the 107 snapshots, 80 show K6 features (21 of them draw data another milestone produces, which K6 tests feed
+as events, and one is the MCP elicitation modal below). The other 27 exist only because of a later feature, and the
+ledger defers them to it:
 
 | Milestone | Snapshots | Why |
 |---|---|---|
@@ -93,6 +94,72 @@ The archive's loop selected over input, the session's events, a 100 ms tick and 
 questions. tessera's terminal blocks in `poll()` and has no wake-up from another thread, so the `:tui` loop polls
 the terminal with a short timeout and drains a channel of session events and answers on each pass; the 100 ms tick
 stays the animation clock. A wake-up from another thread would remove the polling; it is a tessera change for later.
+
+## Terminal layer (K6t)
+
+### tessera
+
+The branch `inline-viewport-kitty-keyboard` of pyrlyn/tessera (commit a7a02e4, pinned in
+`data/shared-builds.json` until it is merged) adds what the terminal layer needs:
+
+- `InlineScreen`: a live region of a given height at the bottom of the main screen, placed from the cursor row the
+  terminal reports, diffed frames, `insertAbove` that scrolls finished lines into the terminal's own scrollback
+  (one scroll for a cell that fits above the region), and a resize that settles before the region is rebuilt, so
+  no line is printed twice;
+- the kitty keyboard protocol: `CSI u` decoding (with key releases and repeats), the flags pushed on start and
+  popped on stop and from the exit hooks, and `TerminalReplyEvent` for answers to queries;
+- `HeadlessTerminal` writing the same mode sequences a real terminal gets, so tests read the bytes.
+
+### Ported
+
+Common code, tested on the JVM and natively:
+
+- `Caps`: the environment's guess (the archive's twelve-terminal table), `[tui.caps]` overrides by the config's
+  names, and `CapsQuery`, which reads the answers to one probe (OSC 22 `?pointer`, `CSI ? u`, then `CSI c` as the
+  backstop) into the two fields only the terminal can decide.
+- `TerminalEscapes`: OSC 52 copy, OSC 9 and OSC 777 notifications with the BEL after them and every control
+  character taken out of the text, OSC 9;4 progress, OSC 22 pointer shapes.
+- The keymap: the archive's 35 `KEYMAP` rows, actions, the idle, running, modal and overlay contexts, rebinding
+  from `~/.cox/keybindings.toml` over the actions Claude Code's `keybindings.json` shares with cox, and the
+  conflicts `doctor` lists.
+- Slash commands: the `COMMANDS` table (in `:protocol`, beside the `SlashCommand` it names), the parser for every
+  command the archive's TUI handled itself, `!` and `!!` shell lines, `/help` and `/autocompact`'s line.
+- The composer and vim keys over a text area that ports the parts of tui-textarea they rely on (undo runs, the
+  yank buffer, word motions), so the archive's vim tables pass unchanged.
+
+POSIX code, tested natively against `HeadlessTerminal`:
+
+- `TuiLoop`: the inline region of `min(15, height - 2)` rows, a 20 ms poll, a channel of outside messages drained
+  on every pass, the 100 ms tick, mouse capture only with `tui.mouse`, bracketed paste, focus reports and the kitty
+  flags only where the capabilities say so, and the terminal put back (progress cleared, pointer reset, flags
+  popped) however the loop ends. `PlaceholderApp` is the view until K6c.
+- `CapsProbe`, the tessera key mapping and the reader of `keybindings.toml`.
+- `BufferSnapshots`: the archive's two snapshot forms (`buffer_to_string` and ratatui's `Buffer` debug form)
+  written from a tessera buffer. The test draws the archive's `ctx_share_dark` cells and gets the snapshot's bytes.
+- The ledger: `ScreenLedger` in the tests lists all 107 snapshots, 27 deferred to K7, K8 and K10 with their reason
+  and 80 not drawn yet; `ScreenLedgerTest` fails on a snapshot the ledger does not place or names twice.
+
+### Differences from the archive
+
+- The loop polls and drains a channel instead of selecting over input, events and the tick (above).
+- The capability probe reads whole reply sequences from tessera's decoder, not raw bytes from the tty, and starts and
+  stops the terminal itself before the loop starts it with the flags the answers allow.
+- tessera has no BackTab key: Shift+Tab arrives as Tab with Shift, which the keymap takes as the same key. A key
+  release is not a press; push-to-talk (K10) is the only thing that will want it.
+- The keymap loader takes the TOML file's tree, since the kit's TOML reader has no JVM target; POSIX code reads the
+  file. The plugin leader keys come with K7.
+- `/refine`'s arguments are passed on unparsed until K8 brings it.
+- The pointer effect names the CSS shape; the archive's `Pointer` enum comes with the view that hovers.
+- tessera keeps a wide character's second cell empty and in the character's style; the snapshot writers print it
+  as ratatui's reset cell, a space in the default style.
+
+### Left for later slices
+
+- K6c: the state and its update function, the view, `cox` without a prompt opening the loop with the config's
+  `tui.mouse`, `tui.vim` and `[tui.caps]`, the keybinding files read from the home directory, OSC 8 around the
+  links of a frame, and the `doctor` rows for the capabilities and keymap conflicts.
+- Drawing the 80 snapshots marked not drawn yet, slice by slice, until K6x removes that state.
+- A wake-up from another thread in tessera, which would let the loop block instead of polling.
 
 ## Highlighting
 

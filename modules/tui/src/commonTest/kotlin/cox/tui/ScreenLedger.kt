@@ -1,0 +1,166 @@
+package cox.tui
+
+/** Where an archive screen snapshot stands in K6 (k6-tui.md, "The exit check is a ledger"). */
+sealed interface LedgerEntry {
+    /** A test of `:tui` draws the same scene at the same size and compares it with the snapshot. */
+    data class Drawn(
+        val test: String,
+    ) : LedgerEntry
+
+    /** The snapshot shows a feature a later milestone brings. */
+    data class Deferred(
+        val milestone: String,
+        val reason: String,
+    ) : LedgerEntry
+
+    /** A K6 screen no slice draws yet; the exit check pull request leaves none of these. */
+    data object NotDrawnYet : LedgerEntry
+}
+
+/**
+ * Every snapshot under `fixtures/tui`, keyed by its path there. Listing each one, rather than treating the rest as not
+ * drawn, is what makes a snapshot imported later fail [ScreenLedgerTest] until someone places it.
+ */
+object ScreenLedger {
+    private const val PLUGINS = "WASM plugins"
+    private const val SUBAGENTS = "subagents"
+
+    private fun k7(vararg paths: String) = paths.map { it to LedgerEntry.Deferred("K7", PLUGINS) }
+
+    private fun k8(
+        reason: String,
+        vararg paths: String,
+    ) = paths.map { it to LedgerEntry.Deferred("K8", reason) }
+
+    val drawn: Map<String, LedgerEntry.Drawn> = emptyMap()
+
+    val deferred: Map<String, LedgerEntry.Deferred> =
+        (
+            k7(
+                "unit/cox_tui__item_render__tests__plugin_rendered.snap",
+                "unit/cox_tui__item_render__tests__fallback_after_timeout.snap",
+                "unit/cox_tui__modal__tests__new_plugin_grant_snapshot.snap",
+                "unit/cox_tui__modal__tests__widened_plugin_grant_shows_the_diff.snap",
+                "unit/cox_tui__modal__tests__project_plugin_grant_shows_its_repository.snap",
+                "unit/cox_tui__modal__tests__plugin_remove_confirm_snapshot.snap",
+                "unit/cox_tui__picker__tests__picker_plugin_lang_snapshot.snap",
+                "unit/cox_tui__plugin_ui__tests__every_widget_kind_dark.snap",
+                "unit/cox_tui__plugin_ui__tests__every_widget_kind_light.snap",
+                "unit/cox_tui__plugin_ui__tests__every_widget_kind_no_color.snap",
+                "unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap",
+                "unit/cox_tui__plugin_ui__tests__linked_span_without_osc8.snap",
+                "unit/cox_tui__plugin_ui__tests__image_alt.snap",
+                "unit/cox_tui__status__tests__plugin_segments_wide.snap",
+                "unit/cox_tui__status__tests__plugin_segments_drop_first_when_narrow.snap",
+                "unit/cox_tui__view__tests__plugin_panel_open_and_closed.snap",
+                "unit/cox_tui__view__tests__plugin_overlay_snapshot.snap",
+            ) +
+                k8(
+                    "architect and editor modes",
+                    "unit/cox_tui__commands__tests__mode_command_is_listed_in_help.snap",
+                    "unit/cox_tui__status__tests__status_line_shows_architect_badge.snap",
+                ) +
+                k8(
+                    SUBAGENTS,
+                    "it/it__cells__cell_task_message_labels_the_speaker_and_direction.snap",
+                    "it/it__approval__approval_modal_shows_source_agent.snap",
+                    "it/it__question__ask_user_surface_shows_which_agent_is_asking.snap",
+                    "unit/cox_tui__picker__tests__at_picker_lists_agents_first.snap",
+                    "it/it__agents__task_message_adds_a_last_message_line_to_the_agents_card.snap",
+                ) +
+                k8("/refine", "unit/cox_tui__view__tests__refine_review_snapshot.snap") +
+                k8("worktrees", "it/it__agents__agents_overlay_shows_worktree.snap") +
+                listOf(
+                    "unit/cox_tui__voice__tests__voice_recording_status_row.snap" to
+                        LedgerEntry.Deferred("K10", "voice"),
+                )
+        ).toMap()
+
+    val notDrawnYet: Set<String> =
+        setOf(
+            "it/it__agents__agents_overlay_list.snap",
+            "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
+            "it/it__agents__agents_overlay_rollout.snap",
+            "it/it__approval__diff_two_files.snap",
+            "it/it__approval__modal_bash_approval.snap",
+            "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
+            "it/it__cells__card_error_unfolded.snap",
+            "it/it__cells__card_ok_folded.snap",
+            "it/it__cells__card_pending.snap",
+            "it/it__cells__cell_assistant_renders_markdown_wrapped.snap",
+            "it/it__cells__cell_notice_error_and_summary.snap",
+            "it/it__cells__cell_thinking_collapses_until_ctrl_t.snap",
+            "it/it__cells__cell_tool_folds_output_and_hints_expand.snap",
+            "it/it__cells__cell_tool_running_shows_spinner_and_elapsed.snap",
+            "it/it__cells__cell_user_lists_attachments.snap",
+            "it/it__cells__dockerfile_read_is_highlighted.snap",
+            "it/it__cells__reduced_motion_spinner_is_static.snap",
+            "it/it__cells__table_falls_back_to_records_at_50_columns.snap",
+            "it/it__cells__tsx_read_is_highlighted.snap",
+            "it/it__diff__diff_view_shows_a_two_file_patch_as_two_headed_blocks.snap",
+            "it/it__diff__side_by_side_at_140_columns.snap",
+            "it/it__diff__stacked_at_80_columns.snap",
+            "it/it__diff__word_diff_highlights_changed_words.snap",
+            "it/it__frames__composer_at_mention_open.snap",
+            "it/it__frames__composer_multiline.snap",
+            "it/it__frames__composer_slash_palette.snap",
+            "it/it__frames__daltonized_dark.snap",
+            "it/it__frames__daltonized_light.snap",
+            "it/it__frames__frame_after_one_turn_replays_events.snap",
+            "it/it__frames__frame_empty_session.snap",
+            "it/it__frames__frame_mono_theme_renders_notices_and_a_tool_card.snap",
+            "it/it__keys__backtab_cycles_modes.snap",
+            "it/it__keys__history_picker_lists_other_sessions_after_current.snap",
+            "it/it__question__modal_question_with_options.snap",
+            "it/it__rewind__rewind_timeline_snapshot.snap",
+            "it/it__sanitize__sanitize_frame_shows_markers_when_verbose.snap",
+            "it/it__sessions__sessions_command_lists_the_preloaded_rows_snapshot.snap",
+            "it/it__status__command_todo_shows_the_panel_from_the_tool_output.snap",
+            "it/it__status__status_line_after_two_turns.snap",
+            "it/it__status__status_line_shows_the_session_title_and_rename_submits_it.snap",
+            "it/it__status__status_mid_100.snap",
+            "it/it__status__status_narrow_60.snap",
+            "it/it__status__status_wide_160.snap",
+            "it/it__tasks__tasks_list_shows_two_running_tasks.snap",
+            "screens/screenshots__screen_bash_approval_modal.snap",
+            "screens/screenshots__screen_diff_view_side_by_side_on_a_wide_terminal.snap",
+            "screens/screenshots__screen_file_picker_on_at_mention.snap",
+            "screens/screenshots__screen_finished_turn_with_thinking_collapsed_and_a_follow_up.snap",
+            "screens/screenshots__screen_fresh_session_with_a_prompt_typed.snap",
+            "screens/screenshots__screen_git_diff_view.snap",
+            "screens/screenshots__screen_help_overlay.snap",
+            "screens/screenshots__screen_light_theme_reply.snap",
+            "screens/screenshots__screen_question_modal.snap",
+            "screens/screenshots__screen_queued_messages_above_the_composer.snap",
+            "screens/screenshots__screen_rewind_timeline.snap",
+            "screens/screenshots__screen_running_bash_tool_with_background_tasks.snap",
+            "screens/screenshots__screen_security_banner_warning_and_error.snap",
+            "screens/screenshots__screen_slash_command_palette.snap",
+            "screens/screenshots__screen_streaming_reply_after_a_read_tool.snap",
+            "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
+            "screens/screenshots__screen_todo_panel_after_the_todo_tool.snap",
+            "screens/screenshots__screen_tool_card_error.snap",
+            "screens/screenshots__screen_tool_card_folded.snap",
+            "screens/screenshots__screen_tool_card_pending.snap",
+            "unit/cox_tui__banner__tests__banner_danger_full_access.snap",
+            "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
+            "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
+            "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
+            "unit/cox_tui__status__tests__ctx_share_dark.snap",
+            "unit/cox_tui__status__tests__ctx_share_light.snap",
+            "unit/cox_tui__status__tests__ctx_share_no_color.snap",
+            "unit/cox_tui__status__tests__status_script_row_is_drawn_above_the_status_line.snap",
+            "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
+            "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
+            "unit/cox_tui__view__tests__context_overlay_dark.snap",
+            "unit/cox_tui__view__tests__context_overlay_light.snap",
+            "unit/cox_tui__view__tests__context_overlay_no_color.snap",
+            "unit/cox_tui__view__tests__help_overlay_snapshot.snap",
+            "unit/cox_tui__view__tests__placeholder_hints_follow_context.snap",
+            "unit/cox_tui__view__tests__queue_renders_above_composer.snap",
+        )
+
+    /** The entry for [path], or `null` when the ledger does not place it. */
+    fun entry(path: String): LedgerEntry? =
+        drawn[path] ?: deferred[path] ?: LedgerEntry.NotDrawnYet.takeIf { path in notDrawnYet }
+}
