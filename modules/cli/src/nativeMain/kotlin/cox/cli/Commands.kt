@@ -34,6 +34,7 @@ internal fun coxCommand(): Command =
             )
         }
         runCommand()
+        sessionsCommand()
         statsCommand()
         configCommand()
     }
@@ -140,6 +141,27 @@ private fun CommandBuilder.globalFlag(
     flag(id) {
         global = true
         doc(help)
+    }
+}
+
+private fun CommandBuilder.sessionsCommand() {
+    subcommand("sessions") {
+        doc("List / search rollouts.")
+        positional("id") {
+            valueName = "ID"
+            conflictsWith("grep")
+            doc("Print one session's record (times, provider, model, effort, tokens).")
+        }
+        option("grep") {
+            valueName = "QUERY"
+            doc("Full-text search over indexed session text.")
+        }
+        flag("json") { doc("Machine-readable JSON output.") }
+        option("limit") {
+            valueName = "N"
+            value = ValueKind.Size
+            doc("Max sessions listed (default 20).")
+        }
     }
 }
 

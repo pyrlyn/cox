@@ -76,7 +76,7 @@ internal val PrettyJson =
         prettyPrintIndent = "  "
     }
 
-private fun dollars(value: Double) = "$" + cost(value)
+internal fun dollars(value: Double) = "$" + cost(value)
 
 /** Writes each stats view as a table, or as JSON or CSV when the flags ask. */
 internal class StatsOutput(
