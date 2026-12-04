@@ -98,10 +98,29 @@ private fun restoreTheme(state: State) {
 }
 
 /**
- * `Ctrl+E` on the `/theme` picker, which the keymap's global `expand` would otherwise take: it edits the selected
- * theme. The theme editor is another slice's; until both are in one tree the line says so and the picker stays.
+ * `Ctrl+E` on the `/theme` picker, which the keymap's global `expand` would otherwise take: the editor replaces the
+ * picker on the selected theme, and its `Esc` puts back what was drawn before `/theme` opened, as the picker's `Esc`
+ * would. A `syntax: ` row has no tokens to edit, so the picker stays.
  */
 internal fun themeEdit(state: State): List<Cmd> {
-    notice(state, Level.INFO, "theme edit: the editor is not built yet")
+    val picker = (state.modal as? Modal.Choose)?.picker
+    val row = picker?.matches?.getOrNull(picker.selected)
+    val prev = state.themePrev ?: ThemeLook(state.dark, state.theme, state.syntax)
+    if (row != null && openThemeEditor(state, row, prev.theme, prev.dark)) {
+        // The editor puts back only the colours, so a syntax row the picker previewed is undone now.
+        state.syntax = prev.syntax
+        state.themePrev = null
+    }
     return emptyList()
+}
+
+/** A theme the editor saved under a new name becomes a row after the colour themes, before the `syntax: ` rows. */
+internal fun addThemeRow(
+    state: State,
+    stem: String,
+) {
+    if (stem in state.themeRows) return
+    val syntaxAt = state.themeRows.indexOfFirst { it.startsWith(SYNTAX_ROW) }
+    val at = if (syntaxAt < 0) state.themeRows.size else syntaxAt
+    state.themeRows = state.themeRows.toMutableList().also { it.add(at, stem) }
 }

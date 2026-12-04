@@ -55,7 +55,10 @@ internal fun themeEditorKey(
     }
 }
 
-/** A saved theme joins the list under its name, or replaces the one it was read from, and is drawn from now on. */
+/**
+ * A saved theme joins the list and `/theme`'s rows under its name, or replaces the one it was read from, and is drawn
+ * from now on.
+ */
 internal fun onThemeSaved(
     state: State,
     saved: Msg.ThemeSaved,
@@ -63,6 +66,7 @@ internal fun onThemeSaved(
     val at = state.themes.indexOfFirst { it.first == saved.stem }
     val entry = saved.stem to saved.file
     state.themes = if (at < 0) state.themes + entry else state.themes.toMutableList().also { it[at] = entry }
+    addThemeRow(state, saved.stem)
     val dark = saved.file.variant ?: state.dark
     state.dark = dark
     state.theme = saved.file.theme(dark)
