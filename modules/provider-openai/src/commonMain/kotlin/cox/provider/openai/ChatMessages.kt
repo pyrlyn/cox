@@ -2,6 +2,7 @@ package cox.provider.openai
 
 import cox.protocol.Content
 import cox.protocol.Message
+import cox.provider.wireText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray

@@ -34,7 +34,7 @@ The archive's decisions D1-D16 (archive `plan.md` section 0) still hold unless t
 |---|---|---|
 | D1 | One Cargo workspace, one static binary, a macOS app linking `cox-ffi` | One Gradle KMP build, one native executable per target, a Kotlin/Native framework (macOS) and a C ABI library (Windows, Linux) for the desktop clients |
 | D2 | Pure core state machine, side effects only through traits in `cox-protocol` | Kept. Interfaces in `:protocol`; the core runs on coroutines and never does I/O itself |
-| D3 | Own thin provider layer, no LLM framework | Kept |
+| D3 | Own thin provider layer, no LLM framework | Changed on 2026-12-04: the provider calls move to JetBrains Koog, run in a JVM sidecar beside the native `cox` ([koog-sidecar.md](design/koog-sidecar.md)). The `Provider` contract, routing, pricing and retries stay cox's own; the native wires stay as the fallback |
 | D4 | Adopt existing formats verbatim (AGENTS.md, Agent Skills, Claude Code hooks and settings, MCP, ACP) | Kept |
 | D5 | Route by job tier, never up | Kept |
 | D6 | Token economy is core | Kept; the archive's measured mechanisms are the acceptance bar (K8) |

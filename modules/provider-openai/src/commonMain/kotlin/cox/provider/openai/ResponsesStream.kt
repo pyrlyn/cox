@@ -7,6 +7,7 @@ import cox.protocol.ProviderException
 import cox.protocol.StopReason
 import cox.protocol.Usage
 import cox.provider.StreamMachine
+import cox.provider.VendorErrors
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -40,7 +41,7 @@ public class ResponsesStream : StreamMachine {
 
             "response.completed" -> completed(frame)
 
-            "error" -> throw ProviderException(mapped(known(ResponsesWire.error(frame))))
+            "error" -> throw ProviderException(failure(frame))
 
             // Lifecycle frames, content parts, done events, pings and anything new: a stray frame never fails a call.
             else -> emptyList()
@@ -81,14 +82,8 @@ public class ResponsesStream : StreamMachine {
         return listOf(ProviderEvent.Stop(StopReason.EndTurn))
     }
 
-    private fun <T : Any> known(value: T?): T = value ?: throw ProviderException(ProviderError.Parse(frames))
+    private fun failure(frame: JsonElement): ProviderError =
+        known(ResponsesWire.error(frame)).let { VendorErrors.responses(it.code, it.message) }
 
-    private fun mapped(error: ResponsesError): ProviderError {
-        val code = error.code.orEmpty()
-        return when {
-            "rate_limit" in code -> ProviderError.RateLimited()
-            "auth" in code || "api_key" in code -> ProviderError.Auth
-            else -> ProviderError.BadRequest(error.message)
-        }
-    }
+    private fun <T : Any> known(value: T?): T = value ?: throw ProviderException(ProviderError.Parse(frames))
 }

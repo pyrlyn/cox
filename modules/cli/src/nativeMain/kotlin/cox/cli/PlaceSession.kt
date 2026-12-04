@@ -27,7 +27,11 @@ internal suspend fun RunPlace.open(
             places = places(),
             answer = answer,
             resume = resume,
-            standIns = StandIns(provider = double(environment, host.cwd)),
+            standIns =
+                StandIns(
+                    provider = double(environment, host.cwd),
+                    sidecar = processSidecar(environment, home),
+                ),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })
