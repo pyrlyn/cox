@@ -1,6 +1,9 @@
 package cox.cli
 
+import cox.config.ConfigException
 import cox.config.LoadedConfig
+import cox.config.setConfigValue
+import cox.config.userConfigPath
 import cox.core.Router
 import cox.protocol.Event
 import cox.protocol.Level
@@ -40,7 +43,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
+import kotlinx.io.files.Path
 import tessera.terminal.Terminal
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
 /** How often the status line's git segment is refreshed, as the archive polled it. */
@@ -97,6 +103,9 @@ private suspend fun session(
     val session = opened.session
     val state = setup.state(opened)
     if (start.resume != null) Replay.seed(state, session.history())
+    state.files = atFiles(state.cwd)
+    state.gitBranches = gitBranches(state.cwd)
+    state.sessions = projectSessions(setup.place.home, state.cwd, Clock.System.now().epochSeconds)
     val inbox = Channel<Msg>(Channel.UNLIMITED)
     var cleared = false
     coroutineScope {
@@ -107,7 +116,7 @@ private suspend fun session(
         val app =
             CoxApp(state) { cmd ->
                 if (cmd == Cmd.Clear) cleared = true
-                perform(cmd, work, inbox, state.cwd) { session.submit(it) }
+                perform(cmd, work, inbox, Where(state.cwd, setup.place.home)) { session.submit(it) }
             }
         withContext(Dispatchers.IO) {
             TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
@@ -122,9 +131,10 @@ private fun perform(
     cmd: Cmd,
     work: CoroutineScope,
     inbox: SendChannel<Msg>,
-    cwd: String,
+    where: Where,
     submit: suspend (Submission) -> Unit,
 ) {
+    val cwd = where.cwd
     when (cmd) {
         is Cmd.Submit -> {
             work.launch { submit(cmd.submission) }
@@ -135,6 +145,10 @@ private fun perform(
             if (cmd.ask == Ask.GitDiff) work.launch { inbox.send(Msg.Diff(gitDiff(cwd))) }
         }
 
+        is Cmd.PersistConfig -> {
+            work.launch { persisted(where.home, cmd)?.let { inbox.send(Msg.Session(Event.Notice(Level.WARN, it))) } }
+        }
+
         is Cmd.Fork, is Cmd.Handoff -> {
             val said = "a child session is not built into the terminal UI yet; use `cox run --resume`"
             inbox.trySend(Msg.Session(Event.Notice(Level.INFO, said)))
@@ -143,6 +157,26 @@ private fun perform(
         else -> {}
     }
 }
+
+/** The session's folder and the cox home, where a command's effects land. */
+private class Where(
+    val cwd: String,
+    val home: Path,
+)
+
+/** A `/theme` choice written to the user's config as `cox config set` writes it; what went wrong, if anything. */
+private fun persisted(
+    home: Path,
+    cmd: Cmd.PersistConfig,
+): String? =
+    try {
+        setConfigValue(userConfigPath(home), cmd.key, cmd.value)
+        null
+    } catch (e: ConfigException) {
+        "could not keep ${cmd.key}: ${e.message}"
+    } catch (e: IOException) {
+        "could not keep ${cmd.key}: ${e.message}"
+    }
 
 private suspend fun pollGit(
     cwd: String,

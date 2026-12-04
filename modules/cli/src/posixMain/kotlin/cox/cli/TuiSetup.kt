@@ -33,7 +33,7 @@ internal class TuiSetup(
     fun state(opened: Opened): State {
         val config = opened.config
         val state = State(config.permissions.mode, config.sandbox.mode, TERMINAL_COLUMNS)
-        val said = settings.apply(state, env::get, backgroundDark = null)
+        val said = settings.apply(state, env::get, backgroundDark = null, catalog = themesOf(place.home))
         state.keymap = keys.first.keymap
         state.caps = caps
         state.cwd = place.places().cwd

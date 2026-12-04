@@ -50,6 +50,13 @@ kotlin {
         implementation(project(":acp"))
         implementation(project(":jsonrpc"))
     }
+    sourceSets.named("posixMain") {
+        dependencies {
+            // The terminal UI's lists: the `@` files through the tools' confined walk, `/resume`'s project slug.
+            implementation(project(":tools"))
+            implementation(project(":memory"))
+        }
+    }
     sourceSets.nativeTest {
         // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.
         kotlin.srcDir(embeddedFixtures("fixtures/cmd", "cox.cli", "CmdFixtures"))
