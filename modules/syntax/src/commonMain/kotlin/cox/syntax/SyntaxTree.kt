@@ -19,6 +19,49 @@ public enum class Grammar {
 
     /** TypeScript. */
     TYPESCRIPT,
+
+    /** Dockerfiles and Containerfiles. */
+    DOCKERFILE,
+    ;
+
+    public companion object {
+        /**
+         * The grammar that reads [token]: a language name (`rust`), a file extension (`rs`) or a file name without
+         * one (`Dockerfile`), in any case; null when none does. JavaScript is read by the TSX grammar, which parses it
+         * as a subset closely enough to colour it.
+         */
+        public fun forToken(token: String): Grammar? = TOKENS[token.lowercase()]
+
+        private val TOKENS: Map<String, Grammar> =
+            mapOf(
+                "bash" to BASH,
+                "sh" to BASH,
+                "shell" to BASH,
+                "zsh" to BASH,
+                "ksh" to BASH,
+                "go" to GO,
+                "golang" to GO,
+                "py" to PYTHON,
+                "pyi" to PYTHON,
+                "python" to PYTHON,
+                "python3" to PYTHON,
+                "rs" to RUST,
+                "rust" to RUST,
+                "tsx" to TSX,
+                "jsx" to TSX,
+                "js" to TSX,
+                "mjs" to TSX,
+                "cjs" to TSX,
+                "javascript" to TSX,
+                "ts" to TYPESCRIPT,
+                "mts" to TYPESCRIPT,
+                "cts" to TYPESCRIPT,
+                "typescript" to TYPESCRIPT,
+                "dockerfile" to DOCKERFILE,
+                "containerfile" to DOCKERFILE,
+                "docker" to DOCKERFILE,
+            )
+    }
 }
 
 /**
