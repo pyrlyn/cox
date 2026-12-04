@@ -105,6 +105,10 @@ private suspend fun run(
             stats(command.matches, line, host.console)
         }
 
+        DOCTOR -> {
+            runDoctor(deepest.flag("json"), loaded, RunPlace(line.cwd, line.home, host))
+        }
+
         MCP -> {
             mcpAction(command.matches, loaded, RunPlace(line.cwd, line.home, host))
         }
