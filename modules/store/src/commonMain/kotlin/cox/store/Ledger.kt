@@ -65,8 +65,7 @@ public suspend fun SqliteStore.usageLedger(session: SessionId): List<LedgerRow> 
 public suspend fun SqliteStore.usageForSession(session: SessionId): List<UsageRow> =
     usageLedger(session).map { it.usage }.sortedBy { it.turn }
 
-/** Records one checkpoint row. */
-public suspend fun SqliteStore.checkpointInsert(row: CheckpointRow) {
+internal suspend fun SqliteStore.insertCheckpoint(row: CheckpointRow) {
     connection.use {
         it.checkpointsQueries.insert(
             row.session.value,

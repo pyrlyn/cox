@@ -3,6 +3,7 @@ package cox.store
 import cox.protocol.Archive
 import cox.protocol.ArchiveId
 import cox.protocol.ArchivePut
+import cox.protocol.CheckpointRow
 import cox.protocol.Effort
 import cox.protocol.Event
 import cox.protocol.Job
@@ -23,6 +24,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.io.files.Path
 import kotlin.time.Clock
 
+/** Where session [id]'s rollout lives, whether or not it exists yet. */
+public fun SqliteStore.rolloutPath(id: SessionId): Path = rollouts.path(id)
+
+/** Now, as the rows record time. */
+internal fun SqliteStore.timestamp(): String = Rollout.timestamp(now())
+
 /**
  * The store on disk: `cox.db` beside the rollouts (`sessions/<id>.jsonl`) and the archived outputs too large to
  * keep inline (`archive/<id>`), all under [home].
@@ -35,14 +42,9 @@ public class SqliteStore private constructor(
 ) : Store,
     Archive,
     AutoCloseable {
-    private val rollouts = RolloutFiles(Path(home, SESSIONS))
-
-    /** Where session [id]'s rollout lives, whether or not it exists yet. */
-    public fun rolloutPath(id: SessionId): Path = rollouts.path(id)
+    internal val rollouts = RolloutFiles(Path(home, SESSIONS))
 
     internal val dbFile: Path get() = Path(home, DB_FILE)
-
-    internal fun timestamp(): String = Rollout.timestamp(now())
 
     override suspend fun sessionCreate(row: SessionRow) {
         val created = timestamp()
@@ -98,6 +100,20 @@ public class SqliteStore private constructor(
             )
         }
     }
+
+    /** A blank text leaves no row: markers have nothing to find. */
+    override suspend fun rolloutIndex(
+        session: SessionId,
+        turn: Int,
+        text: String,
+    ) {
+        if (text.isBlank()) return
+        connection.use { it.searchQueries.indexRollout(session.value, turn.toString(), text) }
+    }
+
+    override suspend fun checkpointInsert(row: CheckpointRow): Unit = insertCheckpoint(row)
+
+    override suspend fun checkpointList(session: SessionId): List<CheckpointRow> = checkpoints(session).map { it.row }
 
     override suspend fun put(put: ArchivePut): ArchiveId = ArchiveStore.put(this, put)
 

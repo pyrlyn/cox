@@ -130,6 +130,22 @@ public interface Store {
 
     /** Records one provider call in the usage ledger. */
     public suspend fun usageInsert(row: UsageRow)
+
+    /**
+     * Indexes one model-visible text of turn [turn] for session search. The rollout stays the record, so the loop
+     * ignores a failure here: a broken index degrades search, never a turn.
+     */
+    public suspend fun rolloutIndex(
+        session: SessionId,
+        turn: Int,
+        text: String,
+    )
+
+    /** Records one checkpoint row; written before the [Event.Checkpoint] that announces it, never after. */
+    public suspend fun checkpointInsert(row: CheckpointRow)
+
+    /** Every checkpoint row of [session], in the order written. */
+    public suspend fun checkpointList(session: SessionId): List<CheckpointRow>
 }
 
 /** A hook runner: user-configured programs that may watch or veto what the loop does. */

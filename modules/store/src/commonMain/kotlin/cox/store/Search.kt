@@ -32,16 +32,6 @@ public data class SessionInfo(
     val parentId: String?,
 )
 
-/** Indexes one model-visible text under its turn. A blank text leaves no row: markers have nothing to find. */
-public suspend fun SqliteStore.rolloutIndex(
-    session: SessionId,
-    turn: Int,
-    text: String,
-) {
-    if (text.isBlank()) return
-    connection.use { it.searchQueries.indexRollout(session.value, turn.toString(), text) }
-}
-
 /** Full-text search over the indexed rollout text, in the order indexed. */
 public suspend fun SqliteStore.rolloutSearch(
     query: String,
