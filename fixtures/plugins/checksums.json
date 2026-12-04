@@ -1,0 +1,25 @@
+{
+  "comment": "Written by scripts/plugin_fixtures.py; never edit by hand. `check` compares every file with it.",
+  "archive": "1e4aa233785ed7723eefcf105f0343bb220bc078",
+  "toolchain": {
+    "go": "1.27.2",
+    "rust": "1.99.0",
+    "tinygo": "0.43.0",
+    "wasm-tools": "1.263.0"
+  },
+  "files": {
+    "cursor-cloud/plugin.toml": "595b645091d88d2b21eccd38e780ee94ed8231bade58000c5d49e0bf69eee0a8",
+    "cursor-cloud/plugin.wasm": "502c1a8e54b85beb86ff0901c2f8977c40fe3d0721d41b40dbd69a7d2f292e16",
+    "cursor/cursor.wasm": "252d9670ad08109089f49f7424d33a751f6c1201493fd989803aeb3730144d97",
+    "cursor/plugin.toml": "bf27922c06c2f92e74a83b4f3b8cbd3388ec2e6900a0c0220f0a3a2d60bc3df0",
+    "example-go/example_go.wasm": "affdd5be959799eb0e549e8bf3ef1a78ff06e023469450b86475fb15b4516abe",
+    "example-go/plugin.toml": "075fb49a1ca79d1d4b34a06c73b613e8692f93c346684f322ef05aee89576682",
+    "example/example.wasm": "1cf752ef381f0cf5a17ceaa7595b947abab95a8c6dc744572de721b45479c6d5",
+    "example/plugin.toml": "2075ed408bae143faeb0224b93f3a28df76a31234e9dc95cc1c3461495e604a2",
+    "jev/jev.wasm": "b962aab9a5a26c5978b5bf7b8ebaac6a26908fbf9dc5bf88db0f29ce0bccea35",
+    "jev/plugin.toml": "5327d3038cdfbcfe2a4e6b4c6ad8c53f3850d912f06df30f74873911ce23a7f3",
+    "surfaces/plugin.toml": "01967899829f0dc98f39318e00067f822a858c08b8562bb5539adaeddf8ddaee",
+    "surfaces/surfaces.wasm": "964b765412720dddd27475b93fe91949fb1595432b7a58451d18ec9d1979f4b0"
+  },
+  "not_built": {}
+}

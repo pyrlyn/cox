@@ -16,6 +16,10 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
 | Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
 | uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |
+| Rust 1.99.0 with `wasm32-unknown-unknown` | mise (rustup, minimal profile) | `mise run fixtures:plugins` builds the archive's Rust plugins with it; checking the committed binaries does not need it | https://github.com/rust-lang/rust |
+| Go 1.27.2 | mise | The GOROOT TinyGo builds the Go plugin against | https://github.com/golang/go |
+| TinyGo 0.43.0 | mise | `mise run fixtures:plugins` builds the archive's Go plugin with it (`-target wasip1 -buildmode=c-shared`) | https://github.com/tinygo-org/tinygo |
+| wasm-tools 1.263.0 | mise | Turns the archive's WAT plugin fixture into a binary and drops the Rust plugins' name sections in `scripts/plugin_fixtures.py` | https://github.com/bytecodealliance/wasm-tools |
 | git | System package (any recent version) | `scripts/shared_builds.py` checks the pinned pyrlyn builds out with it; at run time, checkpoints snapshot the workspace with it (without git a session runs with checkpoints off) | https://github.com/git/git |
 
 ## Packages
