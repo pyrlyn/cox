@@ -18,8 +18,6 @@ private const val THEME_EDIT = "theme.edit"
 /** `" · "` between two help entries: the width a later entry adds besides its own. */
 private const val HELP_GAP = 3
 
-private const val THEME_EDIT = "theme.edit"
-
 /**
  * One dim `⏸` row per queued message, oldest first, past [QUEUE_SHOWN] a `+n` row. A queued message is a label here,
  * not a place to read it, so only its first line shows, sanitized like any text the view did not type itself.
@@ -40,8 +38,7 @@ public fun hintLine(
     width: Int,
 ): Line {
     val sep = " ${state.glyphs.sep} "
-    // `Ctrl+E` edits a theme only over the theme picker, which a later slice brings with its own hint, so no other
-    // modal advertises it.
+    // `Ctrl+E` edits a theme only over the theme picker, which brings its own hint, so no other modal advertises it.
     val rows = state.keymap.rows(state.context()).filter { it.second != THEME_EDIT }
     val actions = rows.filterIndexed { i, row -> i == 0 || rows[i - 1].second != row.second }
     val text = StringBuilder()
