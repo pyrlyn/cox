@@ -27,6 +27,10 @@ kotlin {
             // The parse tree behind `read`'s outlines and the shell risk classifier; the session picks the parser.
             api(project(":syntax"))
         }
+        nativeMain.dependencies {
+            // The presence records are replaced whole through the kit, as every other file cox rewrites.
+            implementation(libs.pyrlyn.kit.fs)
+        }
         commonTest.dependencies {
             implementation(project(":provider-testkit"))
             implementation(project(":sandbox-testkit"))

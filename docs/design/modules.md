@@ -57,7 +57,7 @@ names are working names and may change in that milestone's design doc.
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
-| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:patch`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:patch` for the unified diff an agent's whole-file edit becomes, `:tools` for splitting the editor's text into lines as every tool does | K5 |
@@ -96,7 +96,9 @@ names are working names and may change in that milestone's design doc.
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
   servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
-  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
+  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b). Since K6s every session it opens keeps a presence
+  record under the cox home, and lists the other sessions of its project
+  ([k6-tui.md](k6-tui.md#presence-k6s)).
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
@@ -117,8 +119,8 @@ names are working names and may change in that milestone's design doc.
   (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet; `cox sessions` shares
   its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the rewind timeline since
   K6v, the approval and question modals since K6m, the agents, rollout and context overlays, the theme editor and the
-  user's theme files since K6o, the pickers ranked through `:search` since K6p. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
+  user's theme files since K6o, K6s feeding `/agents` the sibling sessions, the pickers ranked through `:search`
+  since K6p. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
 

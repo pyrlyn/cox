@@ -8,10 +8,13 @@ import cox.mcp.Connections
 import cox.mcp.McpClient
 import cox.memory.memoryHome
 import cox.protocol.Config
+import cox.protocol.Event
 import cox.protocol.Level
+import cox.protocol.Presence
 import cox.protocol.Provider
 import cox.protocol.SandboxMode
 import cox.protocol.SessionId
+import cox.protocol.StoreException
 import cox.protocol.Tool
 import cox.provider.Credentials
 import cox.provider.sidecar.SidecarHost
@@ -35,6 +38,11 @@ public class Places(
     public val userHome: String? = null,
     /** The git checkout [cwd] is in: the workspace when the config names no root. */
     public val projectRoot: String? = null,
+    /**
+     * The main checkout every worktree of the repository shares, so the sessions of one repository see each other
+     * whatever tree they edit; `null` falls back to [projectRoot], then [cwd].
+     */
+    public val project: String? = null,
 )
 
 /** Everything [openSession] needs. [config] is the effective config the surface loaded from its own flags. */
@@ -78,18 +86,34 @@ public class Opened internal constructor(
      * sandboxed. The session runs without it; the surface decides how to show it.
      */
     public val warnings: List<String>,
-    private val store: SqliteStore,
-    private val lock: SessionLock,
-    private val mcp: List<McpClient>,
+    private val held: Held,
 ) {
+    private val store = held.store
+    private val presence = held.presence
+
+    /**
+     * The other live sessions of this session's project, newest heartbeat first; none where the machine keeps no
+     * presence records. Reads the disk, so a caller keeps it off a thread that draws.
+     */
+    public fun siblings(): List<Presence> = presence?.others().orEmpty()
+
+    /** [other]'s rollout, for a sibling's read-only view; empty when the store cannot read it. */
+    public suspend fun rolloutOf(other: SessionId): List<Event> =
+        try {
+            store.rolloutRead(other).events
+        } catch (_: StoreException) {
+            emptyList()
+        }
+
     /** Ends the session, stops its MCP servers, then releases its lock and the store; safe to call twice. */
     public suspend fun close() {
         withContext(NonCancellable) {
             try {
                 session.end()
             } finally {
-                mcp.forEach { it.close() }
-                lock.release()
+                presence?.end()
+                held.mcp.forEach { it.close() }
+                held.lock.release()
                 store.close()
             }
         }
@@ -128,15 +152,18 @@ public suspend fun openSession(
         val sources =
             ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached, spec.standIns.tools)
         val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
-        val session = start(spec, config, SessionParts(provider, tools, store, approval, machine))
-        val held = lock ?: claim(store, session.id, spec.surface)
+        val presence = machine.home.presence?.let { presenceWriter(it, places) }
+        val session = start(spec, config, SessionParts(provider, tools, store, approval, machine, presence))
+        val claimed = lock ?: claim(store, session.id, spec.surface)
         approval?.notice?.let { session.notice(Level.SECURITY, it) }
         // The surface keeps this line up while commands run with the sandbox off.
         if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
             session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
         }
         val warnings = servers?.notices.orEmpty()
-        return Opened(session, config, warnings, store, held, servers?.clients.orEmpty()).also { opened = true }
+        presence?.begin(session.id)
+        val held = Held(store, claimed, servers?.clients.orEmpty(), presence)
+        return Opened(session, config, warnings, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
         if (!opened) {
@@ -149,13 +176,30 @@ public suspend fun openSession(
     }
 }
 
+/** What an open session holds and gives back when it closes. */
+internal class Held(
+    val store: SqliteStore,
+    val lock: SessionLock,
+    val mcp: List<McpClient>,
+    val presence: PresenceWriter?,
+)
+
 private class SessionParts(
     val provider: Provider,
     val tools: List<Tool>,
     val store: SqliteStore,
     val approval: EffectiveApproval?,
     val machine: Machine,
+    val presence: PresenceWriter?,
 )
+
+private fun presenceWriter(
+    parts: PresenceParts,
+    places: Places,
+): PresenceWriter {
+    val project = places.project ?: places.projectRoot ?: places.cwd
+    return PresenceWriter(parts, parts.files(places.home), places.cwd, project)
+}
 
 private suspend fun start(
     spec: SessionSpec,
@@ -169,12 +213,16 @@ private suspend fun start(
             config = config,
             provider = parts.provider,
             tools = parts.tools,
-            store = parts.store,
+            store = parts.presence?.watching(parts.store) ?: parts.store,
             archive = parts.store,
             cwd = places.cwd,
             home = places.userHome,
             confines = parts.approval != null && parts.approval.notice == null,
-            checkpointer = files?.let { parts.machine.checkpoints?.invoke(places.home.toString(), it) },
+            checkpointer =
+                files?.let {
+                    parts.machine.home.checkpoints
+                        ?.invoke(places.home.toString(), it)
+                },
         )
     return spec.resume?.let { Session.resume(setup, it) } ?: Session.open(setup)
 }
