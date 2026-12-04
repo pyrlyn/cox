@@ -62,14 +62,15 @@ names are working names and may change in that milestone's design doc.
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
 | `:weft` | - | Weft UI model and agent control API. Deferred with K9 | K9 |
-| `:cli` | any module | The `cox` executable: command surface and dispatch, nothing else | K0 |
+| `:cli` | any module | The `cox` executable: command surface and dispatch, and the line-based `--plain` surface | K0 |
 
 ## What exists today
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
   archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
-  since K5.
+  since K5; the `--plain` screen-reader surface on every target since K6l
+  ([k6-tui.md](k6-tui.md#plain-surface-and-pointer-k6l)).
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -112,7 +113,8 @@ names are working names and may change in that milestone's design doc.
   (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet; `cox sessions` shares
   its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the rewind timeline since
   K6v, the approval and question modals since K6m, the agents, rollout and context overlays, the theme editor and the
-  user's theme files since K6o, the pickers ranked through `:search` since K6p. See
+  user's theme files since K6o, the pickers ranked through `:search` since K6p, the pointer shape under the mouse
+  and a click that folds a card since K6l. See
   [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
