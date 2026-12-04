@@ -7,8 +7,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.OsFamily
+import kotlin.native.Platform
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+// The terminal UI's rows exist where the UI runs: not on Windows yet.
+@OptIn(ExperimentalNativeApi::class)
+private val UI_ROWS = if (Platform.osFamily == OsFamily.WINDOWS) emptyList() else listOf("keybindings")
 
 private fun Ran.rows(): List<Map<String, String>> =
     (Json.parseToJsonElement(out.joinToString("\n")) as JsonArray).map { row ->
@@ -36,9 +44,7 @@ class DoctorCommandTest {
                     "git",
                     "terminal",
                     "voice",
-                    "mcp sandbox",
-                    "mcp auth web",
-                ),
+                ) + UI_ROWS + listOf("mcp sandbox", "mcp auth web"),
                 rows.map { it.getValue("check") },
             )
             val byCheck = rows.associateBy { it.getValue("check") }
@@ -46,7 +52,10 @@ class DoctorCommandTest {
             assertEquals(CheckResult.OK, byCheck.getValue("db")["status"])
             // No key in the line's environment, and the keyring is never asked.
             assertEquals(CheckResult.FAIL, byCheck.getValue("API keys")["status"])
-            assertEquals("TERM=xterm, true colour unknown", byCheck.getValue("terminal")["detail"])
+            // No terminal in a test: the UI's details are the environment's guess and an unanswered `auto`.
+            val terminal = byCheck.getValue("terminal").getValue("detail")
+            assertTrue(terminal.startsWith("TERM=xterm, true colour unknown"), terminal)
+            if (UI_ROWS.isNotEmpty()) assertTrue("theme: auto → dark (no OSC 11 reply)" in terminal, terminal)
             assertEquals("none", byCheck.getValue("mcp auth web")["detail"])
             assertEquals(EXIT_FAILURE, ran.exit)
         }
