@@ -14,7 +14,6 @@ import cox.sanitize.scrub
 import cox.session.Opened
 import cox.session.SessionException
 import cox.syntax.TreeSitterHighlights
-import cox.tui.Ask
 import cox.tui.Caps
 import cox.tui.CapsProbe
 import cox.tui.Cell
@@ -104,10 +103,11 @@ private suspend fun session(
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
         start.prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
+        val fetcher = TuiFetch(state.cwd, setup.place.home)
         val app =
             CoxApp(state) { cmd ->
                 if (cmd == Cmd.Clear) cleared = true
-                perform(cmd, work, inbox, state.cwd) { session.submit(it) }
+                perform(cmd, work, inbox, fetcher) { session.submit(it) }
             }
         withContext(Dispatchers.IO) {
             TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
@@ -122,7 +122,7 @@ private fun perform(
     cmd: Cmd,
     work: CoroutineScope,
     inbox: SendChannel<Msg>,
-    cwd: String,
+    fetcher: TuiFetch,
     submit: suspend (Submission) -> Unit,
 ) {
     when (cmd) {
@@ -131,8 +131,7 @@ private fun perform(
         }
 
         is Cmd.Fetch -> {
-            // The status line command is not run yet; its row stays blank, as a command that printed nothing.
-            if (cmd.ask == Ask.GitDiff) work.launch { inbox.send(Msg.Diff(gitDiff(cwd))) }
+            fetcher.fetch(cmd.ask, work, inbox)
         }
 
         is Cmd.Fork, is Cmd.Handoff -> {
