@@ -38,6 +38,12 @@ internal object StoreFiles {
             SystemFileSystem.source(path).buffered().use { it.readByteArray() }
         }
 
+    /** Replaces the contents of [path] in the same file, for a file whose identity matters (a locked one). */
+    fun overwrite(
+        path: Path,
+        bytes: ByteArray,
+    ) = io { SystemFileSystem.sink(path).buffered().use { it.write(bytes) } }
+
     /** Appends [text] and flushes it to the operating system before returning. */
     fun append(
         path: Path,

@@ -35,6 +35,8 @@ kotlin {
         // Linux. Windows gets its driver with Windows parity (#126).
         nativeMain.dependencies {
             implementation(libs.pyrlyn.kit.db.sqldelight)
+            // The session locks: the OS lock on an open file, over flock and LockFileEx.
+            implementation(libs.pyrlyn.kit.fs)
         }
         named("posixMain") {
             dependencies {
