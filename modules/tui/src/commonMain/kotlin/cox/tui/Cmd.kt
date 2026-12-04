@@ -1,5 +1,6 @@
 package cox.tui
 
+import cox.protocol.SessionId
 import cox.protocol.Submission
 import kotlinx.serialization.json.JsonObject
 
@@ -57,5 +58,21 @@ public sealed interface Ask {
     public data class StatusLine(
         public val input: JsonObject,
         public val columns: Int,
+    ) : Ask
+
+    /** A sibling session's rollout for `/agents`, answered with [Msg.Rollout]. */
+    public data class Rollout(
+        public val session: SessionId,
+    ) : Ask
+
+    /**
+     * The theme editor's save: `<themes>/<stem>.toml` with each `(token, colour)` set in the [dark] or light half.
+     * The runtime checks [stem], since it is all that keeps the write inside the themes folder, and answers
+     * [Msg.ThemeSaved] or a notice.
+     */
+    public data class SaveTheme(
+        public val stem: String,
+        public val dark: Boolean,
+        public val tokens: List<Pair<String, String>>,
     ) : Ask
 }

@@ -41,9 +41,9 @@ class ScreenLedgerTest {
     /** A corrected snapshot counts as placed, and each says why it differs. */
     @Test
     fun theSlicesPlaceTheirScreens() {
-        assertEquals(34, ScreenLedger.drawn.size)
-        assertEquals(31, ScreenLedger.corrected.size)
-        assertEquals(15, ScreenLedger.notDrawnYet.size)
+        assertEquals(39, ScreenLedger.drawn.size)
+        assertEquals(34, ScreenLedger.corrected.size)
+        assertEquals(7, ScreenLedger.notDrawnYet.size)
         assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
     }
 

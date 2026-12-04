@@ -17,6 +17,9 @@ internal fun modalKey(
         is Modal.Choose -> pickerKey(state, open.picker, key)
         is Modal.Diff -> emptyList<Cmd>().also { state.modal = scrolled(open, key) }
         Modal.Help, Modal.Context -> emptyList<Cmd>().also { if (!closes(key)) state.modal = open }
+        is Modal.Agents -> agentsKey(state, open, key)
+        is Modal.Transcript -> transcriptKey(state, open, key)
+        is Modal.EditTheme -> themeEditorKey(state, open, key)
     }
 
 private fun closes(key: Key): Boolean = key.code == KeyCode.Named.Esc || key.char == "?"

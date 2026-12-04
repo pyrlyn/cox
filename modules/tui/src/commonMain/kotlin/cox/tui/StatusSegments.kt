@@ -86,7 +86,7 @@ private fun modeSlot(state: State): String {
         state.composer.vimMode
             ?.let { " $sep -- ${vimLabel(it)} --" }
             .orEmpty()
-    return "${git.orEmpty()}${worktree.orEmpty()}$work[$mode]$tail$vim"
+    return "${git.orEmpty()}${worktree.orEmpty()}$work[$mode]${agentsSegment(state)}$tail$vim"
 }
 
 private fun vimLabel(mode: VimMode): String =

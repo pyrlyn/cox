@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.render.BuiltInThemes
+import cox.render.ThemeFile
 import cox.render.resolveDepth
 import cox.render.resolveGlyphs
 import cox.render.resolveTheme
@@ -27,15 +28,18 @@ public data class TuiSettings(
 ) {
     /**
      * [state] dressed as these settings say, reading the terminal's environment through [env]; [backgroundDark] is
-     * the one OSC 11 answer `auto` uses, `null` when nobody asked. Returns what the user should be told, such as an
-     * unknown theme name.
+     * the one OSC 11 answer `auto` uses, `null` when nobody asked; [catalog] the themes a name can pick, the user's
+     * theme files after the built-ins. Returns what the user should be told, such as an unknown theme name.
      */
     public fun apply(
         state: State,
         env: (String) -> String?,
         backgroundDark: Boolean?,
+        catalog: List<Pair<String, ThemeFile>> = BuiltInThemes.all(),
     ): List<String> {
-        val resolved = resolveTheme(theme, backgroundDark, BuiltInThemes.all())
+        val resolved = resolveTheme(theme, backgroundDark, catalog)
+        state.themes = catalog
+        state.dark = resolved.dark
         state.theme = resolved.theme
         state.glyphs = resolveGlyphs(glyphs, icons, env, state.columns)
         state.depth = resolveDepth(color, env)

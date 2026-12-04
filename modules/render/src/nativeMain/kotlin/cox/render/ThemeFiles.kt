@@ -12,7 +12,7 @@ import tomlaot.TomlAotException
 import tomlaot.TomlDoc
 import tomlaot.TomlValue
 
-private const val THEME_EXTENSION = ".toml"
+internal const val THEME_EXTENSION: String = ".toml"
 private const val TOKENS = "tokens"
 
 // The value in `half = value` that the edit replaces.
@@ -25,33 +25,48 @@ private const val VALUE_GROUP = 3
  */
 public fun parseThemeFile(text: String): ThemeFile = ThemeFile.of(themeTree(text))
 
+/** The themes a theme folder offers, and a warning for each file in it that could not be used. */
+public data class ThemeCatalog(
+    public val themes: List<Pair<String, ThemeFile>>,
+    public val warnings: List<String>,
+)
+
 /**
  * The built-ins, then every `*.toml` in [dir] under its file name without the extension. A file that cannot be read
  * or parsed is left out rather than failing the list, and a missing [dir] leaves the built-ins alone: `/theme` must
  * open whatever a user's theme folder holds.
  */
-public fun themeCatalog(dir: Path): List<Pair<String, ThemeFile>> {
+public fun themeCatalog(dir: Path): List<Pair<String, ThemeFile>> = readThemeCatalog(dir).themes
+
+/** [themeCatalog] with a warning naming each file that was left out and why, for the surface to show. */
+public fun readThemeCatalog(dir: Path): ThemeCatalog {
     val names =
         try {
             if (SystemFileSystem.metadataOrNull(dir)?.isDirectory == true) SystemFileSystem.list(dir) else emptyList()
-        } catch (_: IOException) {
-            emptyList()
+        } catch (e: IOException) {
+            return ThemeCatalog(BuiltInThemes.all(), listOf("theme folder $dir not read: ${e.message}"))
         }
+    val warnings = mutableListOf<String>()
     val users =
         names
             .filter { it.name.endsWith(THEME_EXTENSION) }
             .sortedBy { it.name }
-            .mapNotNull { path -> userTheme(path)?.let { path.name.removeSuffix(THEME_EXTENSION) to it } }
-    return BuiltInThemes.all() + users
+            .mapNotNull { path ->
+                userTheme(path)
+                    .onFailure { warnings += "theme file $path skipped: ${it.message}" }
+                    .getOrNull()
+                    ?.let { path.name.removeSuffix(THEME_EXTENSION) to it }
+            }
+    return ThemeCatalog(BuiltInThemes.all() + users, warnings)
 }
 
-private fun userTheme(path: Path): ThemeFile? =
+private fun userTheme(path: Path): Result<ThemeFile> =
     try {
-        parseThemeFile(SystemFileSystem.source(path).buffered().use { it.readString() })
-    } catch (_: IOException) {
-        null
-    } catch (_: ThemeFileException) {
-        null
+        Result.success(parseThemeFile(SystemFileSystem.source(path).buffered().use { it.readString() }))
+    } catch (e: IOException) {
+        Result.failure(e)
+    } catch (e: ThemeFileException) {
+        Result.failure(e)
     }
 
 /**

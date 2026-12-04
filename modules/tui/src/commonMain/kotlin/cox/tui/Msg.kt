@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.protocol.Event
+import cox.render.ThemeFile
 
 /** Everything [update] folds: keys, the session's events, ticks, and what the runtime fetched off-screen. */
 public sealed interface Msg {
@@ -47,5 +48,21 @@ public sealed interface Msg {
     /** The status command's first line, `null` when it failed or printed nothing; answers [Ask.StatusLine]. */
     public data class StatusLine(
         public val line: String?,
+    ) : Msg
+
+    /** The other cox sessions on this machine, as the runtime last listed them. */
+    public data class Agents(
+        public val sessions: List<Presence>,
+    ) : Msg
+
+    /** A sibling session's rollout; answers [Ask.Rollout]. */
+    public data class Rollout(
+        public val events: List<Event>,
+    ) : Msg
+
+    /** The theme editor's file was written as [stem]; answers [Ask.SaveTheme]. A failed save is a notice instead. */
+    public data class ThemeSaved(
+        public val stem: String,
+        public val file: ThemeFile,
     ) : Msg
 }

@@ -12,6 +12,7 @@ import cox.render.Highlighter
 import cox.render.Look
 import cox.render.SyntaxTheme
 import cox.render.Theme
+import cox.render.ThemeFile
 import cox.sanitize.DisplayWidth
 
 /**
@@ -149,6 +150,15 @@ public class State(
 
     /** Approvals and questions behind the open one, oldest first: the slot shows one, each answer opens the next. */
     public val waiting: ArrayDeque<Modal> = ArrayDeque()
+
+    /** The other cox sessions on this machine, as the runtime last listed them; `/agents` lists them. */
+    public var presence: List<Presence> = emptyList()
+
+    /** The themes the editor can open by name: the built-ins and the user's theme files, as the runtime read them. */
+    public var themes: List<Pair<String, ThemeFile>> = emptyList()
+
+    /** Whether the theme in use is drawn for a dark background. */
+    public var dark: Boolean = true
 
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =

@@ -121,6 +121,17 @@ object ScreenLedger {
                     "ModalScreensTest",
                     "it/it__approval__diff_two_files.snap",
                     "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
+                ) +
+                drawn(
+                    "AgentsTest.agentsOverlayListsOneRowPerCard",
+                    "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
+                ) +
+                drawn(
+                    "OverlayScreensTest",
+                    "it/it__agents__agents_overlay_list.snap",
+                    "it/it__agents__agents_overlay_rollout.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
+                    "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
                 )
         ).toMap()
 
@@ -174,7 +185,13 @@ object ScreenLedger {
                     "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
                     "it/it__question__modal_question_with_options.snap",
                 ) +
-                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal"))
+                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal")) +
+                corrected(
+                    "OverlayScreensTest.contextOverlayInEachTheme",
+                    "unit/cox_tui__view__tests__context_overlay_dark.snap",
+                    "unit/cox_tui__view__tests__context_overlay_light.snap",
+                    "unit/cox_tui__view__tests__context_overlay_no_color.snap",
+                )
         ).toMap()
 
     val deferred: Map<String, LedgerEntry.Deferred> =
@@ -222,9 +239,6 @@ object ScreenLedger {
     /** The modal, picker and overlay slices draw these. */
     val notDrawnYet: Set<String> =
         setOf(
-            "it/it__agents__agents_overlay_list.snap",
-            "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
-            "it/it__agents__agents_overlay_rollout.snap",
             "it/it__frames__composer_at_mention_open.snap",
             "it/it__frames__composer_slash_palette.snap",
             "screens/screenshots__screen_file_picker_on_at_mention.snap",
@@ -232,11 +246,6 @@ object ScreenLedger {
             "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
             "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
             "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
-            "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
-            "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
-            "unit/cox_tui__view__tests__context_overlay_dark.snap",
-            "unit/cox_tui__view__tests__context_overlay_light.snap",
-            "unit/cox_tui__view__tests__context_overlay_no_color.snap",
         )
 
     /** The entry for [path], or `null` when the ledger does not place it. */
