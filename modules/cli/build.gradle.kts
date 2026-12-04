@@ -41,6 +41,9 @@ kotlin {
         implementation(project(":config"))
         // `COX_PROVIDER=scripted`: the archive's end-to-end double, wired here because :session may not depend on it.
         implementation(project(":provider-testkit"))
+        // `cox acp`: the ACP server and the stdio it speaks over.
+        implementation(project(":acp"))
+        implementation(project(":jsonrpc"))
     }
     sourceSets.nativeTest {
         // The archive's trycmd cases of `cox run`, run through the command line, and the scenarios they name.

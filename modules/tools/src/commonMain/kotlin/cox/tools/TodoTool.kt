@@ -1,7 +1,10 @@
 package cox.tools
 
 import cox.protocol.Concurrency
+import cox.protocol.CoxJson
 import cox.protocol.Risk
+import cox.protocol.TodoItem
+import cox.protocol.TodoState
 import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
@@ -9,12 +12,13 @@ import cox.protocol.ToolSpec
 import cox.protocol.denied
 import cox.protocol.field
 import cox.protocol.strField
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -31,20 +35,17 @@ private const val DESCRIPTION =
         "`denied: duplicate todo id \"<id>\"`, " +
         "`denied: invalid state \"<state>\" for todo \"<id>\": must be pending, in_progress, or done`."
 
-private enum class TodoState(
-    val wire: String,
-    val mark: String,
-) {
-    PENDING("pending", " "),
-    IN_PROGRESS("in_progress", "~"),
-    DONE("done", "x"),
-}
+// The name each state has in the input and in the structured payload, which `TodoItem` is serialized as.
+private val TodoState.wire: String
+    get() = CoxJson.encodeToJsonElement(TodoState.serializer(), this).jsonPrimitive.content
 
-private data class TodoItem(
-    val id: String,
-    val text: String,
-    val state: TodoState,
-)
+private val TodoState.mark: String
+    get() =
+        when (this) {
+            TodoState.PENDING -> " "
+            TodoState.IN_PROGRESS -> "~"
+            TodoState.DONE -> "x"
+        }
 
 private fun itemSchema(): JsonObject =
     buildJsonObject {
@@ -102,16 +103,8 @@ private fun render(items: List<TodoItem>): String =
         "[${it.state.mark}] ${it.id}: ${it.text}"
     }
 
-private fun structured(items: List<TodoItem>): JsonArray =
-    JsonArray(
-        items.map {
-            buildJsonObject {
-                put("id", JsonPrimitive(it.id))
-                put("text", JsonPrimitive(it.text))
-                put("state", JsonPrimitive(it.state.wire))
-            }
-        },
-    )
+private fun structured(items: List<TodoItem>): JsonElement =
+    CoxJson.encodeToJsonElement(ListSerializer(TodoItem.serializer()), items)
 
 /**
  * `todo`: a structured task list the model reports progress through. It touches no file or network, so its only

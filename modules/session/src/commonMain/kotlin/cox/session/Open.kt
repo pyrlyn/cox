@@ -10,6 +10,7 @@ import cox.protocol.Level
 import cox.protocol.Provider
 import cox.protocol.SandboxMode
 import cox.protocol.SessionId
+import cox.protocol.Tool
 import cox.provider.Credentials
 import cox.sandbox.backend
 import cox.store.Claim
@@ -74,13 +75,15 @@ public class Opened internal constructor(
 
 /**
  * Opens the store under the cox home, picks the provider, builds the tools this machine can back and starts (or
- * reopens) the session. A session another process drives is refused: one writer per rollout.
+ * reopens) the session. A session another process drives is refused: one writer per rollout. [served] tools, which
+ * another party backs (the ACP client's), take the place of the built-in ones of their names.
  */
 public suspend fun openSession(
     spec: SessionSpec,
     machine: Machine,
     credentials: Credentials,
     detached: CoroutineScope,
+    served: List<Tool> = emptyList(),
 ): Opened {
     val shell = machine.shell
     // A host where nothing runs commands has nothing to confine either, so it raises no notice.
@@ -98,7 +101,10 @@ public suspend fun openSession(
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         val files = machine.files
         val tools =
-            builtinTools(machine, ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached))
+            builtinTools(
+                machine,
+                ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached, served),
+            )
         val setup =
             SessionSetup(
                 config = config,
