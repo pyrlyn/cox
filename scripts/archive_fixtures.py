@@ -26,9 +26,11 @@ ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE_SCENARIOS = Path("crates/cox-core/tests/scenarios")
 SCENARIOS = Path("fixtures/scenarios")
 
-# Directories whose TOML files each have a generated JSON twin: the scenarios, and the shipped default config,
-# which `:config` reads on every target, the JVM test bed included, where no TOML parser runs.
-TWINS = (SCENARIOS, Path("data/config"))
+# Directories whose TOML files each have a generated JSON twin: the scenarios, the shipped default config, which
+# `:config` reads on every target, the JVM test bed included, where no TOML parser runs, and the built-in colour
+# themes `:render` offers there too.
+THEMES = Path("data/themes")
+TWINS = (SCENARIOS, Path("data/config"), THEMES)
 
 # Scenarios the rewrite runs so far; a milestone adds the ones it makes pass.
 SCENARIO_NAMES = (
@@ -156,6 +158,16 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
     # schema is the archive's own rendering of its config types, so the rewrite checks a file the way it did.
     (Path("config"), Path("data/config"), ("default.toml",)),
     (Path("docs"), Path("data/config-schema"), ("config.jsonschema",)),
+    # The terminal UI's built-in colour themes: `:render` embeds each one's TOML, which a theme edit starts from,
+    # and reads its JSON twin.
+    (
+        Path("crates/cox-render/assets/themes"),
+        THEMES,
+        tuple(
+            f"{name}.toml"
+            for name in ("cox-dark", "cox-dark-daltonized", "cox-light", "cox-light-daltonized", "system")
+        ),
+    ),
 )
 
 
