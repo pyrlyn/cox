@@ -15,6 +15,7 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.writeString
+import kotlinx.serialization.json.JsonElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,6 +32,14 @@ class SessionsTest {
 
     // 2026-09-03T12:00:00Z.
     private val now = 20_699L * DAY + 12 * HOUR
+
+    /** A script reads the archive's numbers, which serde_json wrote as `0.0001`, never as `1.0E-4`. */
+    @Test
+    fun costsInTheJsonAreWrittenAsTheArchiveWroteThem() {
+        val row = Row("abc", "", "/tmp/work", "now", TURNS, SMALL_COST, 0, worktree = false)
+        val text = PrettyJson.encodeToString(JsonElement.serializer(), listJson(listOf(row), emptyList()))
+        assertTrue("\"cost_usd\": 0.0001" in text, text)
+    }
 
     /** Ported from `sessions_age_buckets`. */
     @Test
@@ -155,6 +164,7 @@ class SessionsTest {
     private companion object {
         const val TURNS = 3L
         const val COST = 0.02
+        const val SMALL_COST = 0.0001
         const val MINUTE = 60L
         const val HOUR = 3600L
         const val DAY = 86_400L

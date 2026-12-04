@@ -1,5 +1,6 @@
 package cox.cli
 
+import cox.protocol.jsonNumber
 import cox.store.RolloutHit
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -50,7 +51,7 @@ internal fun detailJson(d: Detail): JsonElement =
         put("ended_at", d.endedAt)
         put("duration_secs", d.durationSecs)
         put("turns", d.turns)
-        put("cost_usd", d.costUsd)
+        put("cost_usd", jsonNumber(d.costUsd))
         put(
             "by_model",
             JsonArray(
@@ -64,7 +65,7 @@ internal fun detailJson(d: Detail): JsonElement =
                         put("output_tokens", it.outputTokens)
                         put("cache_read_tokens", it.cacheReadTokens)
                         put("cache_write_tokens", it.cacheWriteTokens)
-                        put("cost_usd", it.costUsd)
+                        put("cost_usd", jsonNumber(it.costUsd))
                     }
                 },
             ),
@@ -87,7 +88,7 @@ internal fun listJson(
                             put("cwd", r.cwd)
                             put("age", r.age)
                             put("turns", r.turns)
-                            put("cost_usd", r.costUsd)
+                            put("cost_usd", jsonNumber(r.costUsd))
                             put("depth", r.depth)
                             put("worktree", r.worktree)
                         },

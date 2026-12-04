@@ -92,4 +92,3 @@ Differences from the archive:
 - A session's age and duration read the timestamp prefix with the standard library's `Instant.parse` instead of the
   archive's hand-written days-from-civil; both ignore a fraction or zone suffix.
 - A `.git` file that cannot be read (permissions) counts as no worktree, as the archive's `is_ok_and` did.
-- `--json` doubles print as Kotlin prints them (`1.0E-4`), where serde wrote `0.0001`; `cox stats` has the same gap.
