@@ -80,6 +80,7 @@ internal fun flagLayer(
         if (matches.flag(flag.replace('-', '_'))) layer[FLAG_KEYS.getValue(flag)] = JsonPrimitive(value)
     }
     if (root.flag("plain")) layer[FLAG_KEYS.getValue("plain")] = JsonPrimitive(true)
+    root.subcommand?.takeIf { it.name == RUN }?.let { layer += runFlagLayer(it.matches) }
     return treeOf(layer)
 }
 
