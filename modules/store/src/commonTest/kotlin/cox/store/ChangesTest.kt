@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * A second store on the same home is a second connection: to SQLite's locks and to `data_version` it is what
@@ -58,6 +60,21 @@ class ChangesTest {
                     assertEquals(TURNS.toLong(), info.turns, "every turn counted")
                     assertEquals(TURNS * TURN_COST, info.costUsd, COST_TOLERANCE, "the cost is the ledger's")
                 }
+            }
+        }
+
+    /** Ported from `change_feed_sees_other_process_commit` (T37.35). */
+    @Test
+    fun theFeedSeesAnotherWritersCommitOnce() =
+        withHome { home ->
+            withStore(home) { store ->
+                val token = store.changeToken()
+                assertFalse(store.changes(token), "nothing yet")
+                write(home, 1, 1)
+                assertTrue(store.changes(token), "sees the commit")
+                assertFalse(store.changes(token), "reported once")
+                store.sessionCreate(sessionRow(SessionId.new()))
+                assertFalse(store.changes(token), "its own commits are not another writer's")
             }
         }
 
