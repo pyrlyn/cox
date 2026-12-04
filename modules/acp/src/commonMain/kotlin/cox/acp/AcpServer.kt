@@ -5,6 +5,9 @@ import cox.jsonrpc.RequestHandler
 import cox.jsonrpc.RpcError
 import cox.jsonrpc.RpcException
 import cox.jsonrpc.RpcTransport
+import cox.jsonrpc.flag
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.SessionId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -94,8 +97,8 @@ private class Connection(
         val caps = params.obj("clientCapabilities") ?: JsonObject(emptyMap())
         val fs = caps.obj("fs") ?: JsonObject(emptyMap())
         lock.withLock {
-            clientFs = fs.flag("readTextFile") && fs.flag("writeTextFile")
-            clientTerminal = caps.flag("terminal")
+            clientFs = fs.flag("readTextFile") == true && fs.flag("writeTextFile") == true
+            clientTerminal = caps.flag("terminal") == true
         }
         return INITIALIZED
     }

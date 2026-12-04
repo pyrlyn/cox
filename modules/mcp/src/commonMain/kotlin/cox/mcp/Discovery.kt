@@ -1,5 +1,6 @@
 package cox.mcp
 
+import cox.jsonrpc.text
 import cox.protocol.McpServerConfig
 import kotlinx.io.IOException
 import kotlinx.io.buffered

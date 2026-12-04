@@ -1,5 +1,6 @@
 package cox.acp
 
+import cox.jsonrpc.text
 import cox.protocol.CallId
 import cox.protocol.CoxJson
 import cox.protocol.Event

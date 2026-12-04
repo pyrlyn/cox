@@ -1,5 +1,10 @@
 package cox.mcp
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.RpcError
+import cox.jsonrpc.RpcException
+import cox.jsonrpc.flag
+import cox.jsonrpc.text
 import cox.protocol.Risk
 import cox.protocol.SessionId
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +45,7 @@ class ServerTest {
     @Test
     fun serverListsToolsAndRunsAGatedCallOverADuplex() =
         real {
-            val (clientEnd, serverEnd) = memoryPair()
+            val (clientEnd, serverEnd) = ChannelTransport.pair()
             val server =
                 ToolServer(
                     listOf(Echo(), Echo(Risk.WRITE)),
@@ -49,7 +54,7 @@ class ServerTest {
                 )
             val serving = launch { server.serve(serverEnd) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val client = Peer(clientEnd, scope) { method, _ -> unknown(method) }.also { it.start() }
+            val client = mcpPeer(clientEnd, scope) { method, _ -> unknown(method) }.also { it.start() }
 
             val hello =
                 client.request(

@@ -116,4 +116,20 @@ class PeerTest {
             yield()
             assertFailsWith<ClosedException> { client.request("echo", null) }
         }
+
+    @Test
+    fun aMalformedErrorAnswerFailsOnlyItsRequest() =
+        runTest {
+            val (near, far) = ChannelTransport.pair()
+            val client = Peer(near, this, Recorder(), CANCEL).also { it.start() }
+            val asking = async { assertFailsWith<RpcException> { client.request("first", null) } }
+            far.receive()
+            far.send(json("""{"jsonrpc":"2.0","id":0,"error":{"code":{"x":1},"message":["no"]}}"""))
+            assertEquals(RpcError(RpcError.INTERNAL_ERROR, ""), asking.await().error)
+            val second = async { client.request("second", null) }
+            far.receive()
+            far.send(json("""{"jsonrpc":"2.0","id":1,"result":"ok"}"""))
+            assertEquals(JsonPrimitive("ok"), second.await())
+            client.close()
+        }
 }

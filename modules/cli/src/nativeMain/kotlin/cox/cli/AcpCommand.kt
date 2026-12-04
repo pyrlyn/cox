@@ -8,7 +8,6 @@ import cox.acp.SessionFactory
 import cox.acp.clientTools
 import cox.config.ConfigException
 import cox.config.LoadedConfig
-import cox.config.findGitRoot
 import cox.core.notice
 import cox.jsonrpc.RpcTransport
 import cox.protocol.Config
@@ -16,7 +15,6 @@ import cox.protocol.Level
 import cox.protocol.ProviderException
 import cox.protocol.StoreException
 import cox.provider.Credentials
-import cox.session.Places
 import cox.session.SessionException
 import cox.session.SessionSpec
 import cox.session.StandIns
@@ -65,9 +63,8 @@ private class AcpFactory(
         val environment = place.host.environment
         val cwd = SystemFileSystem.resolve(Path(request.cwd))
         val loaded = load(cwd)
-        val projectRoot = findGitRoot(cwd)?.toString()
-        val config = loaded.config.withRoots(request.roots, projectRoot ?: cwd.toString())
-        val places = Places(cwd.toString(), place.home, userHome(environment), projectRoot)
+        val places = place.places(cwd)
+        val config = loaded.config.withRoots(request.roots, places.projectRoot ?: places.cwd)
         val spec =
             SessionSpec(
                 config,
@@ -79,9 +76,9 @@ private class AcpFactory(
                         tools = clientTools(request.link, request.clientFs, request.clientTerminal),
                     ),
             )
-        // The keyring is not wired into this build yet: keys come from the environment only.
+        // Provider keys come from the environment only, as in `cox run`; the keyring holds MCP tokens so far.
         val credentials = Credentials({ environment[it] }, { null })
-        val opened = openSession(spec, hostMachine(), credentials, detached)
+        val opened = openSession(spec, hostMachine(), credentials, detached, place.mcpHost())
         // stdout carries the protocol, so a guard warning reaches the client as a notice ahead of any prompt.
         loaded.violations.forEach { opened.session.notice(Level.WARN, guardWarning(it)) }
         return Hosted(opened.session) { opened.close() }

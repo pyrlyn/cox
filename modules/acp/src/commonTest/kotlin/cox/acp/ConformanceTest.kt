@@ -8,6 +8,8 @@ import cox.jsonrpc.Peer
 import cox.jsonrpc.RequestHandler
 import cox.jsonrpc.RpcError
 import cox.jsonrpc.RpcException
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.Concurrency
 import cox.protocol.Config
 import cox.protocol.CoreConfig

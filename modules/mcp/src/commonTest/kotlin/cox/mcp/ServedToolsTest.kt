@@ -1,5 +1,7 @@
 package cox.mcp
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.RpcTransport
 import cox.protocol.Risk
 import cox.tools.ToolSearchTool
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +22,7 @@ import kotlin.time.Duration.Companion.seconds
  * that wanted the UI resource could fetch it, and counts whether one ever did.
  */
 private class UiServer(
-    pair: Pair<McpTransport, McpTransport> = memoryPair(),
+    pair: Pair<RpcTransport, RpcTransport> = ChannelTransport.pair(),
 ) {
     val client = pair.first
     val resourceReads = MutableStateFlow(0)
@@ -57,7 +59,7 @@ private class UiServer(
  */
 private class PoisonServer(
     initial: String,
-    pair: Pair<McpTransport, McpTransport> = memoryPair(),
+    pair: Pair<RpcTransport, RpcTransport> = ChannelTransport.pair(),
 ) {
     val client = pair.first
     val description = MutableStateFlow(initial)

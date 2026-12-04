@@ -12,6 +12,8 @@ kotlin {
             api(project(":protocol"))
             // HTTP servers and OAuth go through the providers' HTTP seam and SSE framing: one HTTP stack for cox.
             api(project(":provider"))
+            // The JSON-RPC peer and stdio framing are ACP's too; its transport type is in this module's API.
+            api(project(":jsonrpc"))
             implementation(libs.kotlinx.io.core)
             implementation(libs.kotlincrypto.hash.sha2)
         }

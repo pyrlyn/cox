@@ -1,5 +1,12 @@
 package cox.mcp
 
+import cox.jsonrpc.ClosedException
+import cox.jsonrpc.Peer
+import cox.jsonrpc.RpcException
+import cox.jsonrpc.RpcTransport
+import cox.jsonrpc.flag
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.Tool
 import cox.protocol.ToolError
 import cox.protocol.ToolException
@@ -127,7 +134,7 @@ public class McpClient private constructor(
          */
         public suspend fun fromTransport(
             name: String,
-            transport: McpTransport,
+            transport: RpcTransport,
             timeout: Duration,
             auth: Auth = Auth(),
             info: Implementation = Implementation.COX,
@@ -135,7 +142,7 @@ public class McpClient private constructor(
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val asking = Asking()
             val handler = ClientHandler(name, auth.ask, asking, auth.opener)
-            val peer = Peer(transport, scope, handler).also { it.start() }
+            val peer = mcpPeer(transport, scope, handler).also { it.start() }
             var client: McpClient? = null
             try {
                 peer.request(INITIALIZE, handler.initialize(info))

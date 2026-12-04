@@ -1,5 +1,7 @@
 package cox.acp
 
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.ContextBreakdown
 import cox.protocol.CoreError
 import cox.protocol.Event

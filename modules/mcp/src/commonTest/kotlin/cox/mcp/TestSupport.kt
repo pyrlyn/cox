@@ -1,5 +1,8 @@
 package cox.mcp
 
+import cox.jsonrpc.Peer
+import cox.jsonrpc.RpcTransport
+import cox.jsonrpc.obj
 import cox.protocol.Archive
 import cox.protocol.ArchiveId
 import cox.protocol.ArchivePut
@@ -84,7 +87,7 @@ internal class Echo(
  * every other request to [handle], which can call the client back through [peer].
  */
 internal class TestServer(
-    private val transport: McpTransport,
+    private val transport: RpcTransport,
     private val capabilities: JsonObject = json("""{"tools":{}}"""),
     private val handle: suspend TestServer.(String, JsonObject?) -> JsonElement,
 ) {
@@ -94,7 +97,7 @@ internal class TestServer(
     var clientCapabilities: JsonObject? = null
 
     val peer: Peer =
-        Peer(transport, scope) { method, params ->
+        mcpPeer(transport, scope) { method, params ->
             if (method == "initialize") {
                 clientCapabilities = params?.obj("capabilities")
                 json(

@@ -29,8 +29,10 @@ Streamable HTTP client), with 45 tests (`tests/client.rs` 14, `tests/server.rs` 
 ### The JSON-RPC layer is written here
 
 MCP over stdio is one JSON object per line, and the client needs a dozen messages: `initialize`, the `initialized`
-notification, `tools/list`, `tools/call`, `ping`, `elicitation/create` and `notifications/cancelled`. `Rpc.kt`,
-`Peer.kt` and `Transport.kt` do that in under 400 lines. The alternatives were checked on 2026-12-04:
+notification, `tools/list`, `tools/call`, `ping`, `elicitation/create` and `notifications/cancelled`. The
+`:jsonrpc` module does that in under 400 lines, and ACP runs on the same module (see
+[k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp)); `:mcp` adds only `mcpPeer`, which names MCP's cancellation
+method. The alternatives were checked on 2026-12-04:
 
 - **The official Kotlin SDK** (`io.modelcontextprotocol:kotlin-sdk` 0.16.0 on Maven Central) has every target cox
   builds, but brings Ktor client 3.5.2 pieces (cox's HTTP is Ktor 3.6.0 through `pyrlyn-kit:http-ktor`) and
@@ -41,7 +43,8 @@ notification, `tools/list`, `tools/call`, `ping`, `elicitation/create` and `noti
 
 A peer numbers its requests from 0, matches answers by id, answers each incoming request in its own coroutine, and
 sends `notifications/cancelled` when a waiting request is cancelled. A line that is not a JSON object is skipped, so a
-server that logs to stdout does not end the session.
+server that logs to stdout does not end the session. Notifications other than the cancellation reach the
+handler's `notified`, which MCP leaves at its default and so ignores, as before the two copies were merged.
 
 ### One HTTP stack
 
@@ -87,7 +90,7 @@ tool without it: the model gets the text and `structuredContent`, nothing else (
 
 | Area | Archive | cox | Why |
 |---|---|---|---|
-| JSON-RPC and transports | `rmcp` | written here | See [The JSON-RPC layer is written here](#the-json-rpc-layer-is-written-here) |
+| JSON-RPC and transports | `rmcp` | `:jsonrpc`, shared with ACP | See [The JSON-RPC layer is written here](#the-json-rpc-layer-is-written-here) |
 | URL normalization for URL elicitation | `url` crate, full UTS 46 | own parser: lower case, IDNA labels to punycode, default port dropped, non-ASCII and ``"<>`{}`` percent-encoded | No multiplatform UTS 46 library. Stricter where it matters: user info, backslashes and inner whitespace are declined |
 | A refresh that fails | inside rmcp's `AuthClient`, during the request | before the handshake; a rejected refresh leaves no token, and the 401 that follows is the login path (or `LoginRequired` with "token expired") | Same notice; one path for "no usable token" |
 | Server-to-client GET stream, DELETE on close | opened, sent | not used | cox needs no unsolicited notifications; servers expire sessions on their own |
@@ -118,17 +121,18 @@ in-memory peers instead of rmcp handlers, and wiremock is a scripted `HttpTransp
 | `tests/client.rs`: the 3 MCP Apps tests | `ServedToolsTest` |
 | `tests/client.rs`: `untrusted_description_and_read_only_hint_do_not_reach_the_model` | `ServedToolsTest` |
 | `tests/server.rs`: `server_lists_tools_and_runs_a_gated_call_over_a_duplex` | `ServerTest` |
-| (new) | `LineTransportTest` (stray lines, split reads), `ChildServerTest.aChildServerRoundTripsOverItsPipes`, `ElicitTest.anElicitResultIsWrittenAsTheSpecSpellsIt` |
+| (new) | `:jsonrpc`'s `LineTransportTest` (stray lines, split reads) and `PeerTest`, `ChildServerTest.aChildServerRoundTripsOverItsPipes`, `ElicitTest.anElicitResultIsWrittenAsTheSpecSpellsIt` |
 
-Counts: 52 tests on `jvm`, 56 on `macosArm64` (the loopback, child and keyring tests are native), with `ServeContractTest` (#98).
+Counts: 51 tests on `jvm`, 55 on `macosArm64` (the loopback, child and keyring tests are native), with `ServeContractTest` (#98); the stdio
+framing test moved to `:jsonrpc`.
 
 ## Wired in K5w
 
 - `:session`'s `McpServers` (discovery, the sandbox wrap of every stdio server, `connectAll`, notices into the
   session's warnings), `StoreTrust` over the store's `mcp_tool_trust` table, and the clients closed with the session.
 - `platformKeyring` (macOS Keychain; `COX_KEYRING=off`; no keyring on Linux and Windows yet) behind
-  `KeyringSecrets`, `BrowserOpener` as the binary's opener, `login()` for `cox mcp login`, and `memoryPair()` for a
-  server served in-process.
+  `KeyringSecrets`, `BrowserOpener` as the binary's opener, `login()` for `cox mcp login`, and `:jsonrpc`'s
+  `ChannelTransport.pair()` for a server served in-process.
 - `cox mcp`, `serve`, `login`, `logout`, `trust`, `list`, the `doctor` rows that read `status()`, and `cox <version>`
   as `Implementation`.
 - `ServeContractTest`: the archive's `serve_contract.rs` (#98, PR #490).

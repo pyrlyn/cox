@@ -1,5 +1,6 @@
 package cox.mcp
 
+import cox.jsonrpc.RpcTransport
 import cox.protocol.CHILD_ENV_ALLOWLIST
 import cox.protocol.McpServerConfig
 import cox.protocol.Tool
@@ -35,7 +36,7 @@ public fun interface Launcher {
         command: String,
         args: List<String>,
         env: Map<String, String>,
-    ): McpTransport
+    ): RpcTransport
 }
 
 /** How the client reaches the world: processes, HTTP, the login redirect, the clock. Tests pass fakes for each. */

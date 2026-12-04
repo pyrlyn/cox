@@ -1,5 +1,10 @@
 package cox.mcp
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.Peer
+import cox.jsonrpc.RpcException
+import cox.jsonrpc.flag
+import cox.jsonrpc.text
 import cox.protocol.Concurrency
 import cox.protocol.Risk
 import cox.protocol.SessionId
@@ -124,7 +129,7 @@ class ServeContractTest {
     private fun served(test: suspend Harness.() -> Unit) =
         real {
             val slow = Slow()
-            val (clientEnd, serverEnd) = memoryPair()
+            val (clientEnd, serverEnd) = ChannelTransport.pair()
             val server =
                 ToolServer(
                     listOf(EchoText(), Missing(), slow),
@@ -133,7 +138,7 @@ class ServeContractTest {
                 )
             val serving = launch { server.serve(serverEnd) }
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val client = Peer(clientEnd, scope) { method, _ -> unknown(method) }.also { it.start() }
+            val client = mcpPeer(clientEnd, scope) { method, _ -> unknown(method) }.also { it.start() }
             client.request(
                 "initialize",
                 json("""{"protocolVersion":"$PROTOCOL_VERSION","capabilities":{},"clientInfo":{"name":"c"}}"""),

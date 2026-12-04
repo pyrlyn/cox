@@ -68,8 +68,8 @@ names are working names and may change in that milestone's design doc.
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
-  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor` and `cox completions` since K5w; `cox acp` and
-  `cox app-server --stdio` since K5.
+  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
+  since K5.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -92,12 +92,12 @@ names are working names and may change in that milestone's design doc.
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
+- `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
+  fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
 - `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
   app-server --stdio` in `:cli`. The timeline fold and the controller come with K6. See
   [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
-- `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
-  fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
 
 Every other row is filled by its milestone.
 

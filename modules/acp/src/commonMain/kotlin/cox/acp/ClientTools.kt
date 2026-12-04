@@ -2,6 +2,7 @@ package cox.acp
 
 import cox.jsonrpc.ClosedException
 import cox.jsonrpc.RpcException
+import cox.jsonrpc.text
 import cox.protocol.Tool
 import cox.protocol.ToolOutput
 import cox.protocol.stringOrNull

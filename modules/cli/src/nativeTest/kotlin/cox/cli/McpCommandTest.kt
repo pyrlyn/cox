@@ -1,14 +1,14 @@
 package cox.cli
 
+import cox.jsonrpc.ChannelTransport
+import cox.jsonrpc.RpcTransport
 import cox.mcp.ClientError
 import cox.mcp.CxTemplate
 import cox.mcp.Launcher
 import cox.mcp.McpException
 import cox.mcp.McpPlatform
-import cox.mcp.McpTransport
 import cox.mcp.Redirects
 import cox.mcp.ToolServer
-import cox.mcp.memoryPair
 import cox.protocol.Archive
 import cox.protocol.ArchiveId
 import cox.protocol.ArchivePut
@@ -48,7 +48,7 @@ private fun json(text: String): JsonObject = Json.parseToJsonElement(text) as Js
 
 /** A bare JSON-RPC client on one end of the pipe, as Claude Code talks to `cox mcp`. */
 private class RawClient(
-    private val transport: McpTransport,
+    private val transport: RpcTransport,
 ) {
     private var next = 0
 
@@ -105,9 +105,9 @@ private class InProcess(
         command: String,
         args: List<String>,
         env: Map<String, String>,
-    ): McpTransport {
+    ): RpcTransport {
         if ((listOf(command) + args).none { it == "good" }) throw McpException(ClientError.Spawn(command, "not found"))
-        val (client, server) = memoryPair()
+        val (client, server) = ChannelTransport.pair()
         val serving =
             ToolServer(listOf(Echo()), { null }, CxTemplate(Workspace("/", listOf("/")), NoArchive, SessionId.new()))
         scope.launch { serving.serve(server) }
@@ -146,7 +146,7 @@ class McpCommandTest {
             val seen = mutableMapOf<String, String>()
             val serve: suspend (ToolServer) -> Unit = { server ->
                 coroutineScope {
-                    val (clientEnd, serverEnd) = memoryPair()
+                    val (clientEnd, serverEnd) = ChannelTransport.pair()
                     launch { server.serve(serverEnd) }
                     val client = RawClient(clientEnd)
                     val init =

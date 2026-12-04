@@ -1,5 +1,6 @@
 package cox.mcp
 
+import cox.jsonrpc.text
 import cox.provider.Header
 import cox.provider.HttpCall
 import cox.provider.HttpTransport

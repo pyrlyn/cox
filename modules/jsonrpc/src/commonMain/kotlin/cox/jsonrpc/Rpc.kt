@@ -7,7 +7,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 /** One JSON-RPC 2.0 message as MCP and ACP use them: no batches, ids that are numbers or strings. */
 public sealed interface RpcMessage {
@@ -79,8 +78,9 @@ internal object Rpc {
 
     private fun errorOf(element: JsonElement?): RpcError? {
         val error = element as? JsonObject ?: return null
-        val code = error["code"]?.jsonPrimitive?.intOrNull ?: RpcError.INTERNAL_ERROR
-        return RpcError(code, error["message"]?.jsonPrimitive?.contentOrNull.orEmpty())
+        // A member of the wrong type must fail only this request, not the reader every request waits on.
+        val code = (error["code"] as? JsonPrimitive)?.intOrNull ?: RpcError.INTERNAL_ERROR
+        return RpcError(code, (error["message"] as? JsonPrimitive)?.contentOrNull.orEmpty())
     }
 
     fun request(
