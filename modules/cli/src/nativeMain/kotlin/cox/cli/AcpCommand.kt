@@ -74,6 +74,7 @@ private class AcpFactory(
                     StandIns(
                         provider = double(environment, place.host.cwd),
                         tools = clientTools(request.link, request.clientFs, request.clientTerminal),
+                        sidecar = processSidecar(environment, place.home),
                     ),
             )
         // Provider keys come from the environment only, as in `cox run`; the keyring holds MCP tokens so far.

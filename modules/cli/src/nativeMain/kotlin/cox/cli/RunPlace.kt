@@ -147,12 +147,22 @@ private suspend fun open(
             places = places,
             answer = matches.value("answer"),
             resume = resumed(matches, place.home, Path(places.cwd)),
-            standIns = StandIns(provider = double(environment, place.host.cwd)),
+            standIns =
+                StandIns(
+                    provider = double(environment, place.host.cwd),
+                    sidecar = processSidecar(environment, place.home),
+                ),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })
     // Headless: no login prompt, so a server that wants one is a warning and the run goes on.
-    return openSession(spec, hostMachine(), credentials, detached, place.mcpHost())
+    return openSession(
+        spec,
+        hostMachine(),
+        credentials,
+        detached,
+        place.mcpHost(),
+    )
 }
 
 private suspend fun turn(
