@@ -113,22 +113,36 @@ public class KitTransport(
                 val key = name.lowercase()
                 if (key !in headers) headers[key] = value
             }
-            return HttpReply(head.status, headers, chunks(body, silence))
+            return HttpReply(head.status, headers, chunks(body, silence, declaredLength(headers)))
         }
+
+        /**
+         * The byte count the server promised, when the engine hands the body over as it came. An engine that
+         * inflates a compressed body delivers another count, so an encoded body has no length to check.
+         */
+        private fun declaredLength(headers: Map<String, String>): Long? =
+            headers["content-length"]
+                ?.toLongOrNull()
+                ?.takeIf { headers["content-encoding"].let { it == null || it.equals("identity", ignoreCase = true) } }
 
         private fun chunks(
             body: HttpBody,
             silence: Duration,
+            declared: Long?,
         ): Flow<ByteArray> =
             flow {
                 val buffer = ByteArray(CHUNK)
+                var received = 0L
                 while (true) {
                     val count =
                         withTimeoutOrNull(silence) { readMapped(body, buffer) }
                             ?: throw ProviderException(ProviderError.Timeout)
                     if (count < 0) break
+                    received += count
                     if (count > 0) emit(buffer.copyOf(count))
                 }
+                // Darwin reports a connection closed mid-body as an error; Curl ends the body as if it were whole.
+                if (declared != null && received < declared) throw ProviderException(ProviderError.Network)
             }
 
         private suspend fun readMapped(
