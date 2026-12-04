@@ -38,6 +38,8 @@ public data class CardHeader(
     public val title: String,
     public val subject: String,
     public val meta: List<String>,
+    /** The subject is a file path the surface links (OSC 8) where it is drawn whole. */
+    public val linksSubject: Boolean = false,
 )
 
 /** Whether a long output folds, and the row that stands in for its middle when it does. */
@@ -133,6 +135,7 @@ public fun cardParts(
             title = if (cell.user) "$" else look.clean(cell.call.name),
             subject = look.clean(cell.call.subject),
             meta = meta(cell, output, look),
+            linksSubject = !cell.user && cell.call.name in FILE_TOOLS,
         )
     val diff = r?.diff?.let { diffLines(Diff(it.path, look.clean(it.unified)), look) }.orEmpty()
     return CardParts(

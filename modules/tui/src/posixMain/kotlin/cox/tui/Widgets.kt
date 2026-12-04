@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.protocol.TodoState
+import cox.render.Link
 import cox.render.Look
 import tessera.core.Buffer
 import tessera.core.Size
@@ -74,25 +75,30 @@ internal fun cardRows(
         } else {
             { text(parts.diff.map(paint::line), wrap = false) }
         }
-    return uiRows(paint.theme(look.colors, look.glyphs), width, bound) {
-        railCard(
-            title = header.title,
-            phase = phase(parts.stage),
-            body = body,
-            subject = header.subject.ifEmpty { null },
-            meta = header.meta,
-            icon = header.icon,
-            footer = if (pending) null else paint.line(parts.last),
-            status = if (pending) parts.last.text else null,
-            expanded = parts.folding.expanded,
-            foldHint = { paint.line(parts.folding.hint(it)) },
-            rail = if (pending) null else look.glyphs.quote,
-            separator = " ${look.glyphs.sep} ",
-            tick = look.tick,
-            reducedMotion = look.still,
-            content = diff,
-        )
-    }
+    val rows =
+        uiRows(paint.theme(look.colors, look.glyphs), width, bound) {
+            railCard(
+                title = header.title,
+                phase = phase(parts.stage),
+                body = body,
+                subject = header.subject.ifEmpty { null },
+                meta = header.meta,
+                icon = header.icon,
+                footer = if (pending) null else paint.line(parts.last),
+                status = if (pending) parts.last.text else null,
+                expanded = parts.folding.expanded,
+                foldHint = { paint.line(parts.folding.hint(it)) },
+                rail = if (pending) null else look.glyphs.quote,
+                separator = " ${look.glyphs.sep} ",
+                tick = look.tick,
+                reducedMotion = look.still,
+                content = diff,
+            )
+        }
+    // A file tool's subject links where the header shows it whole, after the title so a path named like the tool is
+    // not taken for it.
+    if (header.linksSubject) paint.links.markText(rows, 0, header.title, header.subject, Link.Shown)
+    return rows
 }
 
 private fun phase(stage: CardStage): CardPhase =

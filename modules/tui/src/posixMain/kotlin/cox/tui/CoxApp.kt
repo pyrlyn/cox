@@ -2,6 +2,7 @@ package cox.tui
 
 import tessera.core.Buffer
 import tessera.core.Position
+import tessera.terminal.Hyperlinks
 import tessera.terminal.MouseAction
 
 /**
@@ -20,13 +21,22 @@ public class CoxApp(
         }
     }
 
-    override fun takeFinished(width: Int): List<Buffer> {
+    private var links: Hyperlinks? = null
+
+    override fun takeFinished(width: Int): List<Linked> {
         val look = state.look(width)
         val paint = Paint(state.depth)
-        return state.takeFinished().map { View.cell(it, look, paint) }
+        return state.takeFinished().map { cell ->
+            View.cell(cell, look, paint).let { Linked(it, paint.links.resolve(it, state.cwd, state.caps.osc8)) }
+        }
     }
 
-    override fun view(frame: Buffer): Position = View.draw(state, frame)
+    override fun view(frame: Buffer): Position {
+        val paint = Paint(state.depth)
+        return View.draw(state, frame, paint).also { links = paint.links.resolve(frame, state.cwd, state.caps.osc8) }
+    }
+
+    override fun links(): Hyperlinks? = links
 
     /** The mouse only scrolls: the archive's clicks on a card come with the overlay slice. */
     private fun message(input: LoopInput<Msg>): Msg? =
