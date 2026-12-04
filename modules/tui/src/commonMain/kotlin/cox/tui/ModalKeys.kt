@@ -27,14 +27,13 @@ private fun closes(key: Key): Boolean = key.code == KeyCode.Named.Esc || key.cha
 private fun scrolled(
     diff: Modal.Diff,
     key: Key,
-): Modal? {
-    return when {
+): Modal? =
+    when {
         closes(key) || (key.ctrl && key.char == "g") -> null
         key.code == KeyCode.Named.PageDown -> diff.scrolledBy(PAGE_LINES)
         key.code == KeyCode.Named.PageUp -> diff.scrolledBy(-PAGE_LINES)
         else -> diff
     }
-}
 
 /** `y` or `Enter` allows once, `s` for the session, `n` or `Esc` denies. */
 private fun approvalKey(
@@ -92,7 +91,7 @@ private fun pickerKey(
     when (val pick = picker.key(key)) {
         Pick.Open -> state.modal = Modal.Choose(picker)
         Pick.Closed -> closed(state, picker, key)
-        is Pick.Chosen -> chosen(state, picker.kind, pick.row)
+        is Pick.Chosen -> return chosen(state, picker.kind, pick.row)
     }
     return emptyList()
 }
@@ -124,7 +123,7 @@ private fun chosen(
     state: State,
     kind: PickerKind,
     row: String,
-) {
+): List<Cmd> {
     when (kind) {
         PickerKind.Files, PickerKind.Commands -> {
             state.composer.insert("$row ")
@@ -139,5 +138,10 @@ private fun chosen(
             val id = state.sessions.firstOrNull { it.second == row }?.first ?: row
             notice(state, Level.INFO, "to resume: cox --resume $id")
         }
+
+        PickerKind.Rewind, PickerKind.RewindWhat -> {
+            return rewindChosen(state, kind, row)
+        }
     }
+    return emptyList()
 }
