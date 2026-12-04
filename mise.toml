@@ -64,6 +64,11 @@ description = "Rebuild fixtures/plugins from the archive's plugin sources: mise 
 run = "uv run --no-project scripts/plugin_fixtures.py build --archive"
 dir = "{{config_root}}"
 
+[tasks."bench:plugins"]
+description = "Time decode, validate, instantiate, cox_init and calls of every plugin fixture on kwa (host target, release build)"
+run = "./gradlew :plugin-host:benchPlugins --console=plain"
+dir = "{{config_root}}"
+
 [tasks."models:gen"]
 description = "Rewrite data/models/*.json: mise run models:gen -- --archive <dir> | --models-dev <api.json>"
 run = "uv run --no-project scripts/models_data.py"

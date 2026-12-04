@@ -29,6 +29,7 @@ mise exec -- ./gradlew :core:macosArm64Test   # one module's tests as native cod
 mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
 mise run fixtures:gen             # after editing fixtures/scenarios/*.toml: rewrite the JSON twins
 mise run fixtures:plugins -- <archive checkout>   # rebuild fixtures/plugins from the archive's plugin sources
+mise run bench:plugins            # the plugin start and call times on kwa (release build, host target)
 mise run models:gen -- --models-dev <api.json>   # refresh data/models/ from a models.dev dump
 mise exec -- ktlint --format "modules/*/src/**/*.kt" "modules/*/*.kts"   # fix formatting
 ```
