@@ -12,8 +12,9 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * A session in this place as `cox run` builds one: [config], the canned [answer] for `ask_user`, the [origin] it is
- * resumed or started from, `null` for a new one, and the environment's provider double; detached `bash` runs in
- * [detached]. A surface with someone at it [asks] them `ask_user`'s questions instead.
+ * resumed or started from, `null` for a new one, the environment's provider double and the provider sidecar when
+ * there is one; detached `bash` runs in [detached]. A surface with someone at it [asks] them `ask_user`'s questions
+ * instead.
  */
 internal suspend fun RunPlace.open(
     config: Config,
@@ -29,7 +30,12 @@ internal suspend fun RunPlace.open(
             places = places(),
             answer = answer,
             origin = origin,
-            standIns = StandIns(provider = double(environment, host.cwd), asks = asks),
+            standIns =
+                StandIns(
+                    provider = double(environment, host.cwd),
+                    asks = asks,
+                    sidecar = processSidecar(environment, home),
+                ),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })

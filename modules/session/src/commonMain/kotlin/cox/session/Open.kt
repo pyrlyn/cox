@@ -19,6 +19,7 @@ import cox.protocol.StoreError
 import cox.protocol.StoreException
 import cox.protocol.Tool
 import cox.provider.Credentials
+import cox.provider.sidecar.SidecarHost
 import cox.sandbox.backend
 import cox.store.Claim
 import cox.store.SessionLock
@@ -101,6 +102,11 @@ public class StandIns(
     public val tools: List<Tool> = emptyList(),
     /** Someone is at the surface to answer `ask_user`, so its questions are asked and [SessionSpec.answer] unused. */
     public val asks: Boolean = false,
+    /**
+     * The provider sidecar that makes the configured provider's calls in place of its native wire, by Koog in a JVM
+     * beside cox; `null` keeps the native wire.
+     */
+    public val sidecar: SidecarHost? = null,
 )
 
 /** A built session and what it holds open; [close] ends the session and gives everything back. */
@@ -166,7 +172,7 @@ public suspend fun openSession(
             effectiveApproval(backend(machine.host, spec.config.sandbox.linuxBackend), spec.config.permissions.approval)
         }
     val config = settled(spec, approval)
-    val provider = spec.standIns.provider ?: providerFor(config, machine.http, credentials)
+    val provider = spec.standIns.provider ?: providerFor(config, machine.http, credentials, spec.standIns.sidecar)
     val places = spec.places
     val store = SqliteStore.open(places.home)
     var lock: SessionLock? = null
