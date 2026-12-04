@@ -106,6 +106,11 @@ object ScreenLedger {
                     "unit/cox_tui__status__tests__ctx_share_light.snap",
                     "unit/cox_tui__status__tests__ctx_share_no_color.snap",
                     "unit/cox_tui__view__tests__queue_renders_above_composer.snap",
+                ) +
+                drawn(
+                    "ModalScreensTest",
+                    "it/it__approval__diff_two_files.snap",
+                    "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
                 )
         ).toMap()
 
@@ -145,7 +150,14 @@ object ScreenLedger {
                     "it/it__sanitize__sanitize_frame_shows_markers_when_verbose.snap",
                     "unit/cox_tui__view__tests__help_overlay_snapshot.snap",
                     "unit/cox_tui__view__tests__placeholder_hints_follow_context.snap",
-                )
+                ) +
+                corrected(
+                    "ModalScreensTest",
+                    "it/it__approval__modal_bash_approval.snap",
+                    "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
+                    "it/it__question__modal_question_with_options.snap",
+                ) +
+                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal"))
         ).toMap()
 
     val deferred: Map<String, LedgerEntry.Deferred> =
@@ -196,26 +208,19 @@ object ScreenLedger {
             "it/it__agents__agents_overlay_list.snap",
             "it/it__agents__agents_overlay_lists_one_row_per_card.snap",
             "it/it__agents__agents_overlay_rollout.snap",
-            "it/it__approval__diff_two_files.snap",
-            "it/it__approval__modal_bash_approval.snap",
-            "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
             "it/it__diff__diff_view_shows_a_two_file_patch_as_two_headed_blocks.snap",
             "it/it__diff__side_by_side_at_140_columns.snap",
             "it/it__diff__stacked_at_80_columns.snap",
             "it/it__diff__word_diff_highlights_changed_words.snap",
             "it/it__frames__composer_at_mention_open.snap",
             "it/it__frames__composer_slash_palette.snap",
-            "it/it__question__modal_question_with_options.snap",
             "it/it__rewind__rewind_timeline_snapshot.snap",
-            "screens/screenshots__screen_bash_approval_modal.snap",
             "screens/screenshots__screen_diff_view_side_by_side_on_a_wide_terminal.snap",
             "screens/screenshots__screen_file_picker_on_at_mention.snap",
             "screens/screenshots__screen_git_diff_view.snap",
-            "screens/screenshots__screen_question_modal.snap",
             "screens/screenshots__screen_rewind_timeline.snap",
             "screens/screenshots__screen_slash_command_palette.snap",
             "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
-            "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
             "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
             "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
             "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
