@@ -1,5 +1,7 @@
 package cox.store
 
+import cox.store.testkit.withHome
+import cox.store.testkit.withStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

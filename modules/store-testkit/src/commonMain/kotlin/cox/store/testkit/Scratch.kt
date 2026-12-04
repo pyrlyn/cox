@@ -1,7 +1,9 @@
-package cox.store
+package cox.store.testkit
 
 import cox.protocol.SessionId
 import cox.protocol.SessionRow
+import cox.store.SqliteStore
+import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -10,7 +12,7 @@ import kotlinx.io.files.SystemTemporaryDirectory
 import kotlinx.io.readByteArray
 
 /** A fresh store home under the system temporary folder, removed with everything in it when the test ends. */
-internal fun withHome(test: suspend (Path) -> Unit) =
+public fun withHome(test: suspend (Path) -> Unit): TestResult =
     runTest {
         val home = Path(SystemTemporaryDirectory, "cox-store-test-${SessionId.new().value}")
         try {
@@ -21,7 +23,7 @@ internal fun withHome(test: suspend (Path) -> Unit) =
     }
 
 /** A store opened in [home] for the length of [block]. */
-internal suspend fun <T> withStore(
+public suspend fun <T> withStore(
     home: Path,
     now: () -> Long = ticking(),
     block: suspend (SqliteStore) -> T,
@@ -38,23 +40,23 @@ internal suspend fun <T> withStore(
  * A clock that moves a millisecond on every reading, so rows ordered by time keep the order they were written in
  * without a test sleeping.
  */
-internal fun ticking(start: Long = TICKING_START): () -> Long {
+public fun ticking(start: Long = TICKING_START): () -> Long {
     var now = start
     return { now++ }
 }
 
 /** 2027-01-15, an arbitrary moment past the ledger's tests' cut-offs. */
-internal const val TICKING_START = 1_800_000_000_000L
+public const val TICKING_START: Long = 1_800_000_000_000L
 
 /** A session row with only what a test cares about. */
-internal fun sessionRow(
+public fun sessionRow(
     id: SessionId,
     cwd: String = "/tmp",
 ): SessionRow = SessionRow(id = id, createdAt = "", cwd = cwd, projectSlug = "", rolloutPath = "")
 
-internal fun readBytes(path: Path): ByteArray = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
+public fun readBytes(path: Path): ByteArray = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
 
-internal fun writeBytes(
+public fun writeBytes(
     path: Path,
     bytes: ByteArray,
 ) {

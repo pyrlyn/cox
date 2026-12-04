@@ -3,6 +3,9 @@ package cox.store
 import cox.protocol.Event
 import cox.protocol.SessionId
 import cox.protocol.StoreError
+import cox.store.testkit.sessionRow
+import cox.store.testkit.withHome
+import cox.store.testkit.withStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
