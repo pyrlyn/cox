@@ -12,7 +12,7 @@ import toml.TomlParser
 
 private const val CONFIG_FILE = "config.toml"
 private const val PROJECT_DIR = ".cox"
-private const val GIT = ".git"
+internal const val GIT = ".git"
 
 /** The user config file: `<cox home>/config.toml`. */
 public fun userConfigPath(home: Path): Path = Path(home, CONFIG_FILE)
@@ -95,7 +95,7 @@ private fun inside(
     return resolved != null && (resolved == root || resolved.startsWith("$root$SystemPathSeparator"))
 }
 
-private fun canonical(path: Path): Path? =
+internal fun canonical(path: Path): Path? =
     try {
         SystemFileSystem.resolve(path)
     } catch (_: IOException) {
