@@ -85,7 +85,8 @@ public class Opened internal constructor(
 /**
  * Opens the store under the cox home, picks the provider, builds the tools this machine can back, connects the MCP
  * servers [mcp] reaches unless `--no-mcp` said otherwise, and starts (or reopens) the session. A session another
- * process drives is refused: one writer per rollout.
+ * process drives is refused: one writer per rollout. [served] tools, which another party backs (the ACP client's),
+ * take the place of the built-in ones of their names.
  */
 public suspend fun openSession(
     spec: SessionSpec,
@@ -93,6 +94,7 @@ public suspend fun openSession(
     credentials: Credentials,
     detached: CoroutineScope,
     mcp: McpHost? = null,
+    served: List<Tool> = emptyList(),
 ): Opened {
     val shell = machine.shell
     // A host where nothing runs commands has nothing to confine either, so it raises no notice.
@@ -111,7 +113,7 @@ public suspend fun openSession(
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
         if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
-        val sources = ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached)
+        val sources = ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached, served)
         val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
         val session = start(spec, config, SessionParts(provider, tools, store, approval, machine))
         val held = lock ?: claim(store, session.id, spec.surface)

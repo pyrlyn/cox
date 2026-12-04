@@ -33,12 +33,16 @@ public class ToolSources(
     public val memory: MemoryHome,
     /** Where a detached `bash` keeps running after its call returns; the session's end cancels it. */
     public val detached: CoroutineScope,
+    /** Tools that replace the built-in ones of the same names, or join them when this machine has none by that name. */
+    public val served: List<Tool> = emptyList(),
 )
 
 /**
  * Every built-in tool this machine can back, then `tool_search` over them, so the deferred ones can be found. A
  * tool whose part the machine lacks is left out: on a host without confined files there is no `read`, and the model
- * is never offered a tool that can only fail. [extra] (the MCP servers' tools) joins before the index is built.
+ * is never offered a tool that can only fail. [extra] (the MCP servers' tools) joins before the index is built. A
+ * served tool takes the place of the built-in one of its name, so the model sees one `read` whichever hand does the
+ * reading.
  */
 public fun builtinTools(
     machine: Machine,
@@ -74,5 +78,8 @@ public fun builtinTools(
             )
     }
     tools += extra
-    return tools + ToolSearchTool(tools.map { it.spec })
+    val served = sources.served.associateBy { it.spec.name }
+    val local = tools.map { it.spec.name }.toSet()
+    val chosen = tools.map { served[it.spec.name] ?: it } + sources.served.filter { it.spec.name !in local }
+    return chosen + ToolSearchTool(chosen.map { it.spec })
 }

@@ -6,7 +6,7 @@ package cox.tools
  * The lines of [text]. A final newline ends the last line instead of starting an empty one, and only a CRLF pair
  * loses its CR.
  */
-internal fun textLines(text: String): List<String> {
+public fun textLines(text: String): List<String> {
     val pieces = text.split('\n')
     val lastIsEmpty = pieces.last().isEmpty()
     return pieces.dropLast(1).map { it.removeSuffix("\r") } + (if (lastIsEmpty) emptyList() else listOf(pieces.last()))

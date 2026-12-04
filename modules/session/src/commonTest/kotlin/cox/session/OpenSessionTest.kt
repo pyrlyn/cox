@@ -1,12 +1,19 @@
 package cox.session
 
 import cox.core.ExecPath
+import cox.memory.memoryHome
 import cox.protocol.ApprovalPolicy
+import cox.protocol.Concurrency
 import cox.protocol.Config
 import cox.protocol.Event
 import cox.protocol.Level
+import cox.protocol.Risk
 import cox.protocol.SandboxMode
 import cox.protocol.Submission
+import cox.protocol.Tool
+import cox.protocol.ToolCx
+import cox.protocol.ToolOutput
+import cox.protocol.ToolSpec
 import cox.provider.Credentials
 import cox.provider.testkit.FakeTransport
 import cox.provider.testkit.Scenario
@@ -16,22 +23,43 @@ import cox.sandbox.testkit.FakeConfinedFiles
 import cox.sandbox.testkit.FakeHost
 import cox.sandbox.testkit.FakeRun
 import cox.sandbox.testkit.FakeTree
+import cox.store.SqliteStore
 import cox.store.testkit.withHome
 import cox.tools.BashHost
+import cox.tools.ToolSearchTool
 import cox.tools.shell.ShellHost
 import cox.tools.shell.ShellLookup
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.io.files.Path
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val WORK = "/work"
 private val NO_KEY = Credentials({ null }, { null })
 private const val HELLO = """{"turn":[{"text":"hello from scripted"}]}"""
+
+/** A tool some other party backs, known only by its name. */
+private class Served(
+    name: String,
+) : Tool {
+    override val spec =
+        ToolSpec(name, "served", JsonObject(emptyMap()), deferred = false, Risk.READ_ONLY, Concurrency.PARALLEL)
+
+    override fun subject(input: JsonElement): String = ""
+
+    override suspend fun call(
+        input: JsonElement,
+        cx: ToolCx,
+    ): ToolOutput = ToolOutput("served", isError = false)
+}
 
 internal object NoShells : ShellLookup {
     override fun isFile(path: String): Boolean = false
@@ -146,6 +174,28 @@ class OpenSessionTest {
             val reopened = open(again, machine(FakeHost.MAC, shell = false))
             assertEquals(first.session.id, reopened.session.id)
             reopened.close()
+        }
+
+    @Test
+    fun servedToolsTakeThePlaceOfTheBuiltInOnesOfTheirNames() =
+        withHome { home ->
+            val store = SqliteStore.open(home)
+            try {
+                // `read` replaces the local one; `bash` joins although this machine has no shell.
+                val served = listOf(Served("read"), Served("bash"))
+                val tools =
+                    coroutineScope {
+                        val sources = ToolSources(null, store, memoryHome(home, WORK), this, served)
+                        builtinTools(machine(FakeHost.MAC, shell = false), sources)
+                    }
+                val names = tools.map { it.spec.name }
+                assertEquals(names.distinct(), names)
+                assertSame(served.first(), tools.single { it.spec.name == "read" })
+                assertSame(served.last(), tools.single { it.spec.name == "bash" })
+                assertIs<ToolSearchTool>(tools.last())
+            } finally {
+                store.close()
+            }
         }
 
     @Test

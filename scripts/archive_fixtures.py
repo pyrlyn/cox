@@ -145,6 +145,13 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
         ),
     ),
     (Path("fixtures/lmstudio"), Path("fixtures/lmstudio"), ("models.json",)),
+    # What an external ACP agent reports for one prompt, and the event stream the archive's fold made of it.
+    (Path("crates/cox-acp/tests/fixtures"), Path("fixtures/acp"), ("acp_updates.jsonl",)),
+    (
+        Path("crates/cox-acp/src/snapshots"),
+        Path("fixtures/acp-snapshots"),
+        ("cox_acp__client_events__tests__acp_updates_fold_into_events_snapshot.snap",),
+    ),
     # The shipped defaults and the schema every config layer is checked against. `:config` embeds both: the
     # schema is the archive's own rendering of its config types, so the rewrite checks a file the way it did.
     (Path("config"), Path("data/config"), ("default.toml",)),

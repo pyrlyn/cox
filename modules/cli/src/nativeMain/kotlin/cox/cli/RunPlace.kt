@@ -52,14 +52,13 @@ internal class RunPlace(
     val home: Path,
     val host: Host,
 ) {
-    /** The session's places: the canonical folder, the cox home, the user's home and the git checkout. */
-    fun places(): Places {
-        val resolved = SystemFileSystem.resolve(cwd)
-        val environment = host.environment
+    /** The places of a session in [folder]: the canonical folder, the cox home, the user's home and the checkout. */
+    fun places(folder: Path = cwd): Places {
+        val resolved = SystemFileSystem.resolve(folder)
         return Places(
             cwd = resolved.toString(),
             home = home,
-            userHome = (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() },
+            userHome = userHome(host.environment),
             projectRoot = findGitRoot(resolved)?.toString(),
         )
     }
