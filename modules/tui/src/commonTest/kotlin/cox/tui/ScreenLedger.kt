@@ -111,7 +111,15 @@ object ScreenLedger {
                     "ModalScreensTest",
                     "it/it__approval__diff_two_files.snap",
                     "unit/cox_tui__modal__tests__question_modal_labels_mcp_server.snap",
-                )
+                ) +
+                drawn(
+                    "DiffViewTest",
+                            *screens("diff_view_side_by_side_on_a_wide_terminal"),
+                ) +
+                drawn(
+                    "DiffViewKeysTest.wordDiffHighlightsChangedWords",
+                        ) +
+                drawn("RewindTest.rewindTimelineSnapshot", "it/it__rewind__rewind_timeline_snapshot.snap")
         ).toMap()
 
     /** Every one of these differs from its snapshot only in the status row, which keeps the segments that fit. */
@@ -157,7 +165,12 @@ object ScreenLedger {
                     "it/it__approval__modal_edit_approval_shows_the_proposed_diff.snap",
                     "it/it__question__modal_question_with_options.snap",
                 ) +
-                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal"))
+                corrected("ModalShotsTest", *screens("bash_approval_modal", "question_modal")) +
+                corrected(
+                    "DiffViewTest",
+                                    *screens("git_diff_view"),
+                ) +
+                corrected("RewindScreenTest", *screens("rewind_timeline"))
         ).toMap()
 
     val deferred: Map<String, LedgerEntry.Deferred> =
@@ -214,11 +227,7 @@ object ScreenLedger {
             "it/it__diff__word_diff_highlights_changed_words.snap",
             "it/it__frames__composer_at_mention_open.snap",
             "it/it__frames__composer_slash_palette.snap",
-            "it/it__rewind__rewind_timeline_snapshot.snap",
-            "screens/screenshots__screen_diff_view_side_by_side_on_a_wide_terminal.snap",
             "screens/screenshots__screen_file_picker_on_at_mention.snap",
-            "screens/screenshots__screen_git_diff_view.snap",
-            "screens/screenshots__screen_rewind_timeline.snap",
             "screens/screenshots__screen_slash_command_palette.snap",
             "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
             "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",

@@ -147,6 +147,9 @@ public class State(
     /** Approvals and questions behind the open one, oldest first: the slot shows one, each answer opens the next. */
     public val waiting: ArrayDeque<Modal> = ArrayDeque()
 
+    /** The turn chosen in the rewind timeline, waiting for the what-to-restore row. */
+    public var rewindTo: Int? = null
+
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =
         Look(

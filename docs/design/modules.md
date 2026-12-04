@@ -112,8 +112,9 @@ names are working names and may change in that milestone's design doc.
   composer and vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]`
   settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
-  it is not built yet. The approval and question modals since K6m; pickers and overlays come with the next slices.
-  See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
+  it is not built yet. The approval and question modals since K6m; the `Ctrl+G` diff view and the rewind timeline
+  since K6v. Pickers and overlays come with the next slices. See
+  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
 
 Every other row is filled by its milestone.
 
