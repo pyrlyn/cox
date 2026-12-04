@@ -1,0 +1,110 @@
+# K7 Extensions and plugins
+
+K7 rebuilds two parts of the archive. The first is its extension points: instruction files, skills, slash commands,
+agent definitions, hooks and Claude Code settings (`crates/cox-ext`). The second is its WASM plugins: the
+manifest and ABI `api = 1` (`crates/cox-plugin-api`) and the host (`crates/cox-plugin`), with external and cloud
+agents, distribution, Jev and the Kerf IDE contract built on them. The exit check in [plan.md](../plan.md) is
+"archive example plugins and a Claude Code setup work unchanged". This page records how the port is built and where
+it differs from the archive. It grows with each pull request of the milestone.
+
+## Slices
+
+| Slice | What | Pull request |
+|---|---|---|
+| K7a | This design, the kwa readiness check, the decisions below | this pull request |
+| K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | |
+| K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | |
+| K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | |
+| K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | |
+| K7h | The cox host functions (`cox:host/v1`) | |
+| K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
+| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
+| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
+| K7j | Jev, the first real plugin again (P21) | |
+| K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | |
+| K7x | All of the above in one tree and the exit check | |
+
+K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
+slices (K7k, K7h, K7g, K7d) follow K7b's numbers.
+
+## kwa readiness (K7a)
+
+The plan has K7 begin with a check of what [pyrlyn/kwa](https://github.com/pyrlyn/kwa) can do. This check was
+made against kwa `main` at `0e1977c9` (2026-12-02) and the archive at `1e4aa23`.
+
+### What the archive's plugins need
+
+| Plugin | Guest | WASI | Needs from the engine |
+|---|---|---|---|
+| `plugins/examples/rust`, `examples/surfaces`, `jev`, `cursor` | Rust, `wasm32-unknown-unknown`, `cox-plugin-sdk` over `extism-pdk` | off | WebAssembly 2.0 without SIMD |
+| `plugins/examples/go` | TinyGo, `wasip1` | on (clocks, random, `fd_write`) | WebAssembly 2.0, WASI preview 1 |
+| `plugins/examples/kotlin` | Kotlin/Wasm `wasmWasi`, the archive's own Kotlin PDK | on | exception handling, WasmGC, typed function references |
+| `plugins/examples/dart` | none: MCP only | — | — |
+
+Every WASM guest imports two modules. The first is `extism:host/env`, extism's kernel: memory blocks,
+`load_*` and `store_*`, input and output, `error_set`, `var`, `config`, `log`. The second is cox's own
+`cox:host/v1`. The host also follows extism's call sequence: it probes for optional exports, then calls
+`reset`, sets the input, calls the export, and reads back the output or the error. The archive also cancelled
+any call at a per-call deadline from a watchdog thread.
+
+### What kwa has
+
+kwa decodes, validates and executes WebAssembly 2.0 without SIMD, and passes the official core tests outside
+`simd/`. Several instances link in one store. Kotlin can define host functions and read and write a guest's
+memory. Each store has a memory cap and optional instruction gas. All 46 WASI preview 1 calls are in, and the
+official WASI testsuite passes. The engine is therefore ready for the Rust and Go plugins. What runs them is
+missing, and it belongs in cox: the extism kernel ABI and the cox host functions, on kwa's host-function API.
+
+### What is missing in kwa
+
+Filed on 2026-12-05, as Ivan approved:
+
+| Gap | Needed by | kwa issue |
+|---|---|---|
+| Exception handling (`try_table`, `throw`, `throw_ref`, `exnref`) | Kotlin plugins | [#13](https://github.com/pyrlyn/kwa/issues/13) |
+| WasmGC and typed function references | Kotlin plugins | [#14](https://github.com/pyrlyn/kwa/issues/14) |
+| Interrupting a running call from another thread | every plugin's deadline | [#15](https://github.com/pyrlyn/kwa/issues/15) |
+| A `mingwX64` target and the Windows WASI host | plugins on Windows | [#16](https://github.com/pyrlyn/kwa/issues/16) |
+| WebAssembly text input, or a decision not to support it | the cursor-cloud fixture, which is WAT text | [#17](https://github.com/pyrlyn/kwa/issues/17) |
+
+Three gaps depend on what K7b measures, and are filed only if the numbers call for them:
+
+- reusing compiled code across stores;
+- published start-up numbers for a realistic module;
+- a host-function form that allocates less.
+
+kwa has no tag, release or Maven artifact, so cox pins a commit through an included build, as it does tessera.
+SIMD, threads and the Component Model are not needed by any archive plugin.
+
+### The budget
+
+The archive's budget is at most 50 ms warm start per plugin. Per-call budgets are a 5 ms p95 for render and
+hook calls, with a 20 ms render deadline. The archive measured 57–97 ms cold on Wasmtime and never measured a
+warm start. kwa publishes only the whole-process start-up of tiny modules, 4–5 ms. Its interpreter runs well
+behind compiled Wasmtime code, so the per-call budgets are the risk. Nothing is frozen before K7b measures it.
+
+## Decisions
+
+Ivan decided on 2026-12-05:
+
+- **Plugin fixtures come from a saved script, and the binaries are committed.** A Python script under
+  `scripts/` builds the archive's Rust and Go plugins from its sources with Rust and TinyGo pinned in mise. It
+  writes the `.wasm` files and their checksums into `fixtures/`, and CI uses them without building. This
+  follows the rule that vendored files come only from saved, tested scripts.
+- **kwa gaps are kwa issues, and the Kotlin plugin waits for them.** The exit check covers the Rust and Go
+  plugins and a Claude Code setup. `plugins/examples/kotlin` runs once kwa closes #13 and #14, and the Kotlin
+  PDK audit ([#101](https://github.com/pyrlyn/cox/issues/101)) goes with it. Until #15 lands, deadlines are
+  approximated with gas.
+- **No plugins on Windows until kwa builds there.** The plugin host lives in `posixMain`. On Windows,
+  `cox doctor` and plugin loading say plugins are not available yet. Instruction files, skills, commands,
+  agents and hooks need no WASM and work on every target.
+
+## Modules
+
+| Module | Archive | Targets |
+|---|---|---|
+| `:ext` | `cox-ext`, without presence (K6s) and memory (K4) | every target and `jvm` |
+| `:plugin-api` | `cox-plugin-api` | every target and `jvm` |
+| `:plugin-host` | `cox-plugin` | macOS and Linux, where kwa builds |
+| `:cloud-agents` | `cox-cursor-cloud` | every target |

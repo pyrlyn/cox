@@ -75,7 +75,7 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | K5 | MCP | rtok-kotlin's MCP code, or the official MCP Kotlin SDK | The plan prefers sharing rtok-kotlin's code; the SDK would bring Ktor server pieces. Decided in the K5 design doc |
 | K6 | Terminal UI | tessera | Required. It has no `mingwX64` target yet, so `:tui` builds for macOS and Linux until tessera gains one |
 | K6 | Markdown parsing for `:render` | `org.jetbrains:markdown` 0.7.18 | **Added in K6r** (approved for the slice): `:render` walks its GFM tree into the event stream the archive's renderer read from pulldown-cmark, so the rendering rules port as they were. Every target and `jvm`. Its HTML entity converter is not used: entities resolve against its entity table into characters |
-| K7 | WebAssembly plugins | kwa | Required. It decodes and validates but does not execute yet; K7 opens with a readiness check |
+| K7 | WebAssembly plugins | kwa | Required. It executes WebAssembly 2.0 without SIMD and has WASI preview 1; the readiness check and the gaps it filed are in [k7-extensions.md](k7-extensions.md#kwa-readiness-k7a). Pinned as an included build: kwa has no tag or Maven artifact |
 | K8 | Token counts | Estimates only, or vendored tokenizer data | The archive used `tiktoken-rs`; there is no maintained Kotlin/Native port. Decided with the K8 bench |
 | K10 | Voice input | whisper.cpp | C++ through cinterop, off by default as in the archive |
 | K11 | Telemetry | none | OTLP/HTTP is written by hand over the HTTP client; no SDK |

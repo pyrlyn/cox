@@ -16,9 +16,9 @@ readers and reduced motion) — are tasks for tessera. The rewrite checklist is
 ## K7 Extensions and plugins
 
 WebAssembly plugins MUST be based on [pyrlyn/kwa](https://github.com/pyrlyn/kwa), the Kotlin WebAssembly runtime
-built on Kotlin/Native. Do not adopt another WASM engine. kwa currently decodes and validates modules but has no
-execution yet; K7 begins with a readiness check, and missing pieces become issues in pyrlyn/kwa. The rewrite
-checklist is [#110](https://github.com/pyrlyn/cox/issues/110); open archive WASM work is
+built on Kotlin/Native. Do not adopt another WASM engine. The readiness check is done
+([k7-extensions.md](design/k7-extensions.md#kwa-readiness-k7a)); the missing pieces are pyrlyn/kwa issues #13 to
+#17. The rewrite checklist is [#110](https://github.com/pyrlyn/cox/issues/110); open archive WASM work is
 [#36](https://github.com/pyrlyn/cox/issues/36).
 
 ## K9 Native UI embedding (Weft)
