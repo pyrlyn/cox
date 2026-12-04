@@ -1,5 +1,6 @@
 package cox.tui
 
+import cox.protocol.Event
 import cox.render.Line
 import cox.render.Span
 import cox.render.Style
@@ -27,6 +28,16 @@ public object StatusLine {
      */
     public fun parts(state: State): List<StatusPart> =
         segments(state).filter { it.text.isNotEmpty() }.map { StatusPart(it.keep, Line(spansFor(state, it.text))) }
+
+    /** The whole row as text, nothing dropped: what a surface that cannot redraw prints in its place. */
+    public fun text(state: State): String =
+        segments(state).map { it.text }.filter { it.isNotEmpty() }.joinToString(separator(state))
+
+    /** Folds the part of [event] the row shows, and nothing else; [update] folds it with the rest. */
+    public fun follow(
+        state: State,
+        event: Event,
+    ): Unit = statusOnly(state, event)
 
     /** The whole row, nothing dropped, dim. */
     public fun line(state: State): Line {

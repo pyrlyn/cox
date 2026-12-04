@@ -26,6 +26,22 @@ internal fun onTurn(
         }
     }
 
+/**
+ * Only the part of [event] the status row shows, as the fold above takes it: a surface that keeps no cells follows the
+ * row through this, so its model, cost, context, effort and title read as the terminal UI's.
+ */
+internal fun statusOnly(
+    state: State,
+    event: Event,
+) {
+    when (event) {
+        is Event.TurnStarted -> started(state, event)
+        is Event.TurnDone -> state.status.busy = false
+        is Event.StateChanged, is Event.TitleSet -> onSessionState(state, event)
+        else -> measured(state, event)
+    }
+}
+
 /** What a turn reports about itself: its cost, its model, how full the context is, the files it changed. */
 private fun measured(
     state: State,
