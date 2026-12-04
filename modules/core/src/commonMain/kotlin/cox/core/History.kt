@@ -99,6 +99,10 @@ public class History {
                 open.clear()
             }
 
+            is Event.Checkpoint -> {
+                marks.checkpoint(event.turn, event.files.size)
+            }
+
             // The user's cut: the conversation stops before the turn. The rollout keeps every line, so the cut is
             // the fold's to replay.
             is Event.Rewound -> {
@@ -118,7 +122,7 @@ public class History {
         settle()
         turns = maxOf(turns, event.seq)
         turnStart = log.size
-        marks.start(event.seq, log.size)
+        marks.start(event.turn, event.seq, log.size)
     }
 
     private fun item(event: Event) {
@@ -244,37 +248,5 @@ public class History {
             events.forEach(history::apply)
             return history
         }
-    }
-}
-
-/** Where main turn [seq] starts: the index of its first message in the conversation. */
-internal data class TurnMark(
-    val seq: Int,
-    val index: Int,
-)
-
-/** The start of every main turn still in the conversation, oldest first. */
-internal class TurnMarks {
-    private val marks = ArrayList<TurnMark>()
-
-    val all: List<TurnMark> get() = marks.toList()
-
-    fun start(
-        seq: Int,
-        index: Int,
-    ) {
-        marks += TurnMark(seq, index)
-    }
-
-    /**
-     * Forgets the turns from [toTurn] on and returns where their messages begin; null when no such turn is left,
-     * as after a compaction that already took them.
-     */
-    fun cut(toTurn: Int): Int? {
-        val at = marks.indexOfFirst { it.seq >= toTurn }
-        if (at < 0) return null
-        val start = marks[at].index
-        marks.subList(at, marks.size).clear()
-        return start
     }
 }

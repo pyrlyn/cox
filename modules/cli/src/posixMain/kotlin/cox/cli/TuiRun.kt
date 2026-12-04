@@ -2,6 +2,7 @@ package cox.cli
 
 import cox.config.LoadedConfig
 import cox.core.Router
+import cox.core.turnMarks
 import cox.protocol.Event
 import cox.protocol.Level
 import cox.protocol.ProviderException
@@ -23,6 +24,7 @@ import cox.tui.CoxApp
 import cox.tui.LoopSettings
 import cox.tui.Msg
 import cox.tui.Replay
+import cox.tui.ResumedTurn
 import cox.tui.State
 import cox.tui.TERMINAL_COLUMNS
 import cox.tui.TuiLoop
@@ -96,7 +98,9 @@ private suspend fun session(
 ): Boolean {
     val session = opened.session
     val state = setup.state(opened)
-    if (start.resume != null) Replay.seed(state, session.history())
+    if (start.resume != null) {
+        Replay.seed(state, session.history(), session.turnMarks().map { ResumedTurn(it.seq, it.index, it.files) })
+    }
     val inbox = Channel<Msg>(Channel.UNLIMITED)
     var cleared = false
     coroutineScope {
