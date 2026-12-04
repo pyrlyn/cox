@@ -3,6 +3,7 @@ package cox.mcp
 import cox.jsonrpc.ChannelTransport
 import cox.jsonrpc.RpcError
 import cox.jsonrpc.RpcException
+import cox.jsonrpc.obj
 import cox.protocol.McpServerConfig
 import cox.protocol.Risk
 import cox.protocol.SessionId

@@ -2,6 +2,7 @@ package cox.mcp
 
 import cox.jsonrpc.ClosedException
 import cox.jsonrpc.RpcTransport
+import cox.jsonrpc.text
 import cox.protocol.ProviderException
 import cox.provider.Header
 import cox.provider.HttpCall

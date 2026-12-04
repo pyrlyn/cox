@@ -1,5 +1,7 @@
 package cox.mcp
 
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.McpServerConfig
 import cox.provider.HttpCall
 import kotlinx.serialization.json.JsonPrimitive

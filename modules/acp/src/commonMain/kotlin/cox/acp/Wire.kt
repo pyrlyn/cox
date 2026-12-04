@@ -78,18 +78,5 @@ internal fun textContent(text: String): JsonArray =
         ),
     )
 
-// Reads of one member of a peer's JSON. A member of the wrong type reads as absent: what a peer sends is untrusted,
-// and a malformed member must not end the session.
-
-/** The string member [key], or `null`. */
-internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-/** The object member [key], or `null`. */
-internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
-
-/** The array member [key], or an empty list. */
+/** The array member [key], or an empty list; like `:jsonrpc`'s readers, a member of the wrong type reads as absent. */
 internal fun JsonObject.list(key: String): List<JsonElement> = (this[key] as? JsonArray).orEmpty()
-
-/** The boolean member [key]; anything else is `false`. */
-internal fun JsonObject.flag(key: String): Boolean =
-    (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content == "true"

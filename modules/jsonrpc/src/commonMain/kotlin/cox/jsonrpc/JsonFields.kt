@@ -1,4 +1,4 @@
-package cox.mcp
+package cox.jsonrpc
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -8,11 +8,11 @@ import kotlinx.serialization.json.booleanOrNull
 // and a malformed member must not end the session.
 
 /** The string member [key], or `null`. */
-internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+public fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 /** The boolean member [key], or `null`. */
-internal fun JsonObject.flag(key: String): Boolean? =
+public fun JsonObject.flag(key: String): Boolean? =
     (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 
 /** The object member [key], or `null`. */
-internal fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject
+public fun JsonObject.obj(key: String): JsonObject? = this[key] as? JsonObject

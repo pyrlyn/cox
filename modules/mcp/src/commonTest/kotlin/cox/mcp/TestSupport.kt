@@ -2,6 +2,7 @@ package cox.mcp
 
 import cox.jsonrpc.Peer
 import cox.jsonrpc.RpcTransport
+import cox.jsonrpc.obj
 import cox.protocol.Archive
 import cox.protocol.ArchiveId
 import cox.protocol.ArchivePut

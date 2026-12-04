@@ -1,5 +1,6 @@
 package cox.mcp
 
+import cox.jsonrpc.flag
 import cox.protocol.Concurrency
 import cox.protocol.Risk
 import cox.protocol.Tool

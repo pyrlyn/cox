@@ -2,6 +2,8 @@ package cox.acp
 
 import cox.jsonrpc.ClosedException
 import cox.jsonrpc.RpcException
+import cox.jsonrpc.obj
+import cox.jsonrpc.text
 import cox.protocol.Decision
 import cox.protocol.ToolCall
 import kotlinx.serialization.json.JsonArray

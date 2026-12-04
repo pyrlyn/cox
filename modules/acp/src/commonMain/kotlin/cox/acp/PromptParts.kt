@@ -1,5 +1,6 @@
 package cox.acp
 
+import cox.jsonrpc.text
 import cox.protocol.Attachment
 import cox.protocol.Images
 import kotlinx.serialization.json.JsonElement

@@ -1,5 +1,6 @@
 package cox.acp
 
+import cox.jsonrpc.text
 import cox.protocol.Concurrency
 import cox.protocol.Risk
 import cox.protocol.Tool
