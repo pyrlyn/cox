@@ -30,3 +30,4 @@ pyrlyn-kit-loopback = { module = "pyrlyn.kit:loopback" }
 pyrlyn-kit-db-room = { module = "pyrlyn.kit:db-room" }
 pyrlyn-kit-db-sqldelight = { module = "pyrlyn.kit:db-sqldelight" }
 pyrlyn-kit-fs = { module = "pyrlyn.kit:fs" }
+pyrlyn-kit-process = { module = "pyrlyn.kit:process" }
