@@ -32,11 +32,11 @@ names are working names and may change in that milestone's design doc.
 | `:i18n` | - | Message catalogs (en, ru, uk) and locale negotiation | K11 |
 | `:render` | `:protocol`, `:sanitize`, `:syntax`, `:patch` | UI-neutral rendering model for markdown and diffs. `:syntax` because highlighting runs on its grammars and capture names, which `:render` colours (so its JVM tests colour scripted captures); `:patch` for the one line diff whose hunks a tool's diff, Review's diff and a hunk revert all cut | K6 |
 | `:patch` | `:protocol` | The V4A patch engine: parse and stage, no filesystem; and the line diff, its unified hunks and the unified diff every surface prints | K3 |
-| `:glob` | - | The glob pattern matcher. Below `:core` and `:search` because permission rules and the file search must read a pattern the same way and neither may depend on the other | K3 |
+| `:glob` | - | The glob pattern matcher and the UTF-8 order of strings. Below `:core`, `:search` and `:sandbox` because permission rules and the file search must read a pattern the same way and neither may depend on the other, and a listing, a walk and a picker sort in the one order | K3 |
 | `:search` | `:glob` | The grep and glob engine: ignore-aware walk, match and rank | K3 |
 | `:syntax` | - | tree-sitter outlines, the bash parser behind the risk classifier and the highlight queries (cinterop) | K3 |
-| `:sandbox` | `:protocol` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
-| `:sandbox-testkit` | `:protocol`, `:sandbox` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
+| `:sandbox` | `:protocol`, `:glob` | Seatbelt, bubblewrap, Landlock and seccomp, path confinement and process trees: the platform trust guards | K3 |
+| `:sandbox-testkit` | `:protocol`, `:sandbox`, `:glob` | An in-memory file tree with symbolic links, the confined file access over it and a scripted command runner: what the tests of every tool run against | K3 |
 | `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | The built-in tools and their `Tool` implementations | K3 |
 | `:provider` | `:protocol`, `:tokens`, `:models` | Shared HTTP and SSE client, credentials, retry and error mapping for every wire | K2 |
 | `:provider-anthropic` | `:protocol`, `:models`, `:provider` | The Anthropic Messages wire | K2 |
@@ -59,7 +59,7 @@ names are working names and may change in that milestone's design doc.
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
 | `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
-| `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
+| `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:patch`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:patch` for the unified diff an agent's whole-file edit becomes, `:tools` for splitting the editor's text into lines as every tool does | K5 |
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
@@ -85,7 +85,9 @@ names are working names and may change in that milestone's design doc.
   matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
   confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
   See [k3-tools.md](k3-tools.md). Since K6r `:patch` also holds the line diff and its unified hunks, and `:syntax` the
-  highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`.
+  highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`. Since K6p `:glob`
+  holds `Utf8Order`, the one UTF-8 string order the sandbox's listings, the search and the pickers sort by, and
+  `:search` the picker's rank and the `@` picker's workspace walk.
 - `:store` and `:store-testkit` (K4): the SQLite store (sessions and rollouts, the usage ledger, the tool-output
   archive, full-text search, checkpoint rows, memory entries, session locks, the change feed) and the scratch store
   the tests run against. See [k4-storage.md](k4-storage.md).
@@ -109,14 +111,14 @@ names are working names and may change in that milestone's design doc.
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
   [k6-tui.md](k6-tui.md#render-k6r).
-- `:tui` (K6t, K6c, K6m, K6o): terminal capabilities and escapes, the keymap and its files, slash commands, the
+- `:tui` (K6t, K6c, K6m, K6o, K6p): terminal capabilities and escapes, the keymap and its files, slash commands, the
   composer and vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]`
   settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
-  (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
-  it is not built yet. The `Ctrl+G` diff view and the rewind timeline since K6v, the approval and question modals
-  since K6m, and since K6o the agents, rollout and context overlays, the theme editor and the user's theme files.
-  Pickers come with the next slices. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
+  (POSIX). `cox` without `run` opens it on a session, and on Windows says it is not built yet; `cox sessions` shares
+  its tree prefix, so `:cli` depends on it from common code. The `Ctrl+G` diff view and the rewind timeline since
+  K6v, the approval and question modals since K6m, the agents, rollout and context overlays, the theme editor and the
+  user's theme files since K6o, the pickers ranked through `:search` since K6p. See
+  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c) and [k6-tui.md](k6-tui.md#pickers-k6p).
 
 Every other row is filled by its milestone.
 

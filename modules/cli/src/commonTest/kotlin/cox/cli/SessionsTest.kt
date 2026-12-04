@@ -11,6 +11,7 @@ import cox.protocol.UsageRow
 import cox.store.SessionInfo
 import cox.store.TreeRow
 import cox.store.testkit.withHome
+import cox.tui.treePrefix
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem

@@ -47,6 +47,21 @@ public class State(
     /** The `/` palette's names, the built-in commands first. */
     public var commands: List<String> = cox.protocol.COMMANDS.map { it.name }
 
+    /** Branches `Tab` offers after `git checkout` and the other subcommands that take one; the runtime lists them. */
+    public var gitBranches: List<String> = emptyList()
+
+    /** `/theme`'s rows in picker order: the names in [themes], then any `syntax: ` rows. */
+    public var themeRows: List<String> = emptyList()
+
+    /** The themes a name can apply or the editor open: the built-ins, then the user's theme files. */
+    public var themes: List<Pair<String, ThemeFile>> = emptyList()
+
+    /** Whether the theme in use is drawn for a dark background. */
+    public var dark: Boolean = true
+
+    /** What was drawn before `/theme` opened, which the picker's `Esc` puts back. */
+    internal var themePrev: ThemeLook? = null
+
     /** A first idle `Ctrl+C` arms; the second quits. */
     public var ctrlCArmed: Boolean = false
 
@@ -145,20 +160,14 @@ public class State(
     internal var thinkConsent: CallId? = null
     public var statusScript: StatusScript? = null
 
-    /** The other cox sessions on this machine, as the runtime last listed them; `/agents` lists them. */
-    public var presence: List<Presence> = emptyList()
-
-    /** The themes the editor can open by name: the built-ins and the user's theme files, as the runtime read them. */
-    public var themes: List<Pair<String, ThemeFile>> = emptyList()
-
-    /** Whether the theme in use is drawn for a dark background. */
-    public var dark: Boolean = true
-
     /** The turn chosen in the rewind timeline, waiting for the what-to-restore row. */
     public var rewindTo: Int? = null
 
     /** Approvals and questions behind the open one, oldest first: the slot shows one, each answer opens the next. */
     public val waiting: ArrayDeque<Modal> = ArrayDeque()
+
+    /** The other cox sessions on this machine, as the runtime last listed them; `/agents` lists them. */
+    public var presence: List<Presence> = emptyList()
 
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =

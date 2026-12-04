@@ -8,12 +8,14 @@ import cox.protocol.Level
 import cox.render.ThemeFileException
 import cox.render.saveThemeFile
 import cox.tui.Ask
+import cox.tui.Cmd
 import cox.tui.Msg
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
+import kotlinx.io.IOException
 import kotlinx.io.files.Path
 
 /**
@@ -58,15 +60,35 @@ internal class TuiFetch(
             } catch (e: ThemeFileException) {
                 return listOf(warn("theme \"${ask.stem}\" not saved: ${e.message}"))
             }
-        val persisted =
-            try {
-                setConfigValue(userConfigPath(home), "tui.theme", ask.stem)
-                null
-            } catch (e: ConfigException) {
-                warn("theme \"${ask.stem}\" saved but not selected for the next session: ${e.message}")
-            }
+        val unkept = configSet("tui.theme", ask.stem)
+        val persisted = unkept?.let { warn("theme \"${ask.stem}\" saved but not selected for the next session: $it") }
         return listOfNotNull(Msg.ThemeSaved(ask.stem, file), persisted)
     }
+
+    /** A `/theme` choice kept in the user's config; a failure is a warning, the choice stays drawn. */
+    fun persist(
+        cmd: Cmd.PersistConfig,
+        work: CoroutineScope,
+        inbox: SendChannel<Msg>,
+    ) {
+        work.launch(Dispatchers.IO) {
+            configSet(cmd.key, cmd.value)?.let { inbox.send(warn("could not keep ${cmd.key}: $it")) }
+        }
+    }
+
+    /** [key] set in the user's config as `cox config set` sets it; why it could not be, if it could not. */
+    private fun configSet(
+        key: String,
+        value: String,
+    ): String? =
+        try {
+            setConfigValue(userConfigPath(home), key, value)
+            null
+        } catch (e: ConfigException) {
+            e.message.orEmpty()
+        } catch (e: IOException) {
+            e.message.orEmpty()
+        }
 
     private fun warn(text: String): Msg = Msg.Session(Event.Notice(Level.WARN, text))
 }

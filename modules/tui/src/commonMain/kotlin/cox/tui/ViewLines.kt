@@ -38,8 +38,9 @@ public fun hintLine(
     width: Int,
 ): Line {
     val sep = " ${state.glyphs.sep} "
-    // `Ctrl+E` edits a theme only over the theme picker, which brings its own hint, so no other modal advertises it.
-    val rows = state.keymap.rows(state.context()).filter { it.second != THEME_EDIT }
+    // `Ctrl+E` edits a theme only over `/theme`, so no other modal advertises it.
+    val themes = themePickerOpen(state)
+    val rows = state.keymap.rows(state.context()).filter { themes || it.second != THEME_EDIT }
     val actions = rows.filterIndexed { i, row -> i == 0 || rows[i - 1].second != row.second }
     val text = StringBuilder()
     for ((n, row) in actions.take(HINTS_SHOWN).withIndex()) {

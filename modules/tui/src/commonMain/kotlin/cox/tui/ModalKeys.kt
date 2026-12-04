@@ -40,12 +40,12 @@ private fun pickerKey(
     picker: Picker,
     key: Key,
 ): List<Cmd> {
-    when (val pick = picker.key(key)) {
-        Pick.Open -> state.modal = Modal.Choose(picker)
-        Pick.Closed -> closed(state, picker, key)
-        is Pick.Chosen -> return chosen(state, picker.kind, pick.row)
+    if (picker.kind == PickerKind.Themes) return themeKey(state, picker, key)
+    return when (val pick = picker.key(key)) {
+        Pick.Open -> emptyList<Cmd>().also { state.modal = Modal.Choose(picker) }
+        Pick.Closed -> emptyList<Cmd>().also { closed(state, picker, key) }
+        is Pick.Chosen -> chosen(state, picker.kind, pick.row)
     }
-    return emptyList()
 }
 
 /**
@@ -59,7 +59,7 @@ private fun closed(
 ) {
     val sigilPicker = picker.kind == PickerKind.Files || picker.kind == PickerKind.Commands
     when {
-        key.code == KeyCode.Named.Backspace -> {
+        key.code == KeyCode.Named.Backspace && picker.kind != PickerKind.Shell -> {
             state.composer.key(key, state.status.busy)
         }
 
@@ -94,6 +94,13 @@ private fun chosen(
         PickerKind.Rewind, PickerKind.RewindWhat -> {
             return rewindChosen(state, kind, row)
         }
+
+        PickerKind.Shell -> {
+            completeShell(state, row)
+        }
+
+        // The theme picker answers its own keys (themeKey) and never gets here.
+        PickerKind.Themes -> {}
     }
     return emptyList()
 }

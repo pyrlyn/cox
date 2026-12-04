@@ -20,6 +20,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":protocol"))
+            // A listing is sorted in UTF-8 order, the order the glob matcher's ranges already use.
+            implementation(project(":glob"))
             implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
