@@ -16,8 +16,9 @@ kotlin {
             api(project(":jsonrpc"))
             // Every string an agent or a task label writes passes the shared guard before a client shows it.
             implementation(project(":sanitize"))
-            // An agent's whole-file edit becomes the same unified diff cox's own edits carry; the editor's text is
-            // split into lines the way every cox tool splits it.
+            // An agent's whole-file edit becomes the same unified diff cox's own edits carry.
+            implementation(project(":patch"))
+            // The editor's text is split into lines the way every cox tool splits it.
             implementation(project(":tools"))
             implementation(libs.kotlinx.io.core)
         }
