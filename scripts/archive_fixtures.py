@@ -167,6 +167,10 @@ TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("fixtures/v4a"), Path("fixtures/v4a")),
     (Path("fixtures/outline"), Path("fixtures/outline")),
     (Path("crates/cox/tests/cmd"), Path("fixtures/cmd")),
+    # The terminal UI's insta snapshots, every screen state the archive drew: K6 holds `:tui` to each of them.
+    (Path("crates/cox-tui/src/snapshots"), Path("fixtures/tui/unit")),
+    (Path("crates/cox-tui/tests/it/snapshots"), Path("fixtures/tui/it")),
+    (Path("crates/cox-tui/tests/snapshots"), Path("fixtures/tui/screens")),
 )
 
 # How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.

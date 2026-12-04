@@ -1,0 +1,12 @@
+---
+source: crates/cox-tui/src/view.rs
+expression: buffer_to_string(&buf)
+---
+
+
+
+
+ ⏸ first message
+ ⏸ second message
+> Esc interrupt · Ctrl+B background · Ct
+- · ctx ▱▱▱▱▱ 0% · $0.00/5 · [default] ·

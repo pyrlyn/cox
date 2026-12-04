@@ -1,0 +1,23 @@
+---
+source: crates/cox-tui/tests/screenshots.rs
+expression: "shot(\"todo_panel\", &mut state)"
+---
+› plan the ledger work
+⚙ todo 3 items · 12ms
+│ ✓ 93B 12ms
+Three steps; starting the second.
+
+
+
+
+
+
+
+
+
+ todo
+ [x] read the cost ledger
+ [~] add the cache-write column
+ [ ] snapshot the status line
+> Enter send · Shift+Tab mode cycle · @ file · / command · ? help
+sonnet-5 · ctx ▱▱▱▱▱ 0% · $0.00/5 · workspace-write · ⎇ main +12 −3 · [default]

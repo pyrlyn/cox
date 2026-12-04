@@ -1,0 +1,20 @@
+---
+source: crates/cox-tui/tests/screenshots.rs
+expression: "shot(\"approval_modal\", &mut state)"
+---
+› run the tests
+
+
+
+
+
+
+
+
+
+
+ approve bash cargo test --workspace?
+ exec risk needs approval
+ [y]es  [s]ession  [n]o  [e]dit
+> Enter choose · Esc close · Up previous · Down next
+sonnet-5 · ctx ▱▱▱▱▱ 0% · $0.00/5 · ⎇ main +12 −3 · [default] · working
