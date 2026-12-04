@@ -1,0 +1,20 @@
+{
+  "turn": [
+    {
+      "text": "two unknown writes",
+      "tool_calls": [
+        {
+          "name": "unknown",
+          "input": {}
+        },
+        {
+          "name": "unknown",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "done"
+    }
+  ]
+}
