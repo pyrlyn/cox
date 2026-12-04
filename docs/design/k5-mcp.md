@@ -123,7 +123,8 @@ in-memory peers instead of rmcp handlers, and wiremock is a scripted `HttpTransp
 | `tests/server.rs`: `server_lists_tools_and_runs_a_gated_call_over_a_duplex` | `ServerTest` |
 | (new) | `:jsonrpc`'s `LineTransportTest` (stray lines, split reads) and `PeerTest`, `ChildServerTest.aChildServerRoundTripsOverItsPipes`, `ElicitTest.anElicitResultIsWrittenAsTheSpecSpellsIt` |
 
-Counts: 51 tests on `jvm`, 55 on `macosArm64` (the stdio framing test moved to `:jsonrpc`) (the loopback, child and keyring tests are native), with `ServeContractTest` (#98).
+Counts: 51 tests on `jvm`, 55 on `macosArm64` (the loopback, child and keyring tests are native), with `ServeContractTest` (#98); the stdio
+framing test moved to `:jsonrpc`.
 
 ## Wired in K5w
 
