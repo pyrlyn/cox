@@ -29,6 +29,11 @@ private object StdConsole : Console {
     override fun err(line: String) {
         fputs(line + "\n", stderr)
     }
+
+    // Kotlin's print writes straight to the descriptor, so a prompt shows before the line that answers it is read.
+    override fun write(text: String) {
+        print(text)
+    }
 }
 
 // A blocked read cannot be cancelled, so stdin is read on a thread of its own that nothing waits for: the process
@@ -54,6 +59,7 @@ public fun main(arguments: Array<String>) {
                     platformKeyring(environment),
                     opener = BrowserOpener(environment::get),
                     targets = ProcessRunner,
+                    keyboard = SystemKeyboard,
                 ),
         )
     exitProcess(runBlocking { runCli(arguments.toList(), host) })

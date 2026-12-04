@@ -81,10 +81,7 @@ internal suspend fun runHeadless(
     place: RunPlace,
 ): Int {
     val console = place.host.console
-    // Where a detached `bash` keeps running; it ends with the run.
-    val context = currentCoroutineContext()
-    val detached = CoroutineScope(context + SupervisorJob(context[Job]))
-    return try {
+    return guarded(console) { detached ->
         // Both are refused before a session opens, so a mistyped line costs nothing.
         val prompt = prompt(matches, place.host) ?: throw Refused(NO_LISTING)
         val asked = Asked(prompt, format(matches), answerSchema(matches, place.cwd))
@@ -99,16 +96,6 @@ internal suspend fun runHeadless(
             }
         print(outcome, asked.format, console)
         outcome.exitCode()
-    } catch (e: Refused) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: SessionException) {
-        fail(e.error.message, console)
-    } catch (e: ProviderException) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: StoreException) {
-        fail(e.message.orEmpty(), console)
-    } finally {
-        detached.cancel()
     }
 }
 

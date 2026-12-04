@@ -25,6 +25,8 @@ public data class TuiSettings(
     val git: Boolean = true,
     val motion: String = "full",
     val caps: Map<String, Boolean> = emptyMap(),
+    /** `tui.screen_reader`: the plain surface runs instead of this UI. */
+    val screenReader: Boolean = false,
 ) {
     /**
      * [state] dressed as these settings say, reading the terminal's environment through [env]; [backgroundDark] is
@@ -67,6 +69,7 @@ public data class TuiSettings(
                 git = table.flag("git") ?: d.git,
                 motion = table.text("motion") ?: d.motion,
                 caps = table.map("caps") { (it as? JsonPrimitive)?.booleanOrNull },
+                screenReader = table.flag("screen_reader") ?: d.screenReader,
             )
         }
 

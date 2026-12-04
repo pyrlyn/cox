@@ -23,7 +23,7 @@ class TuiSettingsTest {
             Json.parseToJsonElement(
                 """{"vim":true,"theme":"light","show_thinking":"full","mouse":"yes","glyphs":"ascii",""" +
                     """"color":"256","git":false,"motion":"reduced","caps":{"osc8":true,"bad":1},""" +
-                    """"icons":{"branch":"b","n":2}}""",
+                    """"icons":{"branch":"b","n":2},"screen_reader":true}""",
             )
         val settings = TuiSettings.of(tui)
         assertEquals(
@@ -38,6 +38,7 @@ class TuiSettingsTest {
                 git = false,
                 motion = "reduced",
                 caps = mapOf("osc8" to true),
+                screenReader = true,
             ),
             settings,
         )

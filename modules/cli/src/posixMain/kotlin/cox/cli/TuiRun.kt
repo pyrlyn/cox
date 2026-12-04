@@ -56,12 +56,8 @@ internal suspend fun runTui(
     loaded: LoadedConfig,
     place: RunPlace,
     terminal: Terminal,
-): Int {
-    val console = place.host.console
-    val context = currentCoroutineContext()
-    // Where a detached `bash` keeps running; it ends with the UI.
-    val detached = CoroutineScope(context + SupervisorJob(context[Job]))
-    return try {
+): Int =
+    guarded(place.host.console) { detached ->
         val setup = TuiSetup(TuiSettings.of(loaded.tree["tui"]), place, loaded, terminal)
         var next: TuiStart? = start
         while (next != null) {
@@ -75,18 +71,7 @@ internal suspend fun runTui(
             next = if (cleared) TuiStart(null, null) else null
         }
         EXIT_OK
-    } catch (e: Refused) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: SessionException) {
-        fail(e.error.message, console)
-    } catch (e: ProviderException) {
-        fail(e.message.orEmpty(), console)
-    } catch (e: StoreException) {
-        fail(e.message.orEmpty(), console)
-    } finally {
-        detached.cancel()
     }
-}
 
 /** One session in the loop; `true` when it ended with `/clear`. */
 private suspend fun session(

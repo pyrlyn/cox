@@ -26,6 +26,8 @@ internal class Devices(
     val serve: suspend (ToolServer) -> Unit = { it.serveStdio() },
     /** Starts `--on`'s launcher; the binary's starts the real ssh, docker, limactl or colima. */
     val targets: TargetRunner = NO_TARGETS,
+    /** The terminal the plain surface reads; a test's is a pipe unless it scripts one. */
+    val keyboard: Keyboard = Keyboard.PIPE,
 )
 
 /** cox as an MCP client and server names itself with the build's version. */
