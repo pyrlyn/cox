@@ -1,0 +1,103 @@
+package cox.tui
+
+import cox.protocol.Level
+import cox.protocol.Submission
+import cox.protocol.formatUsd
+
+/** What a slash command or a `!` line does. */
+internal fun act(
+    state: State,
+    action: CommandAction,
+): List<Cmd> =
+    when (action) {
+        is CommandAction.Submit -> submitted(state, action.submission)
+
+        is CommandAction.Screen -> screen(state, action)
+
+        is CommandAction.Notice -> said(state, Level.WARN, action.text)
+
+        is CommandAction.Mode -> setMode(state, action.mode)
+
+        is CommandAction.Shell -> shell(state, action)
+
+        is CommandAction.LoopStart -> loopStart(state, action)
+
+        is CommandAction.Fork, is CommandAction.Handoff -> leave(state, action)
+
+        // Themes are the theme slice's, `/refine` is K8's and plugins are K7's: each says so rather than vanish.
+        is CommandAction.Theme -> said(state, Level.WARN, "theme: the picker is not built yet")
+
+        is CommandAction.Refine -> said(state, Level.WARN, "refine: not built yet")
+
+        is CommandAction.PluginNew, is CommandAction.PluginList, is CommandAction.PluginUpdate,
+        is CommandAction.PluginRemove,
+        -> said(state, Level.WARN, "plugins are not built yet")
+    }
+
+/** `/clear` leaves for a fresh session, taking neither the queue nor an old loop's prompt with it. */
+private fun submitted(
+    state: State,
+    submission: Submission,
+): List<Cmd> {
+    if (submission is Submission.SetEffort) state.status.effort = submission.effort
+    val clear = submission is Submission.Command && submission.command.name == "clear"
+    if (clear) {
+        state.queue.clear()
+        state.activeLoop = null
+    }
+    return listOf(if (clear) Cmd.Clear else Cmd.Submit(submission))
+}
+
+/** The core refuses a `!` mid-turn anyway; saying so here keeps the card from latching onto the turn's next call. */
+private fun shell(
+    state: State,
+    action: CommandAction.Shell,
+): List<Cmd> {
+    if (state.status.busy) return said(state, Level.WARN, "a turn is running; `!` waits until it ends")
+    state.shell = action.command
+    return listOf(Cmd.Submit(Submission.UserShell(action.command, action.share)))
+}
+
+/** The interval is whole seconds, so ticks lose nothing; no `--budget` means the session cap. */
+private fun loopStart(
+    state: State,
+    action: CommandAction.LoopStart,
+): List<Cmd> {
+    val seconds = action.interval.inWholeSeconds
+    val ticks = (seconds * TICKS_PER_SECOND).coerceAtLeast(1)
+    val budget = action.budgetUsd ?: state.status.budgetCapUsd
+    state.activeLoop = Loop(action.prompt, ticks, state.tick + ticks, budget, state.status.costUsd)
+    return said(state, Level.INFO, "loop started: every ${seconds}s, budget \$${formatUsd(budget)}")
+}
+
+/** A running turn would be cut mid-write, so `/fork` and `/handoff` wait for it. */
+private fun leave(
+    state: State,
+    action: CommandAction,
+): List<Cmd> {
+    val fork = action as? CommandAction.Fork
+    val turn = fork?.turn
+    return when {
+        state.status.busy -> {
+            said(state, Level.WARN, "interrupt the turn first")
+        }
+
+        turn != null && state.turns.none { it.seq == turn } -> {
+            said(state, Level.WARN, "fork: no turn T$turn; /rewind lists them")
+        }
+
+        else -> {
+            state.queue.clear()
+            listOf(if (fork != null) Cmd.Fork(turn) else Cmd.Handoff((action as CommandAction.Handoff).objective))
+        }
+    }
+}
+
+internal fun said(
+    state: State,
+    level: Level,
+    text: String,
+): List<Cmd> {
+    notice(state, level, text)
+    return emptyList()
+}

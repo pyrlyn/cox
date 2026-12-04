@@ -1,5 +1,7 @@
 package cox.tui
 
+import cox.protocol.PermissionMode
+import cox.protocol.SandboxMode
 import tessera.terminal.FocusEvent
 import tessera.terminal.KeyCode
 import tessera.terminal.KeyEvent
@@ -10,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** What the loop hands the app, and the placeholder view it runs until the UI state lands. */
+/** What the loop hands the app, and the app it runs. */
 class TuiLoopInputTest {
     private val settings = LoopSettings(Caps(), mouse = false)
 
@@ -40,11 +42,14 @@ class TuiLoopInputTest {
         assertEquals(1, app.inputs.count { it is LoopInput.Press })
     }
 
+    /** The real app on the loop: the empty composer's hints draw, and a second `Ctrl+C` quits and restores. */
     @Test
-    fun thePlaceholderDrawsItsLineAndQuitsOnCtrlC() {
-        val terminal = runLoop(settings, PlaceholderApp(), listOf(press("q"), ctrlC))
-        assertTrue("the terminal UI is being rebuilt" in terminal.output, terminal.output)
+    fun theAppDrawsItsHintsAndQuitsOnASecondCtrlC() {
+        val state = State(PermissionMode.DEFAULT, SandboxMode.WORKSPACE_WRITE, TERMINAL_COLUMNS)
+        val sent = mutableListOf<Cmd>()
+        val terminal = runLoop(settings, CoxApp(state) { sent += it }, listOf(ctrlC, ctrlC))
+        assertTrue("Enter send" in terminal.output, terminal.output)
         assertFalse(terminal.started)
-        assertEquals(emptyList(), PlaceholderApp<String>().update(LoopInput.Press(Key.char("q"))))
+        assertEquals(emptyList(), sent)
     }
 }

@@ -11,8 +11,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":protocol"))
-            // Model and tool text reaches the terminal only through the trust guard.
-            implementation(project(":sanitize"))
+            // Cells draw through the shared renderer, so the TUI and a later desktop surface show the same lines.
+            api(project(":render"))
+            // Model and tool text reaches the terminal only through the trust guard; its column measure is in the
+            // state's API.
+            api(project(":sanitize"))
         }
         named("posixMain") {
             dependencies {
@@ -24,6 +27,8 @@ kotlin {
         commonTest {
             // The archive's 107 screen snapshots: the ledger places every one of them.
             kotlin.srcDir(embeddedFixtures("fixtures/tui", "cox.tui", "TuiFixtures"))
+            // The archive's golden event stream, which its cell snapshots replay.
+            kotlin.srcDir(embeddedFixtures("fixtures/tui-events", "cox.tui", "TuiEventFixtures"))
         }
     }
 }

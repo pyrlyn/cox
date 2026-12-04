@@ -9,10 +9,10 @@ grows with each pull request of the milestone.
 
 | Slice | What | Pull request |
 |---|---|---|
-| K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | this pull request |
-| K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | |
-| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | branch `k6t-terminal-cox-k6t` ([below](#terminal-layer-k6t)) |
-| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | |
+| K6a | tessera from its pin, the archive's 107 screen snapshots as fixtures, this design | [#143](https://github.com/pyrlyn/cox/pull/143) |
+| K6r | `:render`: themes, glyphs, colour depth, the styled document, markdown, highlighting, the diff model and its lines | [#144](https://github.com/pyrlyn/cox/pull/144) |
+| K6t | The inline viewport and the kitty keyboard protocol in tessera; the `:tui` terminal layer on them: the loop, terminal capabilities and escapes, keymap, slash commands, composer and vim, the screen ledger | [#145](https://github.com/pyrlyn/cox/pull/145) |
+| K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
 | K6x | All of the above in one tree and the exit check | |
 
@@ -65,8 +65,7 @@ tessera has no `mingwX64` target ([dependencies.md](dependencies.md)), and no JV
 - `:tui` keeps the convention's targets, but only `posixMain` depends on tessera. Everything that does not draw
   (the state, the update function, the keymap, the commands) is common code with JVM tests; the view and the
   terminal loop are POSIX code with native tests.
-- On Windows `cox` without a prompt says that the terminal UI is not built for Windows yet, as it does today on
-  every target.
+- On Windows `cox` without a prompt says that the terminal UI is not built yet and points at `cox run -p`.
 
 ## Modules
 
@@ -132,12 +131,12 @@ POSIX code, tested natively against `HeadlessTerminal`:
 - `TuiLoop`: the inline region of `min(15, height - 2)` rows, a 20 ms poll, a channel of outside messages drained
   on every pass, the 100 ms tick, mouse capture only with `tui.mouse`, bracketed paste, focus reports and the kitty
   flags only where the capabilities say so, and the terminal put back (progress cleared, pointer reset, flags
-  popped) however the loop ends. `PlaceholderApp` is the view until K6c.
+  popped) however the loop ends. K6t drew a placeholder; K6c replaced it with the view.
 - `CapsProbe`, the tessera key mapping and the reader of `keybindings.toml`.
 - `BufferSnapshots`: the archive's two snapshot forms (`buffer_to_string` and ratatui's `Buffer` debug form)
   written from a tessera buffer. The test draws the archive's `ctx_share_dark` cells and gets the snapshot's bytes.
 - The ledger: `ScreenLedger` in the tests lists all 107 snapshots, 27 deferred to K7, K8 and K10 with their reason
-  and 80 not drawn yet; `ScreenLedgerTest` fails on a snapshot the ledger does not place or names twice.
+  and, after K6t, 80 not drawn yet; `ScreenLedgerTest` fails on a snapshot the ledger does not place or names twice.
 
 ### Differences from the archive
 
@@ -156,10 +155,96 @@ POSIX code, tested natively against `HeadlessTerminal`:
 ### Left for later slices
 
 - K6c: the state and its update function, the view, `cox` without a prompt opening the loop with the config's
-  `tui.mouse`, `tui.vim` and `[tui.caps]`, the keybinding files read from the home directory, OSC 8 around the
-  links of a frame, and the `doctor` rows for the capabilities and keymap conflicts.
+  `tui.mouse`, `tui.vim` and `[tui.caps]`, the keybinding files read from the home directory (done in K6c, below),
+  OSC 8 around the links of a frame, and the `doctor` rows for the capabilities and keymap conflicts (still open).
 - Drawing the 80 snapshots marked not drawn yet, slice by slice, until K6x removes that state.
 - A wake-up from another thread in tessera, which would let the loop block instead of polling.
+
+## State, cells and frame (K6c)
+
+### tessera
+
+tessera is pinned at 20122b2 of its `cox-k6` branch, which adds the card and panel widgets. The view draws through
+them: `railCard` for the tool cards, `statusLine` for the status row (fitted by cell width), `banner` for the
+security banner, `checklist` for the todo panel. The other cells are `:render` lines laid out on tessera's buffer.
+No tessera change was made in this slice.
+
+### Ported
+
+Common code, tested on the JVM and natively:
+
+- `State` and its fold of the session's events (`EventFold` and the files beside it: turns, items, tools, tasks,
+  session events), the cells (`Cell`, `CellLines`, `ToolCard`), the running cell's ticks, the queue of messages typed
+  while a turn runs, `Replay.seed` for `--resume` and `--continue`.
+- `Update`: messages (keys, pastes, ticks, resizes, focus, the wheel, session events, git status, the diff, the
+  status command's output) in, `Cmd`s out (submit, quit, clear, fork, handoff, copy, fetch, progress,
+  notifications), so nothing in the state does I/O; key actions, the modal keys, `Ctrl+C` that
+  interrupts a running turn and quits an idle one on the second press.
+- The status line: its segments (model, mode, sandbox, context share, cost, git branch and counts, tasks, the
+  scripted row), their priority, and `StatusSegment.fit` by cell width.
+- The minimal modal, picker and act screens the frames need (approval, question, files, commands, history,
+  sessions), their key handling and their lines; the full ones are later slices.
+- `TuiSettings`: `[tui]` read into the state (`vim`, `theme`, `show_thinking`, `mouse`, `glyphs`, `icons`, `color`,
+  `git`, `motion`, `caps`) through `:render`'s resolvers; what cannot be used is a notice.
+
+POSIX code, tested natively:
+
+- `View`, `Widgets` and `Paint`: the frame (cells above, the running cell, the composer, the status row) on tessera,
+  with the theme, glyphs and colour depth from `:render`. `CoxApp` connects the state to `TuiLoop`.
+- In `:cli` (POSIX): `cox` and `cox <prompt>` open the UI on a session opened as `cox run` opens one, with
+  `--resume` and `--continue`. The session's events, `git status` every 2 s (`tui.git`) and `git diff` for `Ctrl+G`
+  reach the state through the loop's channel, and the state's commands run off the loop thread, so session I/O
+  stays outside the state. `/clear` closes the session and opens a fresh one; the keybinding files are read from
+  the cox home and the user's home and fail open. Without a terminal on stdin and stdout, and on Windows, `cox`
+  points at `cox run -p`.
+
+### The ledger after K6c
+
+| State | Snapshots |
+|---|---|
+| Drawn, same text | 28 |
+| Corrected (below) | 22 |
+| Deferred to K7, K8, K10 | 27 |
+| Not drawn yet (modal, picker and overlay slices) | 30 |
+
+The cell snapshots are drawn from the archive's own event stream: `mise run fixtures:import` copies it into
+`fixtures/tui-events`, and the tests fold it into the state before drawing.
+
+Decided by Ivan on 2026-12-04: the archive's status line fitted its segments by counting bytes, not cells, so with
+multi-byte characters in the row it dropped segments that fit. K6c fits by cells and does not repeat that bug. The
+ledger has a third placed state, `Corrected(test, reason)`, with the reason "the archive counted bytes, not cells;
+decided by Ivan on 2026-12-04": the test asserts cox's own output and that it differs from the fixture only in the
+status segments the bug dropped. The fixtures are not edited. `ScreenLedgerTest` counts a corrected snapshot as
+placed. All 22 corrected snapshots differ only in the status row.
+
+### Differences from the archive
+
+- The status line fits by cells (above). `status_narrow_60` is exact anyway, since only the pinned segments are
+  left either way.
+- A status row wider than the terminal is cut without an ellipsis, as the terminal cut the archive's.
+- The widget theme's `muted` style is the dim modifier only, as the archive dimmed, not a grey colour.
+- Hint and help widths count columns, not bytes.
+- A card wraps its body lines under the rail.
+- No OSC 8 around links yet; the archive's `osc8` test is not ported.
+- Highlighting is tree-sitter through an injected highlighter (see Highlighting above).
+- The picker is a substring filter without nucleo's ranking, so the `@` mention and slash palette frames are not
+  drawn yet.
+- The context overlay is blank; the mouse only scrolls; there are no plugin or voice segments (K7, K10).
+- `Replay.seed` keeps no turn marks, so a resumed session cannot rewind to a turn from before it was resumed.
+- Only the built-in themes are read; theme files in `~/.cox/themes` come with the theme picker slice.
+- The background is not queried with OSC 11; `tui.theme = "auto"` takes it as dark.
+- The `status_line` command is not run; its row stays blank, as a command that printed nothing.
+- Fork and handoff show a notice that points at `cox run --resume`; child sessions come with K8.
+
+### Left for later slices
+
+- The modal, picker and overlay slices: the 30 snapshots not drawn yet (approval and question modals with their
+  diffs, the file, command, session and theme pickers with ranking, the diff view, rewind, the agents and context
+  overlays, the theme editor) and user theme files.
+- OSC 8 links, the OSC 11 background query, the `status_line` command, the `doctor` rows for capabilities and keymap
+  conflicts, and fork and handoff into child sessions.
+- tessera changes worth proposing: a separator style or an ellipsis parameter for `statusLine`, a muted style for
+  the spaces after a `railCard` rail, and a wake-up from another thread for `poll()`.
 
 ## Highlighting
 

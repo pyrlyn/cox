@@ -8,6 +8,9 @@ import kotlin.test.assertTrue
 class ScreenLedgerTest {
     private val fixtures = TuiFixtures.files.keys
 
+    private fun placements() =
+        with(ScreenLedger) { listOf(drawn.keys, corrected.keys, deferred.keys, notDrawnYet).flatten() }
+
     @Test
     fun everySnapshotIsPlaced() {
         assertEquals(emptyList(), fixtures.filter { ScreenLedger.entry(it) == null }.sorted())
@@ -15,14 +18,13 @@ class ScreenLedgerTest {
 
     @Test
     fun theLedgerNamesOnlySnapshotsThatExist() {
-        val named = ScreenLedger.drawn.keys + ScreenLedger.deferred.keys + ScreenLedger.notDrawnYet
+        val named = placements().toSet()
         assertEquals(emptyList(), (named - fixtures).sorted())
     }
 
     @Test
     fun aSnapshotIsPlacedOnce() {
-        val placements =
-            listOf(ScreenLedger.drawn.keys, ScreenLedger.deferred.keys, ScreenLedger.notDrawnYet).flatten()
+        val placements = placements()
         assertEquals(placements.size, placements.toSet().size)
     }
 
@@ -34,6 +36,15 @@ class ScreenLedgerTest {
                 .eachCount()
         assertEquals(mapOf("K7" to 17, "K8" to 9, "K10" to 1), byMilestone)
         assertEquals(107, fixtures.size)
+    }
+
+    /** A corrected snapshot counts as placed, and each says why it differs. */
+    @Test
+    fun theSlicesPlaceTheirScreens() {
+        assertEquals(28, ScreenLedger.drawn.size)
+        assertEquals(22, ScreenLedger.corrected.size)
+        assertEquals(30, ScreenLedger.notDrawnYet.size)
+        assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
     }
 
     @Test

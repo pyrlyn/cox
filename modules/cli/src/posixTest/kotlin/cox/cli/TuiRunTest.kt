@@ -1,0 +1,159 @@
+package cox.cli
+
+import cox.config.loadConfigFiles
+import cox.config.userConfigPath
+import cox.store.testkit.withHome
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
+import tessera.core.Size
+import tessera.terminal.Capabilities
+import tessera.terminal.CursorPositionEvent
+import tessera.terminal.Event
+import tessera.terminal.HeadlessTerminal
+import tessera.terminal.KeyCode
+import tessera.terminal.KeyEvent
+import tessera.terminal.Terminal
+import tessera.terminal.TerminalOptions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+
+private const val HELLO = """
+[[turn]]
+text = "hello again"
+"""
+
+private val ctrlC: Event = KeyEvent(KeyCode.Char, "c", ctrl = true)
+
+private fun keys(text: String): List<Event> = text.map { KeyEvent(KeyCode.Char, it.toString()) }
+
+/**
+ * A headless terminal driven by what the UI draws: every cursor query is answered, and once [trigger] has been drawn
+ * and the turn has had a second to end, [then] is typed; after that `Ctrl+C` is pressed until the UI quits. A run
+ * that never gets there ends after a deadline, so a broken UI fails the test instead of hanging it.
+ */
+private class DrivenTerminal(
+    private val trigger: String,
+    private val then: List<Event>,
+) : Terminal {
+    private val inner = HeadlessTerminal(quitWhenIdle = false)
+    private val started = TimeSource.Monotonic.markNow()
+    private var answered = 0
+    private var seen: TimeSource.Monotonic.ValueTimeMark? = null
+    private var typed = false
+    private var lastPress = started
+
+    var starts = 0
+        private set
+
+    val output: String get() = inner.output
+
+    override val capabilities: Capabilities get() = inner.capabilities
+
+    override val terminationRequested: Boolean get() = started.elapsedNow() > DEADLINE
+
+    override fun size(): Size = inner.size()
+
+    override fun start(options: TerminalOptions) {
+        starts++
+        inner.start(options)
+    }
+
+    override fun stop() = inner.stop()
+
+    override fun write(text: String) = inner.write(text)
+
+    override fun flush() = inner.flush()
+
+    override fun suspendProcess() = inner.suspendProcess()
+
+    override fun poll(timeoutMillis: Int): Event? {
+        val queries = output.split(CURSOR_QUERY).size - 1
+        if (queries > answered) {
+            answered = queries
+            inner.send(CursorPositionEvent(0, 0))
+        }
+        if (seen == null && trigger in output) seen = TimeSource.Monotonic.markNow()
+        val settled = seen?.let { it.elapsedNow() > SETTLE } ?: false
+        if (settled && !typed) {
+            typed = true
+            then.forEach { inner.send(it) }
+        }
+        return inner.poll(timeoutMillis) ?: pressCtrlC(settled && typed)
+    }
+
+    private fun pressCtrlC(ready: Boolean): Event? {
+        if (!ready || lastPress.elapsedNow() < PRESS_GAP) return null
+        lastPress = TimeSource.Monotonic.markNow()
+        return ctrlC
+    }
+
+    private companion object {
+        const val CURSOR_QUERY = "\u001b[6n"
+        val DEADLINE = 30.seconds
+        val SETTLE = 1.seconds
+        val PRESS_GAP = 0.2.seconds
+    }
+}
+
+/** `cox` on a terminal: the UI on a scripted session in a scratch home, driven through a headless terminal. */
+class TuiRunTest {
+    private fun Scratch.run(
+        prompt: String?,
+        terminal: DrivenTerminal,
+    ): Pair<Int, RecordingConsole> {
+        write(Path(cwd, "scenario.toml"), HELLO)
+        // No git in a test: the status line's poll would run the developer's git in the scratch folder.
+        write(userConfigPath(home), "[tui]\ngit = false\n")
+        val environment =
+            mapOf(
+                "COX_HOME" to home.toString(),
+                "HOME" to home.toString(),
+                "COX_PROVIDER" to "scripted",
+                "COX_SCENARIO" to "scenario.toml",
+                "TERM" to "xterm-256color",
+            )
+        val console = RecordingConsole()
+        val loaded = loadConfigFiles(cwd, home, environment)
+        val place = RunPlace(cwd, home, Host(console, environment, cwd))
+        return runBlocking { runTui(TuiStart(prompt, null), loaded, place, terminal) } to console
+    }
+
+    @Test
+    fun theFirstPromptRunsAsATurnAndCtrlCQuits() =
+        withHome { root ->
+            val terminal = DrivenTerminal("hello again", emptyList())
+            val (exit, console) = Scratch(root).run("hi", terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertTrue("hello again" in terminal.output, terminal.output)
+            // The probe, then the loop.
+            assertEquals(2, terminal.starts)
+        }
+
+    /** `/clear` closes the session and the UI starts again on a fresh one. */
+    @Test
+    fun clearOpensAFreshSession() =
+        withHome { root ->
+            val clear = keys("/") + KeyEvent(KeyCode.Escape) + keys("clear") + KeyEvent(KeyCode.Enter)
+            val terminal = DrivenTerminal("hello again", clear)
+            val (exit, console) = Scratch(root).run("hi", terminal)
+            assertEquals(EXIT_OK, exit, console.err.toString())
+            assertEquals(3, terminal.starts, terminal.output)
+        }
+
+    /** The keymap's files come from the homes the line names; a binding cox does not know is a notice, not an error. */
+    @Test
+    fun theKeybindingFilesAreReadFromTheHomes() =
+        withHome { root ->
+            val scratch = Scratch(root)
+            scratch.write(Path(scratch.home, "keybindings.toml"), "[keys]\nnot_an_action = \"ctrl+q\"\n")
+            val claude = """{"bindings":[{"context":"Chat","bindings":{"ctrl+s":"chat:nothing"}}]}"""
+            scratch.write(Path(scratch.home, ".claude", "keybindings.json"), claude)
+            val (_, said) = loadKeymap(scratch.home, scratch.home.toString())
+            assertTrue(said.any { "not_an_action" in it }, "$said")
+            val (_, none) = loadKeymap(Path(root, "nowhere"), null)
+            assertEquals(emptyList(), none)
+        }
+}
