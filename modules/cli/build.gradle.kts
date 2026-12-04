@@ -1,7 +1,7 @@
 // The `cox` executable: the command surface and nothing else.
 import cox.buildlogic.GenerateBuildInfo
-import cox.buildlogic.embeddedFixtures
 import cox.buildlogic.SmokeTest
+import cox.buildlogic.embeddedFixtures
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.konan.target.HostManager
