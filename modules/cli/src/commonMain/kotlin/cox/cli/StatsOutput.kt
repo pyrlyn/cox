@@ -70,13 +70,13 @@ private fun cells(vararg cells: Pair<Any, Column>): String =
 
 /** Indented by two spaces, as the archive's JSON output was. */
 @OptIn(ExperimentalSerializationApi::class)
-private val PrettyJson =
+internal val PrettyJson =
     Json {
         prettyPrint = true
         prettyPrintIndent = "  "
     }
 
-private fun dollars(value: Double) = "$" + cost(value)
+internal fun dollars(value: Double) = "$" + cost(value)
 
 /** Writes each stats view as a table, or as JSON or CSV when the flags ask. */
 internal class StatsOutput(

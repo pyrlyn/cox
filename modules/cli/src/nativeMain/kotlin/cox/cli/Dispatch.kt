@@ -9,6 +9,7 @@ import cox.config.ConfigException
 import cox.config.loadConfigFiles
 import cox.protocol.SessionId
 import kotlinx.io.files.Path
+import kotlin.time.Clock
 
 /** The exit code clap uses for a usage error. */
 internal const val EXIT_USAGE = 2
@@ -80,6 +81,10 @@ private suspend fun run(
     }
     val command = root.subcommand
     return when (command?.name) {
+        "sessions" -> {
+            sessions(command.matches, line, host.console)
+        }
+
         "stats" -> {
             stats(command.matches, line, host.console)
         }
@@ -105,6 +110,19 @@ private fun bare(
     }
     host.printExit(Parsed.Exit(help(coxCommand(), emptyList(), host.settings), stderr = false, code = EXIT_OK))
     return EXIT_OK
+}
+
+private suspend fun sessions(
+    matches: Matches,
+    line: Line,
+    console: Console,
+): Int {
+    val id =
+        matches.value("id")?.let { text ->
+            runCatching { SessionId(text) }.getOrNull() ?: return fail("invalid session id '$text'", console)
+        }
+    val args = SessionsArgs(id, matches.value("grep"), matches.flag("json"), sessionsLimit(matches.value("limit")))
+    return runSessions(args, console, { Clock.System.now().epochSeconds }) { line.home }
 }
 
 private suspend fun stats(
