@@ -46,13 +46,21 @@ public class SessionSpec(
     public val resume: SessionId? = null,
     /** Who drives the session (`headless`, `acp`, `app`), named to a second process that tries to open it. */
     public val surface: String = HEADLESS,
-    /** A provider that replaces the configured one: the scripted and replay doubles the command line wires in. */
-    public val provider: Provider? = null,
+    /** What the surface puts in place of the configured parts. */
+    public val standIns: StandIns = StandIns(),
 ) {
     public companion object {
         public const val HEADLESS: String = "headless"
     }
 }
+
+/** Parts a surface supplies itself instead of the ones the config and the machine would give. */
+public class StandIns(
+    /** A provider that replaces the configured one: the scripted and replay doubles the command line wires in. */
+    public val provider: Provider? = null,
+    /** Tools another party backs (the ACP client's), which take the place of the built-in ones of their names. */
+    public val tools: List<Tool> = emptyList(),
+)
 
 /** A built session and what it holds open; [close] ends the session and gives everything back. */
 public class Opened internal constructor(
@@ -101,7 +109,7 @@ public suspend fun openSession(
             effectiveApproval(backend(machine.host, spec.config.sandbox.linuxBackend), spec.config.permissions.approval)
         }
     val config = settled(spec, approval)
-    val provider = spec.provider ?: providerFor(config, machine.http, credentials)
+    val provider = spec.standIns.provider ?: providerFor(config, machine.http, credentials)
     val places = spec.places
     val store = SqliteStore.open(places.home)
     var lock: SessionLock? = null
@@ -111,7 +119,8 @@ public suspend fun openSession(
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
         if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
-        val sources = ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached)
+        val sources =
+            ToolSources(spec.answer, store, memoryHome(places.home, places.cwd), detached, spec.standIns.tools)
         val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
         val session = start(spec, config, SessionParts(provider, tools, store, approval, machine))
         val held = lock ?: claim(store, session.id, spec.surface)

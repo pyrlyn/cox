@@ -37,7 +37,7 @@ private class Step(
  * A unified diff from [before] to [after] with `---`/`+++` headers [from] and [to]. Equal texts give an empty string,
  * with no headers.
  */
-internal fun unifiedDiff(
+public fun unifiedDiff(
     before: String,
     after: String,
     from: String,

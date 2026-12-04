@@ -46,7 +46,8 @@ names are working names and may change in that milestone's design doc.
 | `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
 | `:memory` | `:protocol`, `:store`, `:sandbox` | Cross-session memory: the fact files, the index the prompt carries, the memory tools (a fact links the workspace files it names, confined like any tool path) and extraction's dedup; vector memory behind a measured gate | K4 |
-| `:mcp` | `:protocol`, `:provider` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
+| `:jsonrpc` | - | JSON-RPC 2.0 peer and the newline framing over stdio that MCP and ACP share, so neither protocol depends on the other | K5 |
+| `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
 | `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads); pure so guest SDKs can build on it | K7 |
 | `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize` | The WebAssembly plugin host on kwa; the only module that depends on kwa | K7 |
@@ -57,7 +58,7 @@ names are working names and may change in that milestone's design doc.
 | `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
-| `:acp` | `:protocol`, `:app`, `:session` | Agent Client Protocol server for Zed and JetBrains | K5 |
+| `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:tools` for the unified diff an agent's whole-file edit becomes | K5 |
 | `:serve` | `:protocol`, `:app`, `:session`, `:store` | The app server and its restart policy | K5 |
 | `:bridge` | `:protocol`, `:app` | Kotlin/Native framework (macOS) and C ABI (Windows, Linux) for the desktop clients | K10 |
 | `:weft` | - | Weft UI model and agent control API. Deferred with K9 | K9 |
@@ -93,6 +94,8 @@ names are working names and may change in that milestone's design doc.
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
+- `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
+  fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
 
 Every other row is filled by its milestone.
 

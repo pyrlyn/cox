@@ -168,7 +168,7 @@ class McpSessionTest {
                         SessionSpec(
                             withServers("bad" to stdio("missing"), enabled = enabled),
                             Places(WORK, home),
-                            provider = Scripted(Scenario.parse("""{"turn":[{"text":"hi"}]}""")),
+                            standIns = StandIns(provider = Scripted(Scenario.parse("""{"turn":[{"text":"hi"}]}"""))),
                         )
                     val opened =
                         coroutineScope {

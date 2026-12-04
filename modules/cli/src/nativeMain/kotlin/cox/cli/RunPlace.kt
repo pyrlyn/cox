@@ -26,6 +26,7 @@ import cox.session.Opened
 import cox.session.Places
 import cox.session.SessionException
 import cox.session.SessionSpec
+import cox.session.StandIns
 import cox.session.hostMachine
 import cox.session.openSession
 import cox.store.SqliteStore
@@ -52,14 +53,13 @@ internal class RunPlace(
     val home: Path,
     val host: Host,
 ) {
-    /** The session's places: the canonical folder, the cox home, the user's home and the git checkout. */
-    fun places(): Places {
-        val resolved = SystemFileSystem.resolve(cwd)
-        val environment = host.environment
+    /** The places of a session in [folder]: the canonical folder, the cox home, the user's home and the checkout. */
+    fun places(folder: Path = cwd): Places {
+        val resolved = SystemFileSystem.resolve(folder)
         return Places(
             cwd = resolved.toString(),
             home = home,
-            userHome = (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() },
+            userHome = userHome(host.environment),
             projectRoot = findGitRoot(resolved)?.toString(),
         )
     }
@@ -147,7 +147,7 @@ private suspend fun open(
             places = places,
             answer = matches.value("answer"),
             resume = resumed(matches, place.home, Path(places.cwd)),
-            provider = double(environment, place.host.cwd),
+            standIns = StandIns(provider = double(environment, place.host.cwd)),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })

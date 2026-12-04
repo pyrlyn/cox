@@ -14,7 +14,7 @@ request of the milestone.
 | K5c | `:target`: run targets over ssh, Docker, Lima and Colima | Ported on its own branch |
 | K5d | `:mcp`: MCP client and server | Being ported |
 | K5w | MCP in the session and `cox mcp`, `--on`, `cox doctor`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | Done on `k5w-wiring` |
-| K5e | `:acp`, `:serve` (app server), `sessions` | After K5b |
+| K5e | `:jsonrpc`, `:acp` and `cox acp` | Done ([below](#acp-and-cox-acp)) |
 
 ## `:config`
 
@@ -223,6 +223,58 @@ created. A missing or unknown shell is a usage error (exit 2).
 - A real-sandbox spawn test of a wrapped stdio server (the wrap is tested on argv only).
 - Under `bwrap`, a stdio server's program given as a bare name is not resolved on `PATH` before the private `/tmp`
   is set up, so a program that lives under `/tmp` must be given by its path.
+
+## `:acp` and `cox acp`
+
+`cox acp` serves the Agent Client Protocol (v1) on stdio for Zed, JetBrains and neovim. It ports the archive's
+`crates/cox-acp` server side, `crates/cox/src/acp_cmd.rs` and the `acp` subcommand.
+
+- **No SDK.** The JSON-RPC and the ACP shapes are written by hand. The one Kotlin SDK,
+  [agentclientprotocol/kotlin-sdk](https://github.com/agentclientprotocol/kotlin-sdk) v0.35.0 (checked
+  2026-12-04), targets jvm, js, wasmJs, iosArm64 and iosSimulatorArm64; its native desktop targets are commented
+  out in `buildSrc/src/main/kotlin/acp.multiplatform.gradle.kts`, so it cannot build for macosArm64, linuxX64 or
+  mingwX64.
+- **`:jsonrpc`.** The peer (requests matched by id, each incoming request in its own coroutine, notifications in
+  order, cancellation with a configurable method, every waiter failed when the transport ends), the newline
+  framing and process stdio. MCP and ACP both run on it, so neither protocol depends on the other.
+- **Server** (`AcpServer`): `initialize` (loadSession, image prompts, no MCP transports, no auth methods),
+  `authenticate`, `session/new`, `session/load` of a session the server holds, `session/prompt` and
+  `session/cancel`. Every cox event becomes the archive's `session/update`s (`updatesFor`): message and thought
+  chunks, tool calls with kind, locations and raw input, their output and end, the todo list as a plan, and task
+  lifecycles and messages. An approval is `session/request_permission` with allow, allow-always and reject; a
+  failed or cancelled answer denies.
+- **Client-backed tools** (`clientTools`): `read` (text and keyword outline), `edit` and `write` through
+  `fs/*_text_file`, and `bash` through `terminal/*`, when the client offers them. They take the place of the
+  built-in tools of the same names through `openSession(..., served)`, so `:session` does not depend on `:acp`.
+- **The update fold** (`UpdateFold`): an external ACP agent's `session/update`s as cox events, pure and
+  sanitized; ported now because it is the part of the archive's client that needs nothing unported.
+- **`cox acp`**: each `session/new` loads the config of the folder the client names with the line's flags,
+  joins the client's extra directories to the default root, and opens the session with surface `acp`. Guard
+  warnings reach the client as notices, since stdout carries the protocol.
+- **Tests**: the two conformance tests of `tests/conformance.rs`, the three of `server.rs`, the one of `map.rs`
+  and the five of `client_events.rs` with its insta snapshot, compared as vendored (`fixtures/acp`,
+  `fixtures/acp-snapshots`, through `scripts/archive_fixtures.py`). `cox acp` has its own end-to-end tests over an
+  in-process pair with the scripted double.
+
+### Differences from the archive
+
+- The conformance client is the same JSON-RPC peer the server uses, speaking the wire shapes, instead of the
+  reference Rust SDK client: no Kotlin SDK client runs on the native targets.
+- The factory returns the session with what closes it (`Hosted`), so the store and the session lock are released
+  when the client goes away; the archive returned the bare session.
+- The client's `cwd` is made canonical before the session opens, as `cox run` does with its own; the archive used
+  it as given. A folder that does not exist is therefore an error answer to `session/new`.
+
+### Left
+
+- The archive's ACP client (`client.rs`, `terminal.rs`) and `crates/cox-session/src/acp_session.rs`, the driver
+  of an external agent: they need the permission engine's host side, path confinement and process terminals for
+  the agent's `fs/*` and `terminal/*` calls, external-agent spawning and the plugin agents, none of which is
+  ported. Their 8 + 2 + 2 unit tests come with them. The driver belongs in `:acp`, since `:acp` may depend on
+  `:session` and not the other way round.
+- MCP servers named in `session/new` (`mcpServers`) are ignored; the servers of the config join the session as in
+  `cox run`.
+- Provider keys come from the environment only, as in `cox run`.
 
 ## `cox sessions`
 
