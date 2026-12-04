@@ -30,8 +30,9 @@ public data class TuiSettings(
 ) {
     /**
      * [state] dressed as these settings say, reading the terminal's environment through [env]; [backgroundDark] is
-     * the one OSC 11 answer `auto` uses, `null` when nobody asked; [catalog] the themes a name can pick, the user's
-     * theme files after the built-ins. Returns what the user should be told, such as an unknown theme name.
+     * the one OSC 11 answer `auto` uses, `null` when nobody asked. [catalog] is what a theme name may name, the
+     * built-ins and the user's files; `/theme` lists it. Returns what the user should be told, such as an unknown
+     * theme name.
      */
     public fun apply(
         state: State,
@@ -41,6 +42,7 @@ public data class TuiSettings(
     ): List<String> {
         val resolved = resolveTheme(theme, backgroundDark, catalog)
         state.themes = catalog
+        state.themeRows = catalog.map { it.first }
         state.dark = resolved.dark
         state.theme = resolved.theme
         // Code is highlighted for the background the theme resolved to, as the archive's `state.dark` chose it.

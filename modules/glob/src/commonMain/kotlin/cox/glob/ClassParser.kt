@@ -38,7 +38,7 @@ internal class ClassParser(
     private fun add(char: String) {
         if (inRange) {
             val start = ranges.last().first
-            if (Utf8.compare(char, start) < 0) cursor.fail("invalid range; '$start' > '$char'")
+            if (Utf8Order.compare(char, start) < 0) cursor.fail("invalid range; '$start' > '$char'")
             ranges[ranges.lastIndex] = start to char
         } else {
             ranges += char to char
