@@ -1,0 +1,94 @@
+# The Unix-domain socket calls the supervisor's socket needs: a listening socket at a path, a client for the tests,
+# and the peer's uid, which macOS reads with getpeereid and Linux with SO_PEERCRED. In C because `sockaddr_un` and
+# `ucred` differ between the two; Socket.kt is the Kotlin side and keeps every decision.
+package = cox.serve.unix
+
+---
+
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
+
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+/* The size of sun_path on this platform, its NUL included. */
+static inline int cox_sun_path_size(void) {
+    struct sockaddr_un address;
+    return (int) sizeof address.sun_path;
+}
+
+static inline int cox_unix_address(struct sockaddr_un *address, const char *path) {
+    size_t length = strlen(path);
+    if (length >= sizeof address->sun_path) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    memset(address, 0, sizeof *address);
+    address->sun_family = AF_UNIX;
+    memcpy(address->sun_path, path, length + 1);
+    return 0;
+}
+
+/* A stream socket, closed on exec so no worker inherits it. */
+static inline int cox_unix_socket(void) {
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd >= 0 && fcntl(fd, F_SETFD, FD_CLOEXEC) != 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    return fd;
+}
+
+/* A socket bound to path and listening; -1 with errno set. */
+static inline int cox_listen_unix(const char *path) {
+    struct sockaddr_un address;
+    if (cox_unix_address(&address, path) != 0) return -1;
+    int fd = cox_unix_socket();
+    if (fd < 0) return -1;
+    if (bind(fd, (struct sockaddr *) &address, sizeof address) != 0 || listen(fd, SOMAXCONN) != 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    return fd;
+}
+
+/* A socket connected to the one listening at path; -1 with errno set. */
+static inline int cox_connect_unix(const char *path) {
+    struct sockaddr_un address;
+    if (cox_unix_address(&address, path) != 0) return -1;
+    int fd = cox_unix_socket();
+    if (fd < 0) return -1;
+    if (connect(fd, (struct sockaddr *) &address, sizeof address) != 0) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+    return fd;
+}
+
+/* The effective uid of the process at the other end of fd; -1 with errno set when it cannot be read. */
+static inline int cox_peer_uid(int fd, unsigned int *uid) {
+#ifdef __APPLE__
+    uid_t peer;
+    gid_t group;
+    if (getpeereid(fd, &peer, &group) != 0) return -1;
+    *uid = peer;
+#else
+    struct ucred cred;
+    socklen_t length = sizeof cred;
+    if (getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &cred, &length) != 0) return -1;
+    *uid = cred.uid;
+#endif
+    return 0;
+}
