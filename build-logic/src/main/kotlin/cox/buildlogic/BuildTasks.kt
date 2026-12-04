@@ -81,11 +81,14 @@ abstract class CheckSourcesTracked : DefaultTask() {
         }
     }
 
-    // A tree fetched or generated into a build directory may bring a `src` of its own (the grammar sources do). Only a
-    // `build` below a `src` is the case this guards against, so a `src` below a `build` is left alone.
+    // A tree fetched or generated into a build directory may bring a `src` of its own (the grammar sources do), and a
+    // checkout there (the shared builds) is listed as one directory with no `src` in its path. Only a `build` below a
+    // `src` is the case this guards against, so anything below a `build` that no `src` precedes is left alone.
     private fun insideBuildOutput(path: String): Boolean {
         val segments = path.split('/')
-        return segments.indexOf("build") in 0 until segments.indexOf("src")
+        val build = segments.indexOf("build")
+        val src = segments.indexOf("src")
+        return build >= 0 && (src < 0 || build < src)
     }
 }
 
