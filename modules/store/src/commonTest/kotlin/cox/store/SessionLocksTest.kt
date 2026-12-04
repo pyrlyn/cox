@@ -3,6 +3,7 @@ package cox.store
 import cox.protocol.SessionId
 import cox.store.testkit.withHome
 import cox.store.testkit.withStore
+import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -51,6 +52,23 @@ class SessionLocksTest {
                 assertTrue("\"pid\":${currentPid()}" in written, written)
                 lock.release()
             }
+        }
+
+    /** `claim_path`: any lock file claims as a session's does, as the supervisor's singleton lock uses it. */
+    @Test
+    fun anyLockFileClaimsAsASessionsDoes() =
+        withHome { home ->
+            val path = Path(home, "run", "serve.lock")
+            val other = Holder(OTHER_PID, "serve", "2026-10-17T00:00:00Z")
+            StoreFiles.createDirs(checkNotNull(path.parent))
+            StoreFiles.overwrite(path, holderText(other))
+            val held = checkNotNull(tryOsLock(path.toString()))
+            assertEquals(other, assertIs<Claim.Busy>(claimLockFile(path, "serve")).holder)
+            held.close()
+            val lock = assertIs<Claim.Held>(claimLockFile(path, "serve")).lock
+            val written = StoreFiles.bytesOrNull(path)?.decodeToString().orEmpty()
+            assertTrue("\"surface\":\"serve\"" in written, written)
+            lock.release()
         }
 
     /** Ported from `holder_names_another_process_without_claiming`. */
