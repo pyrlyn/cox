@@ -47,7 +47,7 @@ names are working names and may change in that milestone's design doc.
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
 | `:memory` | `:protocol`, `:store`, `:sandbox` | Cross-session memory: the fact files, the index the prompt carries, the memory tools (a fact links the workspace files it names, confined like any tool path) and extraction's dedup; vector memory behind a measured gate | K4 |
 | `:jsonrpc` | - | JSON-RPC 2.0 peer and the newline framing over stdio that MCP and ACP share, so neither protocol depends on the other | K5 |
-| `:mcp` | `:protocol`, `:provider` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
+| `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
 | `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads); pure so guest SDKs can build on it | K7 |
 | `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize` | The WebAssembly plugin host on kwa; the only module that depends on kwa | K7 |
@@ -68,7 +68,8 @@ names are working names and may change in that milestone's design doc.
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
-  archive's trycmd cases; `cox app-server --stdio` since K5.
+  archive's trycmd cases; `cox mcp`, `--on`, `cox doctor` and `cox completions` since K5w; `cox acp` and
+  `cox app-server --stdio` since K5.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -84,12 +85,13 @@ names are working names and may change in that milestone's design doc.
   the tests run against. See [k4-storage.md](k4-storage.md).
 - `:config` (K5): the layered config checked against the archive's schema, the project guard list, provenance
   and the comment-keeping edits. See [k5-surfaces.md](k5-surfaces.md).
-- `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
-  server that offers cox's tools over stdio. Session wiring and the `cox mcp` commands are not in it yet. See
-  [k5-mcp.md](k5-mcp.md).
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
-  files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory. See
+  files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
+  servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
   [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
+- `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
+  server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
+  [k5-mcp.md](k5-mcp.md).
 - `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
   app-server --stdio` in `:cli`. The timeline fold and the controller come with K6. See
   [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).

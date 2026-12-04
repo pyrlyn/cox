@@ -1,0 +1,6 @@
+hashFor:
+SELECT hash FROM mcp_tool_trust WHERE server = ? AND tool = ?;
+
+-- A second approval replaces the first: `cox mcp trust` is the user accepting the definition they see now.
+approve:
+INSERT OR REPLACE INTO mcp_tool_trust (server, tool, hash, status, updated_at) VALUES (?, ?, ?, 'approved', ?);

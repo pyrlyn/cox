@@ -1,8 +1,8 @@
 # K5 MCP: client, server, trust, OAuth, elicitation
 
-Status: **module done, not wired**. `:mcp` connects to MCP servers, offers their tools as `cox.protocol.Tool`s, and
-serves cox's own tools over stdio. No session uses it yet, and no command runs it: see
-[Left for session wiring](#left-for-session-wiring).
+Status: **done and wired**. `:mcp` connects to MCP servers, offers their tools as `cox.protocol.Tool`s, and
+serves cox's own tools over stdio. Sessions connect it and `cox mcp` runs it: see
+[k5-surfaces.md](k5-surfaces.md#mcp-run-targets-doctor-and-completions-k5w).
 Issues: #8 (the MCP server), #54 (elicitation), #63 (MCP Apps, option (a)), #98 (tool serving tests).
 
 ## What the archive had
@@ -120,19 +120,18 @@ in-memory peers instead of rmcp handlers, and wiremock is a scripted `HttpTransp
 | `tests/server.rs`: `server_lists_tools_and_runs_a_gated_call_over_a_duplex` | `ServerTest` |
 | (new) | `LineTransportTest` (stray lines, split reads), `ChildServerTest.aChildServerRoundTripsOverItsPipes`, `ElicitTest.anElicitResultIsWrittenAsTheSpecSpellsIt` |
 
-Counts: 46 tests on `jvm`, 49 on `macosArm64` (the loopback and child tests are native).
+Counts: 52 tests on `jvm`, 56 on `macosArm64` (the loopback, child and keyring tests are native), with `ServeContractTest` (#98).
 
-## Left for session wiring
+## Wired in K5w
 
-- `cox-session/src/mcp.rs`: discovery from the loaded config and granted plugins, sandbox-wrapping stdio commands,
-  `connectAll` at session start, notices into the session's warnings, closing clients at the end, and the asker
-  and opener of each surface.
-- A store-backed `TrustStore` (the archive's `mcp_trust` table, a K5 migration) and `TrustContext` per session.
-- The real `Keyring` behind `KeyringSecrets`, with the archive's `COX_KEYRING` switch, and `BrowserOpener` as the
-  default opener for an interactive surface.
-- `cox mcp serve` (the permission engine's `never` policy as the `Gate`, `ToolServer.serveStdio()`), `cox mcp login`,
-  `logout`, `trust` and `list`, and the `doctor` lines that read `status()`.
-- The binary's version as `Implementation`.
+- `:session`'s `McpServers` (discovery, the sandbox wrap of every stdio server, `connectAll`, notices into the
+  session's warnings), `StoreTrust` over the store's `mcp_tool_trust` table, and the clients closed with the session.
+- `platformKeyring` (macOS Keychain; `COX_KEYRING=off`; no keyring on Linux and Windows yet) behind
+  `KeyringSecrets`, `BrowserOpener` as the binary's opener, `login()` for `cox mcp login`, and `memoryPair()` for a
+  server served in-process.
+- `cox mcp`, `serve`, `login`, `logout`, `trust`, `list`, the `doctor` rows that read `status()`, and `cox <version>`
+  as `Implementation`.
+- `ServeContractTest`: the archive's `serve_contract.rs` (#98, PR #490).
 
 ## How to check
 

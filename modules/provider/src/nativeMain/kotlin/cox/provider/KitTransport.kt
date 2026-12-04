@@ -55,7 +55,13 @@ public class KitTransport(
                         opened.complete(reply(head, body, silence))
                         finished.await()
                     }
-                    if (call.body == null) client.stream(request, hold) else client.streamPost(request, hold)
+                    try {
+                        if (call.body == null) client.stream(request, hold) else client.streamPost(request, hold)
+                    } catch (e: HttpException) {
+                        // Ktor cancels a body the reader left unread as it lets the connection go, and may
+                        // report that as I/O after the reply was read; only a failure before then is the call's.
+                        if (!finished.isCompleted) throw e
+                    }
                 }
                 val reply =
                     withTimeoutOrNull(silence) { opened.await() } ?: throw ProviderException(ProviderError.Timeout)

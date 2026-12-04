@@ -17,17 +17,30 @@ import kotlin.time.Clock
 /** The exit code clap uses for a usage error. */
 internal const val EXIT_USAGE = 2
 
-/** What the command line runs against: the streams, the environment and the folder it started in. */
+/** How help, a version line and a usage error reach a terminal: clap's settings and the printer that colours them. */
+internal class Terminal(
+    val settings: Settings,
+    val printExit: (Parsed.Exit) -> Unit,
+)
+
+/**
+ * What the command line runs against: the streams, the environment, the folder it started in, and the [devices]
+ * beyond them. A test's host has plain text, no stdin and devices that reach nothing real.
+ */
 internal class Host(
     val console: Console,
     val environment: Map<String, String>,
     val cwd: Path,
-    val settings: Settings = Settings(BIN),
-    /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
-    val printExit: (Parsed.Exit) -> Unit = { exit -> printPlain(exit, console) },
     /** The next line of standard input, `null` at its end; a test's is empty unless it says otherwise. */
     val stdin: suspend () -> String? = { null },
-)
+    terminal: Terminal? = null,
+    val devices: Devices = Devices(),
+) {
+    val settings: Settings = terminal?.settings ?: Settings(BIN)
+
+    /** Prints help, a version line or a usage error; the real one colours what a terminal shows. */
+    val printExit: (Parsed.Exit) -> Unit = terminal?.printExit ?: { exit -> printPlain(exit, console) }
+}
 
 /** One parsed line: the deepest level (where every global is visible), the root, and where it runs. */
 private class Line(
@@ -39,7 +52,8 @@ private class Line(
 
 /**
  * Runs the `cox` command line and returns the exit code. Like the archive's main, the config is loaded before any
- * command, so a broken config file stops every command with the key it names.
+ * command but `completions`, so a broken config file stops every command with the key it names, yet a shell's
+ * startup file can still print its script.
  */
 internal suspend fun runCli(
     arguments: List<String>,
@@ -52,16 +66,30 @@ internal suspend fun runCli(
         }
 
         is Parsed.Run -> {
-            try {
-                run(parsed.matches, arguments, host)
-            } catch (e: FlagException) {
-                host.printExit(Parsed.Exit(e.text, stderr = true, code = EXIT_USAGE))
-                EXIT_USAGE
-            } catch (e: ConfigException) {
-                val error = e.error
-                fail(if (error.key.isEmpty()) error.message else error.describe(), host.console)
+            val command = parsed.matches.subcommand
+            if (command?.name ==
+                COMPLETIONS
+            ) {
+                printCompletions(command.matches, host.console)
+            } else {
+                configured(parsed, arguments, host)
             }
         }
+    }
+
+private suspend fun configured(
+    parsed: Parsed.Run,
+    arguments: List<String>,
+    host: Host,
+): Int =
+    try {
+        run(parsed.matches, arguments, host)
+    } catch (e: FlagException) {
+        host.printExit(Parsed.Exit(e.text, stderr = true, code = EXIT_USAGE))
+        EXIT_USAGE
+    } catch (e: ConfigException) {
+        val error = e.error
+        fail(if (error.key.isEmpty()) error.message else error.describe(), host.console)
     }
 
 private suspend fun run(
@@ -80,6 +108,8 @@ private suspend fun run(
     val flags = flagLayer(deepest, root, verbosity(arguments))
     val loaded = loadConfigFiles(line.cwd, line.home, host.environment, flags)
     loaded.violations.forEach { host.console.err("cox: warning: ${guardWarning(it)}") }
+    // Nothing opens here: the target runs the session with its own config.
+    deepest.value("on")?.let { return runOn(root, loaded.config, it, host) }
     val command = root.subcommand
     return when (command?.name) {
         RUN -> {
@@ -92,6 +122,14 @@ private suspend fun run(
 
         "stats" -> {
             stats(command.matches, line, host.console)
+        }
+
+        DOCTOR -> {
+            runDoctor(deepest.flag("json"), loaded, RunPlace(line.cwd, line.home, host))
+        }
+
+        MCP -> {
+            mcpAction(command.matches, loaded, RunPlace(line.cwd, line.home, host))
         }
 
         ACP -> {
@@ -173,20 +211,6 @@ internal fun withProjectValue(arguments: List<String>): List<String> {
         if (bare) "--project=" else word
     }
 }
-
-/**
- * The cox home: `COX_HOME`, else `.cox` in the user's home (`USERPROFILE` on Windows, which sets no `HOME`). Never
- * the working directory: the archive once defaulted to it and created an empty store wherever cox ran.
- */
-internal fun coxHome(environment: Map<String, String>): Path {
-    environment["COX_HOME"]?.takeIf { it.isNotEmpty() }?.let { return Path(it) }
-    val user = userHome(environment) ?: throw ConfigException("core.home", "neither COX_HOME nor HOME is set")
-    return Path(user, ".cox")
-}
-
-/** The user's home: `HOME`, else `USERPROFILE` on Windows, which sets no `HOME`. */
-internal fun userHome(environment: Map<String, String>): String? =
-    (environment["HOME"] ?: environment["USERPROFILE"])?.takeIf { it.isNotEmpty() }
 
 /** A project config key the guard reverted, as every surface words it. */
 internal fun guardWarning(violation: GuardViolation): String =

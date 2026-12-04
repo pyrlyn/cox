@@ -61,7 +61,7 @@ private class Served(
     ): ToolOutput = ToolOutput("served", isError = false)
 }
 
-private object NoShells : ShellLookup {
+internal object NoShells : ShellLookup {
     override fun isFile(path: String): Boolean = false
 
     override fun onPath(name: String): String? = null
@@ -94,7 +94,7 @@ class OpenSessionTest {
         SessionSpec(
             config = config,
             places = Places(WORK, home),
-            provider = Scripted(Scenario.parse(HELLO)),
+            standIns = StandIns(provider = Scripted(Scenario.parse(HELLO))),
         )
 
     // Nothing in these tests starts a detached command, so the test's own scope can stand in for the session's.
@@ -169,7 +169,7 @@ class OpenSessionTest {
                     Config(),
                     Places(WORK, home),
                     resume = first.session.id,
-                    provider = Scripted(Scenario.parse(HELLO)),
+                    standIns = StandIns(provider = Scripted(Scenario.parse(HELLO))),
                 )
             val reopened = open(again, machine(FakeHost.MAC, shell = false))
             assertEquals(first.session.id, reopened.session.id)

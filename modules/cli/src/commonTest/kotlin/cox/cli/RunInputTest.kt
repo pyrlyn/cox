@@ -24,7 +24,7 @@ class RunInputTest {
     @Test
     fun aPromptLineThatIsNotAJsonStringIsRefused() {
         for (bad in listOf("plain text", "{\"prompt\":\"x\"}", "42", "", null)) {
-            assertFailsWith<RunRefused>("$bad") { promptLine(bad) }
+            assertFailsWith<Refused>("$bad") { promptLine(bad) }
         }
     }
 

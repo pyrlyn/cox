@@ -19,6 +19,7 @@ import cox.provider.Credentials
 import cox.session.Places
 import cox.session.SessionException
 import cox.session.SessionSpec
+import cox.session.StandIns
 import cox.session.hostMachine
 import cox.session.openSession
 import kotlinx.coroutines.CoroutineScope
@@ -67,11 +68,20 @@ private class AcpFactory(
         val projectRoot = findGitRoot(cwd)?.toString()
         val config = loaded.config.withRoots(request.roots, projectRoot ?: cwd.toString())
         val places = Places(cwd.toString(), place.home, userHome(environment), projectRoot)
-        val spec = SessionSpec(config, places, surface = ACP, provider = double(environment, place.host.cwd))
+        val spec =
+            SessionSpec(
+                config,
+                places,
+                surface = ACP,
+                standIns =
+                    StandIns(
+                        provider = double(environment, place.host.cwd),
+                        tools = clientTools(request.link, request.clientFs, request.clientTerminal),
+                    ),
+            )
         // The keyring is not wired into this build yet: keys come from the environment only.
         val credentials = Credentials({ environment[it] }, { null })
-        val served = clientTools(request.link, request.clientFs, request.clientTerminal)
-        val opened = openSession(spec, hostMachine(), credentials, detached, served)
+        val opened = openSession(spec, hostMachine(), credentials, detached)
         // stdout carries the protocol, so a guard warning reaches the client as a notice ahead of any prompt.
         loaded.violations.forEach { opened.session.notice(Level.WARN, guardWarning(it)) }
         return Hosted(opened.session) { opened.close() }

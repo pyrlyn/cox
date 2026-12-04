@@ -37,6 +37,9 @@ internal fun coxCommand(): Command =
         sessionsCommand()
         statsCommand()
         configCommand()
+        mcpCommand()
+        doctorCommand()
+        completionsCommand()
         appServerCommand()
         subcommand(ACP) { doc("Agent Client Protocol server on stdio.") }
     }

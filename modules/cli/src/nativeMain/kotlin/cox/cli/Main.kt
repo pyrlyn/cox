@@ -2,6 +2,8 @@ package cox.cli
 
 import cli.terminalSettings
 import cli.write
+import cox.mcp.BrowserOpener
+import cox.mcp.platformKeyring
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -39,14 +41,20 @@ private val stdinLines: ReceiveChannel<String> by lazy {
 }
 
 public fun main(arguments: Array<String>) {
+    val environment = envVars().toMap()
     val host =
         Host(
             console = StdConsole,
-            environment = envVars().toMap(),
+            environment = environment,
             cwd = SystemFileSystem.resolve(Path(".")),
-            settings = terminalSettings(BIN),
-            printExit = { it.write() },
             stdin = { stdinLines.receiveCatching().getOrNull() },
+            terminal = Terminal(terminalSettings(BIN)) { it.write() },
+            devices =
+                Devices(
+                    platformKeyring(environment),
+                    opener = BrowserOpener(environment::get),
+                    targets = ProcessRunner,
+                ),
         )
     exitProcess(runBlocking { runCli(arguments.toList(), host) })
 }

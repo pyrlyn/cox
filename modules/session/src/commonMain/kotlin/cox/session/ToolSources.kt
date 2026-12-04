@@ -40,12 +40,14 @@ public class ToolSources(
 /**
  * Every built-in tool this machine can back, then `tool_search` over them, so the deferred ones can be found. A
  * tool whose part the machine lacks is left out: on a host without confined files there is no `read`, and the model
- * is never offered a tool that can only fail. A served tool takes the place of the built-in one of its name, so the
- * model sees one `read` whichever hand does the reading.
+ * is never offered a tool that can only fail. [extra] (the MCP servers' tools) joins before the index is built. A
+ * served tool takes the place of the built-in one of its name, so the model sees one `read` whichever hand does the
+ * reading.
  */
 public fun builtinTools(
     machine: Machine,
     sources: ToolSources,
+    extra: List<Tool> = emptyList(),
 ): List<Tool> {
     val files = machine.files
     val shell = machine.shell
@@ -75,6 +77,7 @@ public fun builtinTools(
                 MemoryGetTool(sources.memory),
             )
     }
+    tools += extra
     val served = sources.served.associateBy { it.spec.name }
     val local = tools.map { it.spec.name }.toSet()
     val chosen = tools.map { served[it.spec.name] ?: it } + sources.served.filter { it.spec.name !in local }

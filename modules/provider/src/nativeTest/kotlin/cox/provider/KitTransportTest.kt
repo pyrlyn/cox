@@ -143,6 +143,18 @@ class KitTransportTest {
             }
         }
 
+    /** Ktor cancels a body the reader left unread and may report that as I/O after the reply was read (linuxX64 CI). */
+    @Test
+    fun aFailureWhileTheEngineLetsGoOfAReadReplyIsNotTheCalls() =
+        runTest {
+            val client =
+                ScriptedClient { handle ->
+                    val read = handle(ok, HttpBody { -1 })
+                    throw HttpException(HttpException.Kind.Io, "closed after reading $read, cancelling the unread body")
+                }
+            assertEquals(ok.status, KitTransport(client).exchange(call("http://x/")) { it.status })
+        }
+
     @Test
     fun cancellingTheCallerStopsTheRead() =
         runTest {

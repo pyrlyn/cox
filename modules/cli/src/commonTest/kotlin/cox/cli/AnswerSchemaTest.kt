@@ -38,6 +38,6 @@ class AnswerSchemaTest {
 
     @Test
     fun aSchemaThatIsNoJsonIsRefused() {
-        assertFailsWith<RunRefused> { AnswerSchema.parse("bad.json", "{ not json") }
+        assertFailsWith<Refused> { AnswerSchema.parse("bad.json", "{ not json") }
     }
 }
