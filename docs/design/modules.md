@@ -55,7 +55,7 @@ names are working names and may change in that milestone's design doc.
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
-| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage. It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:tools` for the unified diff an agent's whole-file edit becomes | K5 |
@@ -89,7 +89,9 @@ names are working names and may change in that milestone's design doc.
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
   servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
-  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
+  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b). Since K6s every session it opens keeps a presence
+  record under the cox home, and lists the other sessions of its project
+  ([k6-tui.md](k6-tui.md#presence-k6s)).
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
@@ -109,8 +111,8 @@ names are working names and may change in that milestone's design doc.
   (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
   it is not built yet. K6o adds the agents, rollout and context overlays, the theme editor and the user's theme
-  files; modals, pickers and the diff view come with the other slices. See
-  [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
+  files; K6s feeds `/agents` the sibling sessions; modals, pickers and the diff view come with the other slices.
+  See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
 
 Every other row is filled by its milestone.
 
