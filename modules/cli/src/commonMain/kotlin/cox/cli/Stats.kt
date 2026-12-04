@@ -22,11 +22,11 @@ private const val TOP_TOOLS = 10
 
 /** `cox stats`: usage and cost from the ledger, for one session, by period or by project. */
 internal suspend fun runStats(
-    arguments: List<String>,
+    args: StatsArgs,
     console: Console,
     home: () -> Path,
 ): Int {
-    val args = StatsArgs.parse(arguments).getOrElse { return usageError(it.message.orEmpty(), console) }
+    args.conflict()?.let { return fail(it, console) }
     return try {
         val store = SqliteStore.open(home())
         try {
@@ -36,8 +36,7 @@ internal suspend fun runStats(
         }
         EXIT_OK
     } catch (e: StoreException) {
-        console.err("cox: ${e.message}")
-        EXIT_FAILURE
+        fail(e.message.orEmpty(), console)
     }
 }
 

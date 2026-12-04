@@ -195,6 +195,11 @@ class ListsTest(unittest.TestCase):
         targets = [target for _, target, _ in archive_fixtures.WIRE_COPIES]
         self.assertEqual(len(targets), len(set(targets)))
 
+    def test_the_default_config_has_a_twin_and_the_twins_are_current(self) -> None:
+        self.assertIn(Path("data/config"), archive_fixtures.TWINS)
+        for twins in archive_fixtures.TWINS:
+            self.assertEqual([], archive_fixtures.drift(archive_fixtures.ROOT / twins))
+
     def test_every_snapshot_has_a_scenario(self) -> None:
         self.assertLessEqual(set(archive_fixtures.SNAPSHOT_NAMES), set(archive_fixtures.SCENARIO_NAMES))
 

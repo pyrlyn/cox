@@ -40,6 +40,7 @@ public enum class LinuxBackend {
 }
 
 /** The `[sandbox]` section as configured. A [SandboxPolicy] is what one call runs under. */
+@Serializable
 public data class SandboxConfig(
     /** The mode commands run in; a project config may not set full access. */
     public val mode: SandboxMode = SandboxMode.WORKSPACE_WRITE,
