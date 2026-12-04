@@ -145,7 +145,15 @@ public object View {
         val mode = CoxLine.styled(state.glyphs.mode(state.mode), cox.render.Style(fg = state.theme.mode(state.mode)))
         paint.draw(frame, Rect(area.x, area.y, PROMPT_COLUMNS, area.height), listOf(mode))
         val text = Rect(area.x + PROMPT_COLUMNS, area.y, (area.width - PROMPT_COLUMNS).coerceAtLeast(0), area.height)
-        if (state.composer.text.isEmpty()) paint.draw(frame, text, listOf(hintLine(state, text.width)))
+        if (state.composer.text.isEmpty()) {
+            val hint = hintLine(state, text.width)
+            // The archive drew the hints as a line widget, which lays its style under the whole row, not just the text.
+            val under = paint.style(hint.style)
+            for (y in text.y until text.y + text.height) {
+                for (x in text.x until text.x + text.width) frame.patchStyle(x, y, under)
+            }
+            paint.draw(frame, text, listOf(hint))
+        }
         return composerText(state, frame, text)
     }
 
