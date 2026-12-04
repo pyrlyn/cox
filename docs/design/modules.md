@@ -95,7 +95,8 @@ names are working names and may change in that milestone's design doc.
 - `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
   fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
 - `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
-  app-server --stdio` in `:cli`. The timeline fold and the controller come with K6. See
+  app-server --stdio` in `:cli`. The timeline fold and the controller come with the desktop clients (K10): the
+  terminal UI folds the session's events itself, as the archive's did ([k6-tui.md](k6-tui.md)). See
   [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
 
