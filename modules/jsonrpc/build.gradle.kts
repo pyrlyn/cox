@@ -12,6 +12,11 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.io.core)
         }
+        // A child's piped stdio is the far end of a stdio MCP server and of the provider sidecar; `api` because
+        // `ChildPipe` takes the kit's child.
+        nativeMain.dependencies {
+            api(libs.pyrlyn.kit.process)
+        }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)
         }

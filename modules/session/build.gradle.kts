@@ -13,6 +13,8 @@ kotlin {
             api(project(":store"))
             api(project(":sandbox"))
             api(project(":provider"))
+            // The provider sidecar a surface may hand in; its calls are made by Koog in a JVM beside cox.
+            api(project(":provider-sidecar"))
             // MCP servers become tools of the session; the machine carries the MCP platform, so it is API.
             api(project(":mcp"))
             // `--on` and the desktop name run targets from the config; the resolved target is part of the API.

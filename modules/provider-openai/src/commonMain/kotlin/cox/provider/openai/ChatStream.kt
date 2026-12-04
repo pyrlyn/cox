@@ -1,13 +1,12 @@
 package cox.provider.openai
 
-import cox.protocol.ProviderError
 import cox.protocol.ProviderEvent
 import cox.protocol.ProviderException
 import cox.protocol.StopReason
 import cox.protocol.Usage
 import cox.provider.StreamMachine
+import cox.provider.VendorErrors
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
@@ -42,7 +41,7 @@ public class ChatStream : StreamMachine {
     override fun finish(): List<ProviderEvent> = buildList { calls.flush(this) }
 
     private fun read(frame: JsonObject): List<ProviderEvent> {
-        frame["error"]?.takeUnless { it == JsonNull }?.let { throw ProviderException(ChatErrors.map(it)) }
+        frame["error"]?.takeUnless { it == JsonNull }?.let { throw ProviderException(VendorErrors.chat(it)) }
         val events = mutableListOf<ProviderEvent>()
         (frame["choices"] as? JsonArray)?.firstOrNull()?.obj()?.let { choice(it, events) }
         // Usage can ride on any frame, the last one or inline; whatever arrives last wins, field by field.
@@ -86,20 +85,5 @@ public class ChatStream : StreamMachine {
     private companion object {
         const val DONE = "[DONE]"
         const val CONTENT_FILTER = "content_filter"
-    }
-}
-
-/** An `error` envelope inside a Chat stream, read the way the gateways that speak Chat phrase it. */
-internal object ChatErrors {
-    fun map(error: JsonElement): ProviderError {
-        val fields = error.obj()
-        val message = fields?.string("message").orEmpty()
-        val kind = fields?.string("type").orEmpty()
-        val lower = message.lowercase()
-        return when {
-            "rate limit" in message || "rate_limit" in kind -> ProviderError.RateLimited()
-            "auth" in kind || "api key" in lower || "unauthorized" in lower -> ProviderError.Auth
-            else -> ProviderError.BadRequest(message)
-        }
     }
 }

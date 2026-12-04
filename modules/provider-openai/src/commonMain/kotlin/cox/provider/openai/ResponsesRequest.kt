@@ -7,6 +7,7 @@ import cox.protocol.Content
 import cox.protocol.Message
 import cox.protocol.Request
 import cox.protocol.ToolSpec
+import cox.provider.wireText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
