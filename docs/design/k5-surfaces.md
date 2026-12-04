@@ -223,3 +223,18 @@ created. A missing or unknown shell is a usage error (exit 2).
 - A real-sandbox spawn test of a wrapped stdio server (the wrap is tested on argv only).
 - Under `bwrap`, a stdio server's program given as a bare name is not resolved on `PATH` before the private `/tmp`
   is set up, so a program that lives under `/tmp` must be given by its path.
+
+## `cox sessions`
+
+Ported whole from the archive's `sessions.rs`: the list (a fork or handoff indented under its parent, the `⧉` mark for
+a linked worktree), `--grep` through the rollout index with its hits, `--limit`, `--json`, and `cox sessions <ID>` with
+the per-`(provider, model, effort)` table. It reads the store only, so nothing in it waits on a running session, the
+terminal UI or an unported crate. Nothing of the archive's `sessions` is left out.
+
+Differences from the archive:
+
+- `--limit` is read with the kit's `Size` kind and then held between 1 and `Int.MAX_VALUE / 5`; the archive clamped
+  only the bottom, and a limit past that product overflows the grep's hit count here.
+- A session's age and duration read the timestamp prefix with the standard library's `Instant.parse` instead of the
+  archive's hand-written days-from-civil; both ignore a fraction or zone suffix.
+- A `.git` file that cannot be read (permissions) counts as no worktree, as the archive's `is_ok_and` did.
