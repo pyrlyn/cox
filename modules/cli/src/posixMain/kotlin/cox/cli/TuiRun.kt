@@ -107,11 +107,22 @@ private suspend fun session(
         val work = CoroutineScope(coroutineContext + Dispatchers.Default + Job(coroutineContext[Job]))
         work.launch { for (event in session.events) inbox.send(Msg.Session(event)) }
         if (setup.settings.git) work.launch { pollGit(state.cwd, inbox) }
+        val script =
+            if (setup.statusLine.command.isEmpty()) {
+                null
+            } else {
+                state.startStatusLine(setup.statusLine, setup.statusLineHost(opened), work, inbox)
+            }
         start.prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
         val app =
             CoxApp(state) { cmd ->
                 if (cmd == Cmd.Clear) cleared = true
-                perform(cmd, work, inbox, state.cwd) { session.submit(it) }
+                val ask = (cmd as? Cmd.Fetch)?.ask
+                if (ask is Ask.StatusLine) {
+                    script?.trySend(ask)
+                } else {
+                    perform(cmd, work, inbox, state.cwd) { session.submit(it) }
+                }
             }
         withContext(Dispatchers.IO) {
             TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
@@ -135,7 +146,6 @@ private fun perform(
         }
 
         is Cmd.Fetch -> {
-            // The status line command is not run yet; its row stays blank, as a command that printed nothing.
             if (cmd.ask == Ask.GitDiff) work.launch { inbox.send(Msg.Diff(gitDiff(cwd))) }
         }
 

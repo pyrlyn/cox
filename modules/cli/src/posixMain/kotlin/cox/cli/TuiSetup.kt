@@ -4,9 +4,11 @@ import cox.config.LoadedConfig
 import cox.core.Router
 import cox.protocol.Level
 import cox.render.SyntaxHighlighter
+import cox.sandbox.Sandbox
 import cox.sanitize.sanitize
 import cox.sanitize.scrub
 import cox.session.Opened
+import cox.session.hostMachine
 import cox.syntax.TreeSitterHighlights
 import cox.tui.Caps
 import cox.tui.CapsProbe
@@ -31,6 +33,9 @@ internal class TuiSetup(
     private val queried = CapsProbe.query(terminal, background = settings.asksBackground(env::get))
     val caps: Caps = queried.applyTo(Caps.detect(env::get)).apply(settings.caps)
 
+    /** `[tui.status_line]`; read here because its command runs in the runtime, not in the state. */
+    val statusLine: StatusLineSettings = StatusLineSettings.of(loaded.tree["tui"])
+
     /** A fresh state for [opened], dressed by the settings, with what the user should know as notices. */
     fun state(opened: Opened): State {
         val config = opened.config
@@ -45,5 +50,21 @@ internal class TuiSetup(
             state.transcript += Cell.Notice(Level.WARN, sanitize(scrub(it)))
         }
         return state
+    }
+
+    /** Where [opened]'s status command runs: the session's sandbox policy over its workspace roots. */
+    fun statusLineHost(opened: Opened): StatusLineHost {
+        val places = place.places()
+        val project = places.projectRoot ?: places.cwd
+        val machine = hostMachine()
+        val config = opened.config
+        return StatusLineHost(
+            sandbox = machine.shell?.let { Sandbox(machine.host, it.paths) },
+            policy = config.sandbox.policy(),
+            roots = config.core.workspaceRoots.ifEmpty { listOf(project) },
+            environment = env,
+            session = opened.session.id,
+            project = project,
+        )
     }
 }
