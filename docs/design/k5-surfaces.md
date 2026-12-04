@@ -10,7 +10,7 @@ request of the milestone.
 | Slice | What | State |
 |---|---|---|
 | K5a | `:config` and the command line on the kit's clap port: `cox config show/get/set/path`, global flags as the flag layer | This pull request |
-| K5b | `:session` (assembly) and `cox run -p` with text, json, stream-json and `--json-schema`; the archive's `run_*` fixtures | Next |
+| K5b | `:session` (assembly) and `cox run -p` with text, json, stream-json and `--json-schema`; the archive's `run_*` fixtures | Done on `k5b-run` |
 | K5c | `:target`: run targets over ssh, Docker, Lima and Colima | Ported on its own branch |
 | K5d | `:mcp`: MCP client and server | Being ported |
 | K5e | `:acp`, `:serve` (app server), `doctor`, `sessions`, completions ([#88](https://github.com/pyrlyn/cox/issues/88)) | After K5b |
@@ -77,3 +77,54 @@ The config loads before every command, as in the archive, and the global flags a
 maps to the config key it overrides (`FLAG_KEYS`); a test checks that every flag has one. An error prints as the
 archive's `anyhow` main printed it: `Error: <message>` on standard error and exit code 1. A bare `cox` prints the
 help until the terminal UI exists (K6); `cox <prompt>` says the UI is not built yet.
+
+## `:session` and `cox run -p` (K5b)
+
+`:session` is the archive's `cox-session` for what a headless turn needs: `openSession` takes the effective config,
+the places (working directory, cox home, the user's home, the git checkout) and a `Machine`, and gives back the
+open session with its store and session lock. The machine is every part of the host a session uses: the HTTP
+transport, the parser, the sandbox probe, confined files and the shell. The platform builds the real one
+(`hostMachine`: POSIX on macOS and Linux; on Windows no files and no shell until #126); tests hand in fakes, so no
+test of the assembly touches the disk outside its scratch home, a shell or the network. In order, it:
+
+- fills an empty `core.workspace_roots` with the git checkout of the working directory, else the directory;
+- applies D7: with no sandbox backend `on-failure` becomes `on-request`, and the security notice comes on every
+  open; a host with no shell has nothing to confine and says nothing;
+- picks the provider `tiers.code` names (Anthropic, LM Studio on the Anthropic wire, OpenAI, and any section by its
+  `api`), priced with the built-in table; a test double the surface passes replaces it;
+- builds the tools the machine can back, `tool_search` last, and sets `confines` only when commands really run
+  under a sandbox backend;
+- claims the session lock, keeps checkpoints with git under the cox home, gives the memory tools the project's
+  memory, and announces `danger-full-access` as a security notice.
+
+`cox run` folds the event stream as the archive did: the summary keys and their order, the `assistant` alias after
+an assistant message's `item_done`, the `result` line last, the exit codes (0 done, 1 error, 2 denied or refused,
+3 budget, 4 interrupted), and every event scrubbed of secrets before it is printed. Without `--approve` the policy
+is `never` and an ask is denied with `no approver in headless mode`; with another policy, stdin driver lines
+(`{"approve":"<call id>"}`, `{"deny":"<call id>","reason":"…"}`) answer, and an ask nobody answers within
+`hooks.timeout_s` is denied. `COX_PROVIDER=scripted` reads `COX_SCENARIO` (TOML) from where cox started.
+
+The archive's trycmd cases (`fixtures/cmd`, vendored by `scripts/archive_fixtures.py`) run in `:cli`'s native
+tests through `runCli`, in a scratch tree with the archive's layout so their relative scenario paths resolve.
+The harness reads `args`, `stdout`, `stderr` (unchecked when absent), `status.code`, `env.add` and `fs.sandbox`
+(the run happens in a copy of `<case>.in`, which must end equal to `<case>.out`), and matches `[..]` inside a line
+and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`, `run_stream_json`, `run_denied`.
+
+### Differences from the archive
+
+- `--max-turns` caps the run (`core.max_turns`); the archive parsed it and never applied it.
+- `--json-schema <file>` is new: archive card T67.11 was open. The final answer of a cleanly ended run must be JSON
+  that matches the schema; one retry turn gets the errors, and a second mismatch exits 1 with the errors on stderr.
+  A run that already failed or was denied is not judged. The validator is `json-schema-validator`
+  ([dependencies.md](dependencies.md) row 9).
+- `--allowed-tools` is parsed and, as in the archive, not applied.
+- Not ported yet, so not on the command line: `--loop` and `--max-iterations`, `--image`, `--autonomous`;
+  `cox run` without a prompt fails with a message instead of listing sessions to resume (that comes with
+  `cox sessions`).
+- Not assembled yet: MCP servers, run targets (`--on`), plugins and the ABI provider map, hooks, skills,
+  instruction files and the memory index in the system prompt, external and cloud agents, `refine`, `web_fetch`
+  (#120) and the docs tools. `COX_PROVIDER=replay` is refused as unsupported until the replay provider is wired.
+- Keys come from the environment only: the keyring is not wired into `cox run` yet.
+- The architect-mode hint (`pass --mode architect to confirm it`) is not printed: the core has no `core.mode` yet.
+- The `--prompt-stdin` refusal does not quote the JSON parser's own message, which differs from serde's.
+

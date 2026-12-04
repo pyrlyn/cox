@@ -66,7 +66,8 @@ names are working names and may change in that milestone's design doc.
 ## What exists today
 
 - `:cli` (K0): `cox --version` and `cox --help`; `cox stats` since K4; the clap tree on `pyrlyn-kit:cli` and
-  `cox config` since K5.
+  `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
+  archive's trycmd cases.
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
   provider. See [k1-core-loop.md](k1-core-loop.md).
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
@@ -82,6 +83,9 @@ names are working names and may change in that milestone's design doc.
   the tests run against. See [k4-storage.md](k4-storage.md).
 - `:config` (K5): the layered config checked against the archive's schema, the project guard list, provenance
   and the comment-keeping edits. See [k5-surfaces.md](k5-surfaces.md).
+- `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
+  files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory. See
+  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b).
 
 Every other row is filled by its milestone.
 
