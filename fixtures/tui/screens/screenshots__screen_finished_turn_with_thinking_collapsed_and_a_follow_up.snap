@@ -1,0 +1,24 @@
+---
+source: crates/cox-tui/tests/screenshots.rs
+assertion_line: 341
+expression: "shot(\"finished_turn\", &mut state)"
+---
+› why does compaction keep the last two turns?
+∴ thought (~34 tokens · Ctrl+T)
+Because the model refers back to them most: a summary of the turn it is answering would change the
+answer. Everything older is replaced by one summary item.
+
+
+
+
+
+
+
+
+
+
+
+
+
+> now add a test for it
+sonnet-5 · ctx ▰▰▱▱▱ 19% · $0.05/5 · workspace-write · ⎇ main +12 −3 · [default]

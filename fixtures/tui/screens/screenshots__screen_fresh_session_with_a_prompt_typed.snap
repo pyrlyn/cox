@@ -1,0 +1,20 @@
+---
+source: crates/cox-tui/tests/screenshots.rs
+assertion_line: 289
+expression: "shot(\"fresh_session\", &mut state)"
+---
+
+
+
+
+
+
+
+
+
+
+
+
+
+> explain how the agent loop assembles context
+- · ctx ▱▱▱▱▱ 0% · $0.00/5 · workspace-write · ⎇ main +12 −3 · [default]

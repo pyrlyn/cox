@@ -40,8 +40,8 @@ internal fun coxCommand(): Command =
         mcpCommand()
         doctorCommand()
         completionsCommand()
-        appServerCommand()
         subcommand(ACP) { doc("Agent Client Protocol server on stdio.") }
+        appServerCommand()
     }
 
 private fun CommandBuilder.globalFlags() {

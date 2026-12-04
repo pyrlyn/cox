@@ -6,6 +6,12 @@
       "repo": "pyrlyn/packages",
       "commit": "97f3980216fe87d46036c747152285eca4163df3",
       "include": ["pyrlyn-kit"]
+    },
+    {
+      "name": "tessera",
+      "repo": "pyrlyn/tessera",
+      "commit": "9a497ac1c6a793457a94504d738c3af44a8834b7",
+      "include": ["."]
     }
   ]
 }

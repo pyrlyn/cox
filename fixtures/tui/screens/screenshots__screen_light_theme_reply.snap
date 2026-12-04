@@ -1,0 +1,28 @@
+---
+source: crates/cox-tui/tests/screenshots.rs
+expression: "shot(\"light_theme\", &mut state)"
+---
+› show me the provider trait
+Every provider implements one trait:
+
+#[async_trait]
+pub trait Provider: Send + Sync {
+    async fn stream(&self, req: Request) -> Result<EventStream, ProviderError>;
+}
+
+The Replay and Scripted providers are what the tests use.
+
+
+
+
+
+
+
+
+
+
+
+
+
+> Enter send · Shift+Tab mode cycle · @ file · / command · ? help
+sonnet-5 · ctx ▰▰▱▱▱ 9% · $0.02/5 · workspace-write · ⎇ main +12 −3 · [default]
