@@ -17,6 +17,7 @@ import cox.protocol.StoreException
 import cox.provider.Credentials
 import cox.session.SessionException
 import cox.session.SessionSpec
+import cox.session.StandIns
 import cox.session.hostMachine
 import cox.session.openSession
 import kotlinx.coroutines.CoroutineScope
@@ -64,11 +65,20 @@ private class AcpFactory(
         val loaded = load(cwd)
         val places = place.places(cwd)
         val config = loaded.config.withRoots(request.roots, places.projectRoot ?: places.cwd)
-        val spec = SessionSpec(config, places, surface = ACP, provider = double(environment, place.host.cwd))
+        val spec =
+            SessionSpec(
+                config,
+                places,
+                surface = ACP,
+                standIns =
+                    StandIns(
+                        provider = double(environment, place.host.cwd),
+                        tools = clientTools(request.link, request.clientFs, request.clientTerminal),
+                    ),
+            )
         // Provider keys come from the environment only, as in `cox run`; the keyring holds MCP tokens so far.
         val credentials = Credentials({ environment[it] }, { null })
-        val served = clientTools(request.link, request.clientFs, request.clientTerminal)
-        val opened = openSession(spec, hostMachine(), credentials, detached, place.mcpHost(), served)
+        val opened = openSession(spec, hostMachine(), credentials, detached, place.mcpHost())
         // stdout carries the protocol, so a guard warning reaches the client as a notice ahead of any prompt.
         loaded.violations.forEach { opened.session.notice(Level.WARN, guardWarning(it)) }
         return Hosted(opened.session) { opened.close() }

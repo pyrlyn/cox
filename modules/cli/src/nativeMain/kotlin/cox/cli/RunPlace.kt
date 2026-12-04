@@ -26,6 +26,7 @@ import cox.session.Opened
 import cox.session.Places
 import cox.session.SessionException
 import cox.session.SessionSpec
+import cox.session.StandIns
 import cox.session.hostMachine
 import cox.session.openSession
 import cox.store.SqliteStore
@@ -146,7 +147,7 @@ private suspend fun open(
             places = places,
             answer = matches.value("answer"),
             resume = resumed(matches, place.home, Path(places.cwd)),
-            provider = double(environment, place.host.cwd),
+            standIns = StandIns(provider = double(environment, place.host.cwd)),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.
     val credentials = Credentials({ environment[it] }, { null })
