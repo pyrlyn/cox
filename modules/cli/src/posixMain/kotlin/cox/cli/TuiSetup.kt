@@ -26,14 +26,16 @@ internal class TuiSetup(
     private val env = place.host.environment
     private val keys = loadKeymap(place.home, userHome(env))
 
-    // The probe owns the terminal while it asks, so it runs once, before any loop starts.
-    val caps: Caps = CapsProbe.query(terminal).applyTo(Caps.detect(env::get)).apply(settings.caps)
+    // The probe owns the terminal while it asks, so it runs once, before any loop starts; `auto` asks for the
+    // background in the same round trip.
+    private val queried = CapsProbe.query(terminal, background = settings.asksBackground(env::get))
+    val caps: Caps = queried.applyTo(Caps.detect(env::get)).apply(settings.caps)
 
     /** A fresh state for [opened], dressed by the settings, with what the user should know as notices. */
     fun state(opened: Opened): State {
         val config = opened.config
         val state = State(config.permissions.mode, config.sandbox.mode, TERMINAL_COLUMNS)
-        val said = settings.apply(state, env::get, backgroundDark = null)
+        val said = settings.apply(state, env::get, backgroundDark = queried.dark)
         state.keymap = keys.first.keymap
         state.caps = caps
         state.cwd = place.places().cwd

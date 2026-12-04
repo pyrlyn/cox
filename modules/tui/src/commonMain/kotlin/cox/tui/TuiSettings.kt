@@ -1,9 +1,11 @@
 package cox.tui
 
 import cox.render.BuiltInThemes
+import cox.render.SyntaxTheme
 import cox.render.resolveDepth
 import cox.render.resolveGlyphs
 import cox.render.resolveTheme
+import cox.render.shouldQueryBackground
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -37,6 +39,8 @@ public data class TuiSettings(
     ): List<String> {
         val resolved = resolveTheme(theme, backgroundDark, BuiltInThemes.all())
         state.theme = resolved.theme
+        // Code is highlighted for the background the theme resolved to, as the archive's `state.dark` chose it.
+        state.syntax = SyntaxTheme.pick(resolved.dark, resolved.syntax.orEmpty())
         state.glyphs = resolveGlyphs(glyphs, icons, env, state.columns)
         state.depth = resolveDepth(color, env)
         state.showThinking = showThinking == "full"
@@ -45,7 +49,17 @@ public data class TuiSettings(
         return listOfNotNull(resolved.warning)
     }
 
+    /**
+     * Whether to ask the terminal for its background (OSC 11): only a theme that is not plainly `light` or `dark` can
+     * follow it, as the archive asked, and never inside tmux, which does not forward the question reliably.
+     */
+    public fun asksBackground(env: (String) -> String?): Boolean =
+        theme != LIGHT && theme != DARK && shouldQueryBackground(env)
+
     public companion object {
+        private const val LIGHT = "light"
+        private const val DARK = "dark"
+
         /** The settings in [tui], the tree's `tui` table, or the defaults where it has none. */
         public fun of(tui: JsonElement?): TuiSettings {
             val table = tui as? JsonObject ?: return TuiSettings()

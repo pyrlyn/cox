@@ -1,9 +1,17 @@
 package cox.tui
 
-/** The fields a terminal decided by answering [CapsQuery.PROBE]; `null` leaves the guess of [Caps.detect]. */
+import cox.render.OSC11_QUERY
+import cox.render.isDark
+import cox.render.parseBackgroundReply
+
+/**
+ * The fields a terminal decided by answering [CapsQuery.PROBE]; `null` leaves the guess of [Caps.detect]. [dark] is
+ * the background the terminal reported over OSC 11, `null` when it was not asked or did not say.
+ */
 public data class Queried(
     val kittyKeyboard: Boolean? = null,
     val osc22: Boolean? = null,
+    val dark: Boolean? = null,
 ) {
     /** [caps] with the fields the terminal decided. */
     public fun applyTo(caps: Caps): Caps =
@@ -17,23 +25,34 @@ public data class Queried(
  * nothing within the caller's budget keeps the guess, so it never delays startup.
  */
 public object CapsQuery {
-    public const val PROBE: String = "\u001b]22;?pointer\u001b\\\u001b[?u\u001b[c"
+    private const val QUESTIONS = "\u001b]22;?pointer\u001b\\\u001b[?u"
+    private const val ATTRIBUTES = "\u001b[c"
+
+    public const val PROBE: String = QUESTIONS + ATTRIBUTES
 
     private val kittyReply = Regex("^\u001b\\[\\?\\d*u$")
     private val attributesReply = Regex("^\u001b\\[\\?[\\d;]*c$")
     private const val OSC22_HEAD = "\u001b]22;"
 
     /**
+     * [PROBE], with the OSC 11 background question before the attributes when [background] (`tui.theme = "auto"`),
+     * so one round trip answers both and a terminal that ignores OSC 11 costs nothing extra.
+     */
+    public fun probe(background: Boolean): String = if (background) QUESTIONS + OSC11_QUERY + ATTRIBUTES else PROBE
+
+    /**
      * Folds the terminal's replies, each a whole sequence as received, into what they decided; [Queried.osc22] and
-     * [Queried.kittyKeyboard] are `false` for a question the device attributes overtook. The second value is whether
-     * the attributes arrived, so the caller stops reading.
+     * [Queried.kittyKeyboard] are `false` for a question the device attributes overtook, while [Queried.dark] stays
+     * `null` without an answer, which `auto` reads as dark. The second value is whether the attributes arrived, so the
+     * caller stops reading.
      */
     public fun read(replies: List<String>): Pair<Queried, Boolean> {
         val osc22 = replies.firstOrNull { it.startsWith(OSC22_HEAD) }?.let { osc22Supported(it) }
         val kitty = replies.any { kittyReply.matches(it) }.takeIf { it }
+        val dark = replies.firstNotNullOfOrNull(::parseBackgroundReply)?.let(::isDark)
         val done = replies.any { attributesReply.matches(it) }
         val queried =
-            if (done) Queried(kitty ?: false, osc22 ?: false) else Queried(kitty, osc22)
+            if (done) Queried(kitty ?: false, osc22 ?: false, dark) else Queried(kitty, osc22, dark)
         return queried to done
     }
 

@@ -15,16 +15,18 @@ public object CapsProbe {
     /**
      * Starts [terminal] in raw mode with nothing else switched on, asks, and stops it again, so the loop can start it
      * afterwards with the keyboard flags the answer allows. Keys typed meanwhile are dropped. Only a caller that owns
-     * the terminal may probe: the answers arrive as input.
+     * the terminal may probe: the answers arrive as input. With [background] (`tui.theme = "auto"`) the terminal is
+     * also asked for its background colour, within the same budget.
      */
     public fun query(
         terminal: Terminal,
+        background: Boolean = false,
         timeoutMillis: Long = TIMEOUT_MILLIS,
         clock: () -> Long = monotonicMillis(),
     ): Queried {
         terminal.start(TerminalOptions(alternateScreen = false, bracketedPaste = false))
         try {
-            terminal.write(CapsQuery.PROBE)
+            terminal.write(CapsQuery.probe(background))
             terminal.flush()
             val deadline = clock() + timeoutMillis
             val replies = mutableListOf<String>()
