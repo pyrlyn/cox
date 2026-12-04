@@ -30,6 +30,10 @@ internal fun JsonObject.with(
     return JsonObject(if (updated == null) this - head else this + (head to updated))
 }
 
+/** A layer from dotted keys and their values, such as the one the command-line flags make. */
+public fun treeOf(values: Map<String, JsonElement>): JsonObject =
+    values.entries.fold(JsonObject(emptyMap())) { tree, (key, value) -> tree.with(dotted(key), value) }
+
 /** Every leaf under this tree with its dotted key, in the tree's own order. */
 internal fun JsonObject.leaves(prefix: String = ""): List<Pair<String, JsonElement>> =
     entries.flatMap { (key, value) ->
