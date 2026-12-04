@@ -58,7 +58,8 @@ def validated(entry: dict) -> dict:
         raise SharedBuildError(f"{entry['name']}: the pin must be a full commit id: {entry.get('commit')!r}")
     for include in entry.get("include", []):
         pure = pathlib.PurePosixPath(include)
-        if pure.is_absolute() or ".." in pure.parts or not pure.parts:
+        # "." is the repository's own root build; any other path without parts is a typo.
+        if pure.is_absolute() or ".." in pure.parts or (not pure.parts and include != "."):
             raise SharedBuildError(f"{entry['name']}: unsafe include: {include!r}")
     return entry
 

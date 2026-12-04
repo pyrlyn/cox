@@ -108,10 +108,15 @@ class SharedBuildsTest(unittest.TestCase):
             {"commit": COMMIT[:12]},
             {"include": ["../outside"]},
             {"include": ["/abs"]},
+            {"include": [""]},
         ]
         for change in bad:
             with self.subTest(change=change), self.assertRaises(shared_builds.SharedBuildError):
                 shared_builds.fetch(pins(**change), self.out, FakeGit(head=""))
+
+    def test_a_build_at_the_repository_root_is_included_as_dot(self) -> None:
+        # tessera is one Gradle build at the top of its repository, not a folder of several like pyrlyn/packages.
+        self.assertEqual(["."], shared_builds.validated(pins(include=["."])["builds"][0])["include"])
 
     def test_check_names_builds_not_at_their_pin(self) -> None:
         self.assertEqual(["packages"], shared_builds.stale(pins(), self.out, FakeGit()))
