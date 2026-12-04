@@ -11,7 +11,7 @@ import cox.protocol.Role
 private const val SYSTEM_SEPARATOR = "\n\n"
 
 /** The system blocks as one text, or `null` when there are none. */
-internal fun systemText(request: Request): String? =
+public fun systemText(request: Request): String? =
     request.system.takeIf { it.isNotEmpty() }?.joinToString(SYSTEM_SEPARATOR) { it.text }
 
 /** Text blocks folded into one message are separated the way the system blocks are. */
@@ -21,10 +21,7 @@ internal fun StringBuilder.appendBlock(text: String) {
 }
 
 // Neither wire has an error flag on a tool result, so the flag travels in the text.
-internal fun Content.ToolResult.wireText(): String = if (isError) "Error: $content" else content
-
-// Microcompaction: the model sees the summary and the id it can expand.
-internal fun Content.Pointer.wireText(): String = "[archived: $summary; expand ${archive.id}]"
+public fun Content.ToolResult.wireText(): String = if (isError) "Error: $content" else content
 
 internal fun Content.Image.dataUrl(): String = "data:$mediaType;base64,$dataB64"
 
