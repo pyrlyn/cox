@@ -14,9 +14,21 @@ internal fun onKey(
     val ctrlC = key.ctrl && key.char == "c"
     if (!ctrlC) state.ctrlCArmed = false
     return when {
-        ctrlC -> ctrlC(state)
-        key.code == KeyCode.Named.Tab && state.modal == null && complete(state) -> emptyList()
-        else -> bound(state, key) ?: unbound(state, key)
+        ctrlC -> {
+            ctrlC(state)
+        }
+
+        key.ctrl && key.char == "e" && themePickerOpen(state) -> {
+            themeEdit(state)
+        }
+
+        key.code == KeyCode.Named.Tab && state.modal == null && (openShellPicker(state) || complete(state)) -> {
+            emptyList()
+        }
+
+        else -> {
+            bound(state, key) ?: unbound(state, key)
+        }
     }
 }
 
@@ -45,7 +57,10 @@ private fun unbound(
     return modalKey(state, open, key)
 }
 
-/** `Tab` on an `@` or `/` token opens the picker typing its sigil would have, the query already typed. */
+/**
+ * `Tab` on an `@` or `/` token, when [openShellPicker] had no `git` line to complete, opens the picker typing its
+ * sigil would have, the query already typed.
+ */
 private fun complete(state: State): Boolean {
     val token = state.composer.takeToken() ?: return false
     val picker =

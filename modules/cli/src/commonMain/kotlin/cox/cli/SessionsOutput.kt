@@ -1,6 +1,7 @@
 package cox.cli
 
 import cox.store.RolloutHit
+import cox.tui.treePrefix
 import kotlinx.serialization.json.JsonElement
 
 private const val DETAIL_RULE = 110

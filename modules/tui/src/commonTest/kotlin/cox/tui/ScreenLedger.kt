@@ -132,6 +132,13 @@ object ScreenLedger {
                     "it/it__agents__agents_overlay_rollout.snap",
                     "unit/cox_tui__theme_editor__tests__theme_editor_dark.snap",
                     "unit/cox_tui__theme_editor__tests__theme_editor_ascii.snap",
+                ) +
+                drawn(
+                    "PickerScreensTest",
+                    "it/it__frames__composer_at_mention_open.snap",
+                    "it/it__frames__composer_slash_palette.snap",
+                    "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
+                    "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
                 )
         ).toMap()
 
@@ -191,6 +198,10 @@ object ScreenLedger {
                     "unit/cox_tui__view__tests__context_overlay_dark.snap",
                     "unit/cox_tui__view__tests__context_overlay_light.snap",
                     "unit/cox_tui__view__tests__context_overlay_no_color.snap",
+                ) +
+                corrected(
+                    "PickerScreensTest",
+                    *screens("file_picker_on_at_mention", "slash_command_palette", "theme_picker_over_the_built_ins"),
                 )
         ).toMap()
 
@@ -239,13 +250,6 @@ object ScreenLedger {
     /** The modal, picker and overlay slices draw these. */
     val notDrawnYet: Set<String> =
         setOf(
-            "it/it__frames__composer_at_mention_open.snap",
-            "it/it__frames__composer_slash_palette.snap",
-            "screens/screenshots__screen_file_picker_on_at_mention.snap",
-            "screens/screenshots__screen_slash_command_palette.snap",
-            "screens/screenshots__screen_theme_picker_over_the_built_ins.snap",
-            "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
-            "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
         )
 
     /** The entry for [path], or `null` when the ledger does not place it. */

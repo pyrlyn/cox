@@ -1,5 +1,6 @@
 package cox.sandbox
 
+import cox.glob.Utf8Order
 import cox.protocol.ToolError
 import cox.protocol.ToolException
 import kotlinx.cinterop.CPointer

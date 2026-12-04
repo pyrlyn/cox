@@ -1,5 +1,7 @@
 package cox.search
 
+import cox.glob.Utf8Order
+
 /** A file found by name, with the time it can be ordered by. */
 public data class Candidate(
     /** The path as shown to the caller. */
@@ -41,4 +43,35 @@ public fun rankByQuery(
         .mapNotNull { candidate -> fuzzy.score(candidate.display)?.let { it.score to candidate } }
         .sortedWith(compareByDescending<Pair<Int, Candidate>> { it.first }.thenBy { it.second.display.length })
         .map { it.second }
+}
+
+/**
+ * [rows] reordered by the fuzzy score of [query], best first, without the rows it does not match; equal scores in
+ * UTF-8 order, as the archive's picker sorted them, so a list ranks the same on every run. Rows are scored as paths,
+ * the one config the picker shares with `glob`.
+ */
+public fun rankRows(
+    rows: List<String>,
+    query: String,
+): List<String> {
+    val fuzzy = FuzzyQuery(query, paths = true)
+    return rows
+        .mapNotNull { row -> fuzzy.score(row)?.let { it.score to row } }
+        .sortedWith(compareByDescending<Pair<Int, String>> { it.first }.thenBy(Utf8Order) { it.second })
+        .map { it.second }
+}
+
+/**
+ * Every file under the directory [root] the ignore rules allow, relative to it and in UTF-8 order: what the `@`
+ * picker offers. It is the walk `grep` and `glob` take, so the picker lists what `glob` would find.
+ */
+public suspend fun workspaceFiles(
+    files: SearchFiles,
+    root: SearchRoot,
+): List<String> {
+    val prefix = child(root.path, "")
+    return SearchWalk(files)
+        .files(root)
+        .map { it.removePrefix(prefix) }
+        .sortedWith(Utf8Order)
 }

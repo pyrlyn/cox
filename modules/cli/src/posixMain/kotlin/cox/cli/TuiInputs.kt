@@ -66,5 +66,12 @@ internal suspend fun gitStatus(cwd: String): GitStatus? {
     return GitStatus.of(branch, git(cwd, "diff", "--numstat", "HEAD").orEmpty())
 }
 
+/** Local branches, most recently committed first, for `Tab` after `git checkout`; none outside a repository. */
+internal suspend fun gitBranches(cwd: String): List<String> =
+    git(cwd, "for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads")
+        ?.lines()
+        ?.filter { it.isNotEmpty() }
+        .orEmpty()
+
 /** `git diff HEAD` for `Ctrl+G`, or `null` outside a repository. */
 internal suspend fun gitDiff(cwd: String): String? = git(cwd, "diff", "HEAD")
