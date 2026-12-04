@@ -13,7 +13,19 @@ import kotlinx.io.writeString
 internal object StoreFiles {
     private const val TEMP_SUFFIX = ".tmp"
 
-    fun createDirs(dir: Path) = io { SystemFileSystem.createDirectories(dir, mustCreate = false) }
+    /**
+     * Creates [dir] and its parents. Two processes opening a fresh home at once race to create the same folders,
+     * and kotlinx-io fails the one that finds a folder made between its check and its own create: a folder that
+     * exists afterwards is a success.
+     */
+    fun createDirs(dir: Path) =
+        io {
+            try {
+                SystemFileSystem.createDirectories(dir, mustCreate = false)
+            } catch (e: IOException) {
+                if (SystemFileSystem.metadataOrNull(dir)?.isDirectory != true) throw e
+            }
+        }
 
     fun exists(path: Path): Boolean = io { SystemFileSystem.exists(path) }
 
@@ -22,14 +34,8 @@ internal object StoreFiles {
     /** The whole file, or `null` when it does not exist. */
     fun bytesOrNull(path: Path): ByteArray? =
         io {
-            if (SystemFileSystem.exists(
-                    path,
-                )
-            ) {
-                SystemFileSystem.source(path).buffered().use { it.readByteArray() }
-            } else {
-                null
-            }
+            if (!SystemFileSystem.exists(path)) return@io null
+            SystemFileSystem.source(path).buffered().use { it.readByteArray() }
         }
 
     /** Appends [text] and flushes it to the operating system before returning. */
