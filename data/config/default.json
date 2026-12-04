@@ -1,0 +1,622 @@
+{
+  "core": {
+    "home": "~/.cox",
+    "workspace_roots": [],
+    "max_turns": 200,
+    "parallel_tools": 4,
+    "max_concurrent_subagents": 8,
+    "log_level": "info",
+    "profile": "",
+    "mode": "editor"
+  },
+  "tiers": {
+    "cheap": {
+      "provider": "anthropic",
+      "model": "claude-haiku-4-5",
+      "effort": "low",
+      "max_tokens": 4096
+    },
+    "code": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5",
+      "effort": "high",
+      "max_tokens": 16384,
+      "thinking": "adaptive"
+    },
+    "think": {
+      "provider": "anthropic",
+      "model": "claude-fable-5-1",
+      "effort": "high",
+      "max_tokens": 32768,
+      "thinking": "adaptive",
+      "confirm": true
+    }
+  },
+  "jobs": {
+    "main": "code",
+    "plan": "think",
+    "compact": "cheap",
+    "title": "cheap",
+    "summarize": "cheap",
+    "commit": "cheap",
+    "memory": "cheap",
+    "explore": "cheap",
+    "shell": "cheap",
+    "agent": "cheap",
+    "hook": "cheap"
+  },
+  "providers": {
+    "anthropic": {
+      "base_url": "https://api.anthropic.com",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "cache_ttl": "5m",
+      "fallbacks": true,
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "claude-haiku-4-5",
+          "display_name": "Claude Haiku 4.5 (latest)",
+          "context_window": 200000,
+          "efforts": [
+            "low"
+          ],
+          "images": true
+        },
+        {
+          "id": "claude-sonnet-5",
+          "display_name": "Claude Sonnet 5",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "claude-opus-5",
+          "display_name": "Claude Opus 5",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "claude-fable-5-1",
+          "display_name": "Claude Fable 5.1",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        }
+      ]
+    },
+    "openai": {
+      "base_url": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "api": "responses",
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "gpt-5.1",
+          "display_name": "GPT-5.1",
+          "context_window": 400000,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "images": true
+        },
+        {
+          "id": "gpt-5.5",
+          "display_name": "GPT-5.5",
+          "context_window": 1050000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "display_name": "GPT-5.6 Sol",
+          "context_window": 1050000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        }
+      ]
+    },
+    "local": {
+      "base_url": "http://localhost:11434/v1",
+      "api_key_env": "",
+      "api": "chat",
+      "model": "qwen3-coder",
+      "context_window": 32768,
+      "timeout_s": 600,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "qwen3-coder",
+          "context_window": 32768,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ]
+        }
+      ]
+    },
+    "lmstudio": {
+      "base_url": "http://localhost:1234",
+      "api_key_env": "LM_API_TOKEN",
+      "model": "",
+      "context_window": 0,
+      "load": false,
+      "timeout_s": 600,
+      "max_retries": 4
+    },
+    "typesafe": {
+      "base_url": "https://api.typesafe.ai",
+      "api_key_env": "TYPESAFE_API_KEY",
+      "model": "jev-latest",
+      "timeout_s": 30,
+      "max_retries": 2,
+      "models": [
+        {
+          "id": "jev-latest",
+          "context_window": 128000,
+          "efforts": [
+            "low"
+          ]
+        }
+      ]
+    },
+    "deepseek": {
+      "base_url": "https://api.deepseek.com",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "api": "chat",
+      "model": "deepseek-v4-pro",
+      "context_window": 1000000,
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "deepseek-v4-flash",
+          "display_name": "DeepSeek V4 Flash",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": false
+        },
+        {
+          "id": "deepseek-v4-flash-vision-exp",
+          "display_name": "DeepSeek V4 Flash Vision Exp",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        }
+      ]
+    },
+    "openrouter": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "api": "chat",
+      "model": "anthropic/claude-sonnet-5",
+      "context_window": 1000000,
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "anthropic/claude-sonnet-5",
+          "display_name": "Claude Sonnet 5",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "anthropic/claude-opus-5",
+          "display_name": "Claude Opus 5",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "deepseek/deepseek-v4-pro",
+          "display_name": "DeepSeek V4 Pro",
+          "context_window": 1048576,
+          "efforts": [
+            "high",
+            "xhigh"
+          ],
+          "images": false
+        },
+        {
+          "id": "qwen/qwen3-coder-plus",
+          "display_name": "Qwen3 Coder Plus",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": false
+        },
+        {
+          "id": "x-ai/grok-4.3",
+          "display_name": "Grok 4.3",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "images": true
+        }
+      ]
+    },
+    "moonshot": {
+      "base_url": "https://api.moonshot.ai/v1",
+      "api_key_env": "MOONSHOT_API_KEY",
+      "api": "chat",
+      "model": "kimi-k2.6",
+      "context_window": 262144,
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "kimi-k2.6",
+          "display_name": "Kimi K2.6",
+          "context_window": 262144,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        },
+        {
+          "id": "kimi-k2.7-code",
+          "display_name": "Kimi K2.7 Code",
+          "context_window": 262144,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": true
+        }
+      ]
+    },
+    "z-ai": {
+      "base_url": "https://api.z.ai/api/paas/v4",
+      "api_key_env": "ZHIPU_API_KEY",
+      "api": "chat",
+      "model": "glm-5.2",
+      "context_window": 1000000,
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "glm-5.2",
+          "display_name": "GLM-5.2",
+          "context_window": 1000000,
+          "efforts": [
+            "high",
+            "xhigh"
+          ],
+          "images": false
+        },
+        {
+          "id": "glm-5.3",
+          "display_name": "GLM-5.3",
+          "context_window": 1000000,
+          "efforts": [
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "images": false
+        }
+      ]
+    },
+    "gemini": {
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_key_env": "GEMINI_API_KEY",
+      "api": "chat",
+      "model": "gemini-3.8-flash",
+      "timeout_s": 120,
+      "max_retries": 4,
+      "models": [
+        {
+          "id": "gemini-3.8-flash",
+          "display_name": "Gemini 3.8 Flash",
+          "context_window": 1048576,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "reasoning_effort": true,
+          "images": true
+        },
+        {
+          "id": "gemini-3.1-pro-preview",
+          "display_name": "Gemini 3.1 Pro Preview",
+          "context_window": 1048576,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "reasoning_effort": true,
+          "images": true
+        },
+        {
+          "id": "gemini-3.5-flash-lite",
+          "display_name": "Gemini 3.5 Flash Lite",
+          "context_window": 1048576,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "reasoning_effort": true,
+          "images": true
+        }
+      ]
+    }
+  },
+  "context": {
+    "compact_at": 0.75,
+    "keep_turns": 2,
+    "microcompact_after_turns": 6,
+    "tool_output_visible_bytes": 8192,
+    "tool_output_head_lines": 60,
+    "tool_output_tail_lines": 20,
+    "dedup_window_turns": 8,
+    "instruction_budget_tokens": 8000,
+    "memory_budget_tokens": 800,
+    "deferred_tools": true,
+    "system_prompt": "default",
+    "repomap_budget_tokens": 0
+  },
+  "compaction": {
+    "strategy": "state+llm"
+  },
+  "permissions": {
+    "mode": "default",
+    "approval": "on-request",
+    "allow": [],
+    "ask": [],
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Bash(rm -rf /*)"
+    ],
+    "import_claude_settings": true,
+    "allow_for_session_persists": false
+  },
+  "sandbox": {
+    "mode": "workspace-write",
+    "network": false,
+    "writable": [],
+    "readonly_in_workspace": [
+      ".git",
+      ".cox",
+      ".claude",
+      ".agents",
+      ".codex",
+      ".aws"
+    ],
+    "linux_backend": "auto"
+  },
+  "budget": {
+    "session_usd": 5.0,
+    "monthly_usd": 100.0,
+    "warn_at": 0.8,
+    "cheap_counts": true
+  },
+  "tui": {
+    "vim": false,
+    "theme": "auto",
+    "inline": true,
+    "show_thinking": "collapsed",
+    "screen_reader": false,
+    "mouse": true,
+    "glyphs": "auto",
+    "icons": {},
+    "color": "auto",
+    "syntax_theme": "",
+    "diff": "auto",
+    "git": true,
+    "notify": "auto",
+    "motion": "full",
+    "caps": {},
+    "status_line": {
+      "command": "",
+      "refresh_s": 0,
+      "timeout_ms": 2000
+    }
+  },
+  "hooks": {
+    "timeout_s": 60,
+    "fail_open": true
+  },
+  "mcp": {
+    "timeout_s": 30,
+    "deferred": true,
+    "servers": {}
+  },
+  "lsp": {
+    "enabled": true,
+    "timeout_s": 30,
+    "quiet_ms": 500,
+    "after_edit": false,
+    "after_edit_ms": 1500,
+    "servers": {
+      "rust": {
+        "command": "rust-analyzer",
+        "args": [],
+        "extensions": [
+          "rs"
+        ]
+      },
+      "typescript": {
+        "command": "typescript-language-server",
+        "args": [
+          "--stdio"
+        ],
+        "extensions": [
+          "ts",
+          "tsx",
+          "js",
+          "jsx"
+        ]
+      },
+      "python": {
+        "command": "pyright-langserver",
+        "args": [
+          "--stdio"
+        ],
+        "extensions": [
+          "py"
+        ]
+      },
+      "go": {
+        "command": "gopls",
+        "args": [],
+        "extensions": [
+          "go"
+        ]
+      }
+    }
+  },
+  "tools": {
+    "project": false
+  },
+  "project": {
+    "check": "",
+    "test": "",
+    "lint": "",
+    "fmt": ""
+  },
+  "voice": {
+    "enabled": false,
+    "model": "base.en",
+    "language": "en",
+    "key": "alt+v",
+    "auto_submit": true,
+    "max_seconds": 120
+  },
+  "plugins": {
+    "enabled": true,
+    "decide": {
+      "min_confidence": 0.6,
+      "route_ms": 300,
+      "route_margin": 0.15,
+      "risk_ms": 200,
+      "approve_hint_ms": 200,
+      "compact_ms": 500,
+      "rank_ms": 300,
+      "salience_ms": 300
+    }
+  },
+  "memory": {
+    "enabled": true,
+    "extract": false,
+    "dir": "",
+    "salience_min": 0.3
+  },
+  "session": {
+    "auto_title": true
+  },
+  "telemetry": {
+    "otel": false,
+    "endpoint": ""
+  },
+  "record": {
+    "redact": true
+  },
+  "desktop": {
+    "menu_bar": true,
+    "remote_hosts": [],
+    "appearance": {
+      "material": "frosted",
+      "opacity": 0.42,
+      "blur": 34,
+      "depth": 1.0,
+      "specular": 1.0,
+      "tint": true,
+      "dark_highlight": "none",
+      "dark_highlight_scope": "controls"
+    },
+    "transcript": {
+      "cross_block_selection": true,
+      "text_size": 13.5,
+      "line_height": 1.55
+    },
+    "context": {
+      "cache_hit": "turn"
+    },
+    "review": {
+      "send": "queue"
+    }
+  },
+  "autonomous": {
+    "gates": [],
+    "max_continuations": 3,
+    "max_turns": 12,
+    "max_tokens": 80000,
+    "timeout_secs": 1800,
+    "gate_retries": 3,
+    "gate_timeout_secs": 300
+  }
+}

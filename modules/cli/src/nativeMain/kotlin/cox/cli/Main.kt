@@ -1,12 +1,14 @@
 package cox.cli
 
+import cli.terminalSettings
+import cli.write
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import platform.posix.fputs
-import platform.posix.getenv
 import platform.posix.stderr
+import process.envVars
 import kotlin.system.exitProcess
 
 @OptIn(ExperimentalForeignApi::class)
@@ -20,19 +22,14 @@ private object StdConsole : Console {
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun env(name: String): String? = getenv(name)?.toKString()?.takeIf { it.isNotEmpty() }
-
-/**
- * The store's folder: `COX_HOME`, else `.cox` in the user's home (`USERPROFILE` on Windows, which sets no `HOME`).
- * Never the working directory: the archive once defaulted to it and created an empty store wherever cox ran.
- */
-private fun coxHome(): Path {
-    env("COX_HOME")?.let { return Path(it) }
-    val user = env("HOME") ?: env("USERPROFILE") ?: error("neither COX_HOME nor HOME is set")
-    return Path(user, ".cox")
-}
-
 public fun main(arguments: Array<String>) {
-    exitProcess(runBlocking { runCli(arguments.toList(), StdConsole, ::coxHome) })
+    val host =
+        Host(
+            console = StdConsole,
+            environment = envVars().toMap(),
+            cwd = SystemFileSystem.resolve(Path(".")),
+            settings = terminalSettings(BIN),
+            printExit = { it.write() },
+        )
+    exitProcess(runBlocking { runCli(arguments.toList(), host) })
 }

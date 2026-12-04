@@ -1,0 +1,325 @@
+[core]
+home = "~/.cox"                 # COX_HOME overrides
+workspace_roots = []            # empty = git root of cwd, else cwd; extra roots via --add-dir
+max_turns = 200                 # per UserTurn, counts provider calls
+parallel_tools = 4
+max_concurrent_subagents = 8     # cap on running TaskKind::Agent tasks, foreground + background (T34.2)
+log_level = "info"              # tracing filter; file log at ~/.cox/logs/cox.log
+profile = ""                    # "" (default) | "minimal" (T30.1: the lean prefix); also `cox --profile minimal`
+mode = "editor"                 # editor (default) | architect (P42: plan + think); also `cox --mode`, `/mode`
+
+[tiers.cheap]
+provider = "anthropic"
+model = "claude-haiku-4-5"
+effort = "low"
+max_tokens = 4096
+
+[tiers.code]
+provider = "anthropic"
+model = "claude-sonnet-5"
+effort = "high"
+max_tokens = 16384
+thinking = "adaptive"
+
+[tiers.think]
+provider = "anthropic"
+model = "claude-fable-5-1"
+effort = "high"
+max_tokens = 32768
+thinking = "adaptive"
+confirm = true                  # cannot be set false in project config
+
+[jobs]                          # job → tier; values must name a tier
+main = "code"
+plan = "think"
+compact = "cheap"
+title = "cheap"
+summarize = "cheap"
+commit = "cheap"
+memory = "cheap"
+explore = "cheap"
+shell = "cheap"
+agent = "cheap"
+hook = "cheap"
+
+[providers.anthropic]
+base_url = "https://api.anthropic.com"
+api_key_env = "ANTHROPIC_API_KEY"   # else keyring entry "cox/anthropic"
+cache_ttl = "5m"                    # "5m" | "1h"
+fallbacks = true                    # fallbacks: "default" + beta header
+timeout_s = 120
+max_retries = 4
+models = [{id="claude-haiku-4-5", display_name="Claude Haiku 4.5 (latest)", context_window=200000, efforts=["low"], images=true}, {id="claude-sonnet-5", display_name="Claude Sonnet 5", context_window=1000000, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="claude-opus-5", display_name="Claude Opus 5", context_window=1000000, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="claude-fable-5-1", display_name="Claude Fable 5.1", context_window=1000000, efforts=["low", "medium", "high", "xhigh"], images=true}]   # id, context window, efforts per model (effort values from models.dev)
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"      # else keyring entry "cox/openai"
+api = "responses"                   # "responses" | "chat"
+timeout_s = 120
+max_retries = 4
+models = [{id="gpt-5.1", display_name="GPT-5.1", context_window=400000, efforts=["low", "medium", "high"], images=true}, {id="gpt-5.5", display_name="GPT-5.5", context_window=1050000, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="gpt-5.6-sol", display_name="GPT-5.6 Sol", context_window=1050000, efforts=["low", "medium", "high", "xhigh"], images=true}]   # id, context window, efforts per model (effort values from models.dev)
+
+[providers.local]
+base_url = "http://localhost:11434/v1"
+api_key_env = ""                    # empty = no key; most local servers need none
+api = "chat"
+model = "qwen3-coder"
+context_window = 32768              # local servers do not report it
+timeout_s = 600                     # higher than a remote section's 120: local prefill is slow (T30.23)
+max_retries = 4
+models = [{id="qwen3-coder", context_window=32768, efforts=["low", "high", "xhigh"]}]   # id, context window, efforts per model
+
+[providers.lmstudio]
+base_url = "http://localhost:1234"
+api_key_env = "LM_API_TOKEN"        # else keyring entry "cox/lmstudio"; neither = no x-api-key header
+model = ""                          # usually left unset; pin via tiers.code.model / --tier code=<model>
+context_window = 0                  # 0 = ask the server (GET /api/v1/models), then the model catalog
+load = false                        # true = load the model at session start if it is not loaded (with context_window)
+timeout_s = 600                     # local prefill is slow, same rationale as `local`
+max_retries = 4
+
+[providers.typesafe]
+base_url = "https://api.typesafe.ai"   # client appends /v1/systemone
+api_key_env = "TYPESAFE_API_KEY"        # else keyring entry "cox/typesafe"
+model = "jev-latest"
+timeout_s = 30
+max_retries = 2
+models = [{id="jev-latest", context_window=128000, efforts=["low"]}]   # decisions are cheap-tier only
+
+# Type-2 (compatible) providers: OpenAI-Chat-shaped APIs, no code per vendor
+# (docs/design/providers.md). Point a tier at one: tiers.code.provider = "deepseek".
+
+[providers.deepseek]
+base_url = "https://api.deepseek.com"   # client appends /chat/completions
+api_key_env = "DEEPSEEK_API_KEY"    # else keyring entry "cox/deepseek"
+api = "chat"
+model = "deepseek-v4-pro"
+context_window = 1000000
+timeout_s = 120
+max_retries = 4
+models = [{id="deepseek-v4-flash", display_name="DeepSeek V4 Flash", context_window=1000000, efforts=["low", "high", "xhigh"], images=true}, {id="deepseek-v4-pro", display_name="DeepSeek V4 Pro", context_window=1000000, efforts=["low", "high", "xhigh"], images=false}, {id="deepseek-v4-flash-vision-exp", display_name="DeepSeek V4 Flash Vision Exp", context_window=1000000, efforts=["low", "high", "xhigh"], images=true}]   # id, context window, efforts per model (effort values from models.dev)
+
+[providers.openrouter]
+base_url = "https://openrouter.ai/api/v1"
+api_key_env = "OPENROUTER_API_KEY"  # else keyring entry "cox/openrouter"
+api = "chat"
+model = "anthropic/claude-sonnet-5"
+context_window = 1000000
+timeout_s = 120
+max_retries = 4
+models = [{id="anthropic/claude-sonnet-5", display_name="Claude Sonnet 5", context_window=1000000, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="anthropic/claude-opus-5", display_name="Claude Opus 5", context_window=1000000, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="deepseek/deepseek-v4-pro", display_name="DeepSeek V4 Pro", context_window=1048576, efforts=["high", "xhigh"], images=false}, {id="qwen/qwen3-coder-plus", display_name="Qwen3 Coder Plus", context_window=1000000, efforts=["low", "high", "xhigh"], images=false}, {id="x-ai/grok-4.3", display_name="Grok 4.3", context_window=1000000, efforts=["low", "medium", "high"], images=true}]   # curated coding subset; the full 359-model list lives in models.dev
+
+[providers.moonshot]
+base_url = "https://api.moonshot.ai/v1"
+api_key_env = "MOONSHOT_API_KEY"    # else keyring entry "cox/moonshot"
+api = "chat"
+model = "kimi-k2.6"
+context_window = 262144
+timeout_s = 120
+max_retries = 4
+models = [{id="kimi-k2.6", display_name="Kimi K2.6", context_window=262144, efforts=["low", "medium", "high", "xhigh"], images=true}, {id="kimi-k2.7-code", display_name="Kimi K2.7 Code", context_window=262144, efforts=["low", "high", "xhigh"], images=true}]   # id, context window, efforts per model
+
+[providers.z-ai]
+base_url = "https://api.z.ai/api/paas/v4"
+api_key_env = "ZHIPU_API_KEY"       # else keyring entry "cox/z-ai"
+api = "chat"
+model = "glm-5.2"
+context_window = 1000000
+timeout_s = 120
+max_retries = 4
+models = [{id="glm-5.2", display_name="GLM-5.2", context_window=1000000, efforts=["high", "xhigh"], images=false}, {id="glm-5.3", display_name="GLM-5.3", context_window=1000000, efforts=["low", "high", "xhigh"], images=false}]   # id, context window, efforts per model
+
+# Gemini through Google's OpenAI-compatible endpoint (P39, A70). Google calls
+# that endpoint beta. Every Gemini 3 model always reasons, so each declares
+# `reasoning_effort`. `context_window`, `efforts` and `display_name` come from
+# `cox-vendor models` (models.dev provider `google`), never by hand.
+[providers.gemini]
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai"   # client appends /chat/completions
+api_key_env = "GEMINI_API_KEY"      # else keyring entry "cox/gemini"
+api = "chat"                        # Google calls its OpenAI compatibility beta: https://ai.google.dev/gemini-api/docs/openai
+model = "gemini-3.8-flash"
+timeout_s = 120
+max_retries = 4
+models = [{id="gemini-3.8-flash", display_name="Gemini 3.8 Flash", context_window=1048576, efforts=["low", "medium", "high"], reasoning_effort=true, images=true}, {id="gemini-3.1-pro-preview", display_name="Gemini 3.1 Pro Preview", context_window=1048576, efforts=["low", "medium", "high"], reasoning_effort=true, images=true}, {id="gemini-3.5-flash-lite", display_name="Gemini 3.5 Flash Lite", context_window=1048576, efforts=["low", "medium", "high"], reasoning_effort=true, images=true}]
+
+[context]
+compact_at = 0.75                   # fraction of max_context
+keep_turns = 2
+microcompact_after_turns = 6
+tool_output_visible_bytes = 8192
+tool_output_head_lines = 60
+tool_output_tail_lines = 20
+dedup_window_turns = 8
+instruction_budget_tokens = 8000
+memory_budget_tokens = 800
+deferred_tools = true
+system_prompt = "default"       # default | minimal (T30.1); `core.profile = "minimal"` implies it
+repomap_budget_tokens = 0           # repo map in system[2] (P43); 0 = off until the T43.6 bench
+
+[compaction]
+strategy = "state+llm"              # state+llm | llm (T59.1): state+llm writes files touched and errors seen from the transcript; llm is the opt-out
+
+[permissions]
+mode = "default"                    # default | plan | auto | bypass (bypass only via flag)
+approval = "on-request"             # untrusted | on-request | on-failure | never
+allow = []                          # rule strings, §1.8; a project config cannot set allow (its list is ignored)
+ask = []                            # a project config adds rules to this list, never replaces it
+deny = ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Bash(rm -rf /*)"]  # a project config adds rules to this list, never replaces it
+import_claude_settings = true
+allow_for_session_persists = false  # T69.2: true also appends a Bash(<command>:*) prefix rule per approved shell command to allow in the user config, once; never for an opaque line, a denied line or another tool
+
+[sandbox]
+mode = "workspace-write"            # read-only | workspace-write | danger-full-access
+network = false
+writable = []                       # extra writable roots
+readonly_in_workspace = [".git", ".cox", ".claude", ".agents", ".codex", ".aws"]
+linux_backend = "auto"              # auto | bwrap | landlock | none
+
+[budget]
+session_usd = 5.0
+monthly_usd = 100.0
+warn_at = 0.8
+cheap_counts = true
+
+[tui]
+vim = false
+theme = "auto"                      # auto | dark | light | a built-in (cox-dark, cox-light, system) or a `~/.cox/themes/<name>.toml` file's stem; `auto` queries the terminal's OSC 11 background colour once, before raw mode, with a 100 ms timeout (T22.6) — tmux, a query error, or no reply within the timeout falls back to `dark`, same as before this query existed. An explicit `dark`/`light` (config file or `COX_TUI_THEME`) always wins over detection; a named theme follows the same read unless its file pins a `variant`. `cox doctor` reports what `auto` resolved to. `/theme` previews and writes this (T24.2).
+inline = true
+show_thinking = "collapsed"         # collapsed | hidden | full
+screen_reader = false               # the plain surface (T29.1): flat labelled lines, numbered prompts, no cursor movement, BEL when a turn ends; same as `--plain` or `COX_PLAIN=1`
+mouse = true                        # the wheel scrolls the transcript, the diff view and pickers 3 lines/rows a tick; no in-app toggle key, so false leaves the terminal's own mouse reporting (and text selection) untouched (T22.4)
+glyphs = "auto"                     # auto | unicode | ascii
+icons = {}                          # [tui.icons] name = "glyph" overrides one symbol
+color = "auto"                      # auto | none | 16 | 256 | true (NO_COLOR forces none)
+syntax_theme = ""                   # syntect theme for code, diffs and file output ("" follows theme); a `.tmTheme` file in `~/.cox/themes/` is merged in at startup and offered by `/theme` under a `syntax: ` prefix (T24.2)
+diff = "auto"                       # auto | side | stacked — edit cards, the approval modal and Ctrl+G split old and new side by side from 120 columns (auto and side alike; narrower stays stacked), stacked never splits; replaced lines highlight the changed words (T24.5)
+git = true                          # branch and +n -m in the status line, polled every 2 s
+notify = "auto"                     # auto | always | off — OSC 9 (OSC 777 on VTE) plus BEL when a turn ends, an approval waits or ask_user asks; auto only while the terminal is unfocused (focus reporting), always regardless, off never (T23.5)
+motion = "full"                     # full | reduced — reduced draws a running tool's spinner as one still glyph and replaces its ticking elapsed time with `running` (T24.7)
+caps = {}                           # [tui.caps] name = bool overrides one detected cox_tui::term::Caps field (truecolor, kitty_keyboard, osc8, osc52, osc9, osc9_4, osc22, focus, images) for a terminal detection guesses wrong about; unset fields are auto-detected, `cox doctor` shows the source of each (T23.0)
+
+[tui.status_line]
+command = ""                        # a /bin/sh -c command fed the status JSON (Claude Code's statusLine field names) on stdin; its first output line is one row above the status line, re-run 300 ms after the status changes; runs sandboxed read-only without network, output passes sanitize (colours and links stripped); "" is off; a project config cannot set it (T46.1)
+refresh_s = 0                       # also re-run every this many seconds (0 = off, at most 3600)
+timeout_ms = 2000                   # a run that takes longer is killed and the row goes blank (100 to 10000)
+
+[hooks]
+timeout_s = 60                      # seconds per [[hooks.<Event>]] process (a hook's own timeout_s overrides); stdin carries the Claude Code JSON payload, exit 2 blocks, stdout may carry updatedInput or additionalContext; a project config or a repository .claude file cannot add or change hook commands (T64.1) — they are reverted; user config and ~/.claude can. Each entry's kind is command (the default, so an old entry stays a shell line), prompt or http; command holds the shell line, the prompt text or the URL (T67.1)
+fail_open = true                    # a hook that crashes, times out or has an invalid matcher regex is warned about and skipped, never fatal (D14). matcher is an exact tool name, or — when it carries a regex metacharacter — a regex over the tool name (T22.3). Events: UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, PreCompact, PostCompact, SessionStart (payload source: startup | resume | clear; stdout additionalContext joins the volatile system block), SessionEnd, PermissionRequest, SubagentStart, SubagentStop, Notification (observe-only kind/message/title payload on ApprovalRequired, TurnDone and ask_user)
+
+[mcp]
+timeout_s = 30
+deferred = true
+servers = {}                        # [mcp.servers.<name>] command/args/url/env/sandbox — same shape as .mcp.json, plus sandbox=false to opt a named stdio server out of the sandbox wrap (default true, T33.42); [mcp.servers.<name>] is user config only — a project config cannot set mcp.servers (a repository must not choose a program cox runs or a URL it contacts)
+
+[lsp]
+enabled = true                      # the deferred ReadOnly `diagnostics` tool (P41): one sandboxed stdio LSP server per language per session, killed when the session ends
+timeout_s = 30                      # seconds per diagnostics request
+quiet_ms = 500                      # after the last pushed publishDiagnostics, wait this long before taking the result as complete
+after_edit = false                  # edit and write end their result with the diagnostics they introduced, asked only of a language server that already runs (an edit never starts one)
+after_edit_ms = 1500                # longest wait for those diagnostics after a change; a slow or dead server adds nothing
+
+[lsp.servers.rust]                  # one [lsp.servers.<name>] table per language
+command = "rust-analyzer"           # program to spawn, found on PATH, under the same sandbox wrap as an MCP stdio server; [lsp.servers.<name>] is user config only — a project config cannot set lsp.servers (a repository must not choose a program cox runs)
+args = []                           # arguments to command
+extensions = ["rs"]                 # file extensions, without the dot, this server is asked about
+
+[lsp.servers.typescript]
+command = "typescript-language-server"
+args = ["--stdio"]
+extensions = ["ts", "tsx", "js", "jsx"]
+
+[lsp.servers.python]
+command = "pyright-langserver"
+args = ["--stdio"]
+extensions = ["py"]
+
+[lsp.servers.go]
+command = "gopls"
+args = []
+extensions = ["go"]
+
+[tools]
+project = false                    # offer the `project` tool: one call runs the project's own check, test, lint or format-check command (detected from justfile, Cargo.toml, package.json, go.mod or pyproject.toml) through the same sandbox and approval path as `bash`, so it asks exactly as `bash` does for that command (T59.5)
+
+[project]
+check = ""                          # command for `project` action check; empty detects it from the manifests. Runs under `bash`'s sandbox and permission rules, so a project config may set it
+test = ""                           # command for `project` action test; empty detects it
+lint = ""                           # command for `project` action lint; empty detects it
+fmt = ""                            # command for `project` action fmt, a format check that must not rewrite files; empty detects it
+
+[voice]
+enabled = false                    # push-to-talk dictation in the TUI (P54), transcribed on this machine with whisper; only in a cox built with the `voice` feature. User config only: a project config cannot set any voice.* key (a repository must not switch the microphone on or choose the model file)
+model = "base.en"                   # whisper model: tiny.en, base.en, small.en, tiny, base or small; fetched only by `cox voice model download <name>` after you confirm
+language = "en"                     # ISO-639-1 code for whisper, or "auto" to detect
+key = "alt+v"                       # press to record, press again to stop; where the terminal reports key releases, hold to record
+auto_submit = true                  # submit the transcript like Enter, only when the draft was empty before recording
+max_seconds = 120                   # longest recording kept in memory; audio is never written to disk
+
+[plugins]
+enabled = true                      # WASM plugins (docs/design/plugins.md); only a plugin granted for its exact package digest loads; a project config can turn this off, never on; env COX_PLUGINS_ENABLED, flag --no-plugins. A [plugins.<id>] table is that plugin's own config, passed unchanged to its cox_init as InitIn.config; the plugin validates it
+
+[plugins.decide]                    # decision points (docs/design/plugins.md §4): route = "<plugin id>" lets that granted plugin (decide:route) move a main turn down a tier, never up, never to think; a point with no plugin is off
+min_confidence = 0.6                # advice with lower or no confidence is ignored and the static pick stands
+route_ms = 300                      # route's latency budget; a later answer is ignored
+route_margin = 0.15                 # route offers cheap only when its predicted turn cost (catalog prices, last prefix size, cache write vs read) is at most (1 - route_margin) x the code tier's
+risk_ms = 200                       # risk = "<plugin id>" may raise a tool call to destructive, never lower it; asked only when that changes the permission outcome
+approve_hint_ms = 200               # approve_hint = "<plugin id>" may add a caution note to an approval prompt, never say a call looks safe
+compact_ms = 500                    # compact = "<plugin id>" may compact before the threshold, never skip a due compaction
+rank_ms = 300                       # rank = "<plugin id>" may reorder or drop tool_search hits, never add one
+salience_ms = 300                   # salience = "<plugin id>" scores each extracted memory item; may drop against memory.salience_min, never add or edit one
+
+[memory]
+enabled = true
+extract = false                     # end-of-session extraction on cheap tier
+dir = ""                            # default ~/.cox/projects/<slug>/memory
+salience_min = 0.3                  # an extracted item scoring below this against salience's Score is dropped; the plugin cannot move this bar
+
+[session]
+auto_title = true                   # after the first turn, one cheap `title` job names the session (A113); a title the user set is never replaced
+
+[telemetry]
+otel = false
+endpoint = ""
+
+[record]
+redact = true
+
+[desktop]
+menu_bar = true                     # show cox's menu-bar extra: what needs you, what runs, today's spend (T51.14)
+remote_hosts = []                   # ssh host aliases the app connects to, each its own sidebar group (T52.21); user config only — a project config cannot set it
+
+[desktop.appearance]                # the macOS app's glass (DS§3.5); the Appearance popover (⌘⌥A) and Settings › Appearance write these
+material = "frosted"                # frosted | glossy | solid — solid is forced by Reduce Transparency
+opacity = 0.42                      # window and pane background opacity, 0 (clear) … 1 (opaque); text panels never drop below 0.8
+blur = 34                           # background blur in pt, 0 … 60 (frosted); glossy reads it as reflection
+depth = 1.0                         # elevation scale, 0 (flat, standard macOS look) … 1 (full shadows and highlights)
+specular = 1.0                      # glare: the specular sweep's strength, 0 (none) … 1 (the material's full sweep); Solid and Increase Contrast stay at 0 (T60.8)
+tint = true                         # tint the glass from the wallpaper
+dark_highlight = "none"             # none | subtle — the top-edge highlight in dark mode: none (the dark mockup) or white at 10 % of the light one (A109)
+dark_highlight_scope = "controls"   # controls | all — dark_highlight applies to controls (e1) or every lifted level (e1–e4, the user bubble too) (A109)
+
+[desktop.transcript]
+cross_block_selection = true        # a text selection runs across blocks like one document; false clamps it to one block (A67)
+text_size = 13.5                    # the transcript's prose size in pt at 100 % text size, 10 … 24; code, headings and thoughts keep their size relative to it (A93)
+line_height = 1.55                  # the prose line height as a multiple of the text size, 1 … 2.5 (A93)
+
+[desktop.context]
+cache_hit = "turn"                  # turn | session — the Context tab's cache hit: the last turn's reads, or every call's so far (A104)
+
+[desktop.review]
+send = "queue"                      # queue | now — the Review pane's "Send to agent" while a turn runs: queue it behind the turn like a prompt, or send it at once (A108)
+
+[autonomous]
+gates = []                          # shell commands `cox run -p --autonomous` runs after each turn, in order; the first failure wins and its output tail is fed back. User config only: a project config cannot set any autonomous.* key (a gate is a shell command, so a repository must not choose one). Empty means the flag is refused
+max_continuations = 3               # turns the driver may start after your own
+max_turns = 12                      # turns in the whole run, yours included
+max_tokens = 80000                  # tokens the run's turns may use in total
+timeout_secs = 1800                 # wall-clock seconds the run may take
+gate_retries = 3                    # failed checks of one gate the run may retry before it gives up
+gate_timeout_secs = 300             # seconds one gate command may run before it counts as failed
+
+# [external_agents.<name>]          # an ACP agent a session can be driven by (T52.2): command, args, key_env, writable, or target to run cox on a target (T68.7); user config only — a project config cannot set any; none by default, examples in docs/config.md
+
+# [targets.<name>]                  # a machine or container a whole session can run on (T68.2): target, cwd, context, program; user config only — a project config cannot set any; none by default, examples in docs/config.md
+# [launchers]                       # absolute paths of ssh, docker, limactl, colima when they are not at the usual place (T68.2); user config only — a project config cannot set any; unset by default
