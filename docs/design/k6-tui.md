@@ -15,6 +15,7 @@ grows with each pull request of the milestone.
 | K6c | The state, its event fold, cells, the status line and the frame; `cox` without a prompt opens the UI | this pull request |
 | K6o | The agents, rollout and context overlays, the theme editor, the user's theme files | |
 | K6d+ | Modals, pickers, overlays, the diff view and git status, agents and tasks, themes and the theme editor, in parallel slices over K6c | |
+| K6v | The full-screen `Ctrl+G` diff view and the rewind timeline | |
 | K6x | All of the above in one tree and the exit check | |
 
 K6r and K6t share no file, so they run side by side; everything after them builds on both.
@@ -247,6 +248,42 @@ placed. All 22 corrected snapshots differ only in the status row.
 - tessera changes worth proposing: a separator style or an ellipsis parameter for `statusLine`, a muted style for
   the spaces after a `railCard` rail, and a wake-up from another thread for `poll()`.
 
+## Diff view and rewind (K6v)
+
+### Ported
+
+- The `Ctrl+G` view: `Ctrl+G` asks the runtime for `git diff HEAD` (K6c fetches it through the loop's channel), the
+  answer opens the view, and a second `Ctrl+G`, `Esc` or `?` closes it. It draws through `:render`'s
+  `diffViewLines`: a key line, then one headed block per file (`± path  +n −m`, the `index` and file lines, the
+  hunks), or `no changes` for an empty or absent diff. The layout is the one the edit card uses: stacked below 120
+  columns, two panes from 120 (`SIDE_MIN_WIDTH`, the archive's switch width), with the word diff of every replaced
+  pair. `PageUp` and `PageDown` move 10 lines and the wheel 3, both kept between the first and the last line.
+- The rewind timeline: `/rewind` and `Esc Esc` on an idle empty composer list the turns newest first as
+  `T2 · 0 files · "prompt"` (the prompt on one line, cut at 48 characters), from the `TurnRow`s K6c folds from
+  `TurnStarted`, the user message and `Checkpoint`. Picking a turn opens the what-to-restore picker (both, code,
+  talk); its answer is the existing `Submission.Rewind(toTurn, code, conversation)`, and the core's `Rewound` cuts
+  the transcript as K6c already did. A busy session or one without turns gets a notice instead of an empty picker.
+- The archive's `tests/it/diff.rs` and `tests/it/rewind.rs` (common, on the JVM and natively), and the three
+  screenshots (native). `:render` needed nothing new: K6r had already ported the word diff and both layouts.
+
+The ledger after K6v: 32 drawn, 26 corrected, 27 deferred, 22 not drawn yet. Four of the eight K6v snapshots are
+exact; the two-file view, the 80-column view, the git diff screenshot and the rewind screenshot differ only in the
+status row (`BYTES_NOT_CELLS`).
+
+### Differences from the archive
+
+- None in the view or the timeline themselves. Two K6c gaps their failing tests showed are fixed: the hint
+  line advertised `Ctrl+E theme edit` over every modal (the archive only over the theme picker, which the theme
+  picker slice brings back), and the wheel scrolled the view past its last line.
+- The rewind rows are drawn by K6c's picker band (`▸` on the selected row); the picker slice's drawing replaces it.
+- The archive opened the full-screen view only for `Ctrl+G`; a tool's patch is drawn in its card and in the approval
+  modal through the same `diffLines`, so no second full-screen entry point was added.
+
+### Left for later slices
+
+- The picker's ranking and drawing (the picker slice), which the rewind pickers inherit.
+- `Replay.seed` keeps no turn marks (K6c), so a resumed session's timeline lists only the turns since it was resumed.
+
 ## Overlays, agents and themes (K6o)
 
 ### Ported
@@ -280,8 +317,8 @@ Native code:
   that cannot take the name is a warning, never fatal. The tests write only under a scratch home.
 
 The slice draws eight snapshots: five exactly (the agents list, its rows, the rollout, the editor in Unicode and
-ASCII) and the three context overlays corrected. On this branch the ledger stands at 33 drawn, 25 corrected, 27
-deferred and 22 not drawn yet.
+ASCII) and the three context overlays corrected. With K6v merged the ledger stands at 37 drawn, 29 corrected, 27
+deferred and 14 not drawn yet.
 
 ### Differences from the archive
 

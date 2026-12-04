@@ -113,8 +113,8 @@ names are working names and may change in that milestone's design doc.
   vim keys, the state with its fold of the session's events, the cells, the status line and `[tui]` settings
   (common code); the loop on tessera's inline screen, the view on tessera's widgets and the snapshot writers
   (POSIX). `:cli` depends on it from `posixMain` only: `cox` without `run` opens it on a session, and on Windows says
-  it is not built yet. K6o adds the agents, rollout and context overlays, the theme editor and the user's theme
-  files; modals, pickers and the diff view come with the other slices. See
+  it is not built yet. The `Ctrl+G` diff view and the rewind timeline since K6v; K6o adds the agents, rollout and
+  context overlays, the theme editor and the user's theme files. Modals and pickers come with the other slices. See
   [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c).
 
 Every other row is filled by its milestone.

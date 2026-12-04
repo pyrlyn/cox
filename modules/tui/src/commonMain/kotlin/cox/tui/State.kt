@@ -154,6 +154,9 @@ public class State(
     /** Whether the theme in use is drawn for a dark background. */
     public var dark: Boolean = true
 
+    /** The turn chosen in the rewind timeline, waiting for the what-to-restore row. */
+    public var rewindTo: Int? = null
+
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =
         Look(
