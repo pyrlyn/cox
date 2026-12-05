@@ -1,5 +1,6 @@
 package cox.tui
 
+import cox.pluginapi.Slot
 import cox.render.Look
 import cox.render.diffViewLines
 import tessera.core.Buffer
@@ -23,16 +24,33 @@ public object View {
         height: Int,
     ): Buffer = Buffer(width, height).also { draw(state, it) }
 
-    /** One cell's rows at [look]'s width: the scrollback and the transcript draw cells the same way. */
+    /**
+     * One cell's rows at [look]'s width: the scrollback and the transcript draw cells the same way. A plugin's
+     * rendering stands in for a reply's text, and for a tool card's output only.
+     */
     internal fun cell(
         cell: Cell,
         look: Look,
         paint: Paint,
-    ): Buffer =
-        when (val drawn = drawCell(cell, look)) {
-            is CellDraw.Lines -> paint.rows(drawn.lines, look.width)
-            is CellDraw.Card -> cardRows(drawn.parts, look, paint)
+    ): Buffer {
+        val render = (cell as? Cell.Tool)?.render ?: (cell as? Cell.Assistant)?.render
+        val widget = (render as? ItemRender.Plugin)?.widget
+        val plugin = PluginWidgets(look.colors, paint, look.marks)
+        if (widget != null && cell is Cell.Assistant) return plugin.cell(widget, look.width)
+        return when (val drawn = drawCell(cell, look)) {
+            is CellDraw.Lines -> {
+                paint.rows(drawn.lines, look.width)
+            }
+
+            is CellDraw.Card -> {
+                val body = widget?.let { tree -> { inner: Int -> bufferLines(plugin.cell(tree, inner)) } }
+                cardRows(drawn.parts, look, paint, body)
+            }
         }
+    }
+
+    private fun bufferLines(buffer: Buffer): List<tessera.core.Line> =
+        (0 until buffer.height).map { PluginWidgets.rowLine(buffer, it) }
 
     /**
      * Draws [state] into [frame], bottom up: the status row, the status command's row, the composer, the queue and
@@ -59,6 +77,11 @@ public object View {
         paint.draw(frame, bands.take(queue.size), queue)
         val band = modalLines(state, width)
         paint.draw(frame, bands.take(band.size), band)
+        // An open plugin panel keeps its rows even before its first render, and leaves the transcript one row.
+        state.pluginPanel?.let { id ->
+            val area = bands.take(minOf(PANEL_ROWS, bands.bottom - 1))
+            pluginWidget(state, id, Slot.Panel)?.let { PluginWidgets(state.theme, paint, state.marks).render(it, frame, area) }
+        }
         if (state.showTodo) {
             val todo = todoRows(state, width, paint)
             blit(todo, frame, bands.take(todo.height))
@@ -90,6 +113,17 @@ public object View {
         paint: Paint,
     ) {
         val look = state.look(area.width)
+        // A plugin's overlay is its last render over the whole region, or a placeholder until one lands.
+        (state.modal as? Modal.Plugin)?.let { open ->
+            val widget = pluginWidget(state, open.id, Slot.Overlay)
+            if (widget != null) {
+                PluginWidgets(state.theme, paint, state.marks).render(widget, frame, area)
+            } else {
+                paint.draw(frame, area, listOf(pluginOverlayPlaceholder(open.id, state.theme)))
+            }
+            state.hoverRows = HoverRows()
+            return
+        }
         val overlay: List<CoxLine>? =
             when (val open = state.modal) {
                 is Modal.Diff -> diffViewLines(open.text, look)

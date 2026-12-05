@@ -11,7 +11,9 @@ import cox.sanitize.sanitizeWith
 import tessera.core.BorderStyle
 import tessera.core.Buffer
 import tessera.core.Canvas
+import tessera.core.Line
 import tessera.core.Rect
+import tessera.core.Span
 import cox.pluginapi.Span as PluginSpan
 import cox.render.Line as CoxLine
 import cox.render.Span as CoxSpan
@@ -40,6 +42,29 @@ internal class PluginWidgets(
         } else {
             paint.draw(buffer, area, listOf(CoxLine(listOf(CoxSpan(TOO_LARGE, token(StyleToken.Dim))))))
         }
+    }
+
+    /**
+     * [widget] as a transcript cell's rows, [width] wide and as tall as the tree asks ([rows]): what stands in for a
+     * finished cell's own look.
+     */
+    fun cell(
+        widget: Widget,
+        width: Int,
+    ): Buffer {
+        val height = if (widget.withinLimits()) rows(widget).coerceIn(1, MAX_ROWS) else 1
+        return Buffer(width.coerceAtLeast(1), height).also { render(widget, it, Rect(0, 0, it.width, height)) }
+    }
+
+    /** [widget] drawn [width] by [height] and read back as one line per row, trailing blanks dropped. */
+    fun lines(
+        widget: Widget,
+        width: Int,
+        height: Int,
+    ): List<Line> {
+        val buffer = Buffer(width.coerceAtLeast(1), height.coerceAtLeast(1))
+        render(widget, buffer, Rect(0, 0, buffer.width, buffer.height))
+        return (0 until buffer.height).map { rowLine(buffer, it) }
     }
 
     private fun draw(
@@ -220,6 +245,57 @@ internal class PluginWidgets(
         private const val MARKER = "> "
         private const val FILLED = "━"
         private const val UNFILLED = "─"
+
+        /** The most rows a plugin's cell may take, so one tree cannot flood the transcript. */
+        private const val MAX_ROWS = 256
+
+        /** The rows [widget] fills as a cell: a slot has a fixed height, a cell takes the tree's own. */
+        fun rows(widget: Widget): Int =
+            when (widget) {
+                is Widget.Text -> widget.lines.size
+                is Widget.SelectList -> widget.items.size
+                is Widget.Table -> widget.rows.size + 1
+                is Widget.KeyValue -> widget.rows.size
+                is Widget.Gauge, is Widget.Image -> 1
+                is Widget.Stack -> stackRows(widget)
+                is Widget.Block -> rows(widget.child) + 2
+            }
+
+        private fun stackRows(stack: Widget.Stack): Int =
+            if (stack.vertical) {
+                stack.children.withIndex().sumOf { (i, child) -> stack.sizes.getOrNull(i)?.toInt() ?: rows(child) }
+            } else {
+                stack.children.maxOfOrNull(::rows) ?: 0
+            }
+
+        /** Row [y] of [buffer] as runs of one style, trailing blanks dropped; a wide glyph's second cell is skipped. */
+        fun rowLine(
+            buffer: Buffer,
+            y: Int,
+        ): Line {
+            val spans = mutableListOf<Span>()
+            for (x in 0 until buffer.width) {
+                val symbol = buffer.symbol(x, y)
+                if (symbol == Buffer.CONTINUATION) continue
+                val style = buffer.style(x, y)
+                val last = spans.lastOrNull()
+                if (last != null && last.style == style) {
+                    spans[spans.lastIndex] = Span(last.text + symbol, style)
+                } else {
+                    spans += Span(symbol, style)
+                }
+            }
+            while (spans.isNotEmpty()) {
+                val last = spans.last()
+                val kept = last.text.trimEnd()
+                if (kept.isNotEmpty()) {
+                    spans[spans.lastIndex] = Span(kept, last.style)
+                    break
+                }
+                spans.removeAt(spans.lastIndex)
+            }
+            return Line(spans)
+        }
 
         // The plugin contract's tokens are the theme's own, under the theme's names.
         private val TOKENS: Map<StyleToken, String> =
