@@ -103,7 +103,8 @@ names are working names and may change in that milestone's design doc.
   definitions through `:ext` when it opens, and adds the `skill` tool
   ([k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c)).
 - `:ext` (K7c): instruction files and their `@` includes, front matter, skills and the `skill` tool, slash
-  commands from files, agent definitions with the shipped presets, path rules and output styles. See
+  commands from files, agent definitions with the shipped presets, path rules and output styles; the hook runner and
+  Claude Code's `settings.json` import, which `:cli` adds to every config load. See
   [k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c).
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See

@@ -1,11 +1,14 @@
 package cox.config
 
 import cox.protocol.Config
+import cox.protocol.HookConfig
 import cox.protocol.ProviderSection
 import cox.protocol.Providers
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNamingStrategy
 import kotlinx.serialization.json.JsonObject
 
@@ -19,11 +22,20 @@ private val json =
         coerceInputValues = true
     }
 
+// The event arrays sit beside the fixed keys of `[hooks]`, so every array-valued key is an event.
+private fun hookEvents(hooks: JsonObject?): Map<String, List<HookConfig>> =
+    hooks
+        .orEmpty()
+        .filterValues { it is JsonArray }
+        .mapValues { (_, list) -> json.decodeFromJsonElement(ListSerializer(HookConfig.serializer()), list) }
+
 /** The typed config of a checked tree. */
 internal fun decodeConfig(tree: JsonObject): Config =
     try {
         val providers = (tree["providers"] as? JsonObject).orEmpty()
-        json.decodeFromJsonElement(Config.serializer(), tree).copy(
+        val config = json.decodeFromJsonElement(Config.serializer(), tree)
+        config.copy(
+            hooks = config.hooks.copy(events = hookEvents(tree["hooks"] as? JsonObject)),
             providers =
                 Providers(
                     providers.mapValues { (_, section) ->
