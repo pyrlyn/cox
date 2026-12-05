@@ -4,14 +4,10 @@ package cox.cli
 
 import cox.protocol.Event
 import cox.protocol.Job
-import cox.protocol.SessionId
 import cox.protocol.UsageRow
-import cox.store.SqliteStore
 import cox.store.usageForSession
-import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
-import kotlinx.io.readString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -198,43 +194,19 @@ internal class JevRig(
         )
 
     /** Every event of every session in this home. */
-    fun events(): List<Event> = stored { store, ids -> ids.flatMap { store.rolloutRead(it).events } }
+    fun events(): List<Event> = scratch.events()
 
     /** The rollout as the text a key could leak into. */
-    fun rolloutText(): String =
-        sessions().joinToString("\n") {
-            SystemFileSystem.source(Path(scratch.home, "sessions", "${it.value}.jsonl")).buffered().use { source ->
-                source.readString()
-            }
-        }
+    fun rolloutText(): String = scratch.rolloutText()
 
     /** The notices the jev plugin queued. */
-    fun notices(): List<String> =
-        events().filterIsInstance<Event.Notice>().map { it.text }.filter { it.startsWith("plugin jev: ") }
+    fun notices(): List<String> = scratch.notices().filter { it.startsWith("plugin jev: ") }
 
-    fun rows(): List<UsageRow> = stored { store, ids -> ids.flatMap { store.usageForSession(it) } }
+    fun rows(): List<UsageRow> = scratch.stored { store, ids -> ids.flatMap { store.usageForSession(it) } }
 
     fun jevRows(): List<UsageRow> = rows().filter { it.job == Job.Plugin("jev") }
 
     fun wrote(file: String): Boolean = SystemFileSystem.exists(Path(scratch.cwd, file))
-
-    private fun sessions(): List<SessionId> =
-        SystemFileSystem
-            .list(Path(scratch.home, "sessions"))
-            .map { it.name.substringBefore('.') }
-            .distinct()
-            .sorted()
-            .map(::SessionId)
-
-    private fun <T> stored(read: suspend (SqliteStore, List<SessionId>) -> T): T =
-        runBlockingTest {
-            val store = SqliteStore.open(scratch.home)
-            try {
-                read(store, sessions())
-            } finally {
-                store.close()
-            }
-        }
 
     companion object {
         /** Jev as the `risk` advisor, with time to answer. */
