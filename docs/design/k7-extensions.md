@@ -21,7 +21,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
-| K7j | Jev, the first real plugin again (P21) | |
+| K7j | Jev, the first real plugin again (P21) | this pull request |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | |
 | K7x | All of the above in one tree and the exit check | |
 
@@ -718,7 +718,8 @@ assembly, at `1e4aa23`.
 
 - The UI contributions (below).
 - The decision points other than `route`; plugin `[[models]]` pricing; a clearer message for `tiers.code =
-  "typesafe"` without the plugin, which still says the section is not built.
+  "typesafe"` without the plugin, which still says the section is not built. K7j brought the `risk` point, the pricing
+  and the message (below).
 
 ## The surface name and the widget renderer (K7d, third part)
 
@@ -801,6 +802,59 @@ Both came in the fourth part, below.
   declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
   `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
 - `linked_span_with_osc8` stays deferred for Ivan's decision.
+
+## Jev, the first real plugin again (K7j)
+
+Jev runs in cox as it did in the archive at `1e4aa23`: the committed `fixtures/plugins/jev` package installs from the
+command line, is granted, serves the `typesafe` section and answers the `risk` and `route` points through a call-out
+on that section. The fixture was not rebuilt: its `plugin.toml` matches the archive's, and `plugin_fixtures.py` pins
+the same commit.
+
+### Ported
+
+- The `risk` decision point (`advise.rs` and the `risk` part of `monotone.rs`): `Advise.risk` asks once per tool
+  batch, after every `PreToolUse` hook and before the engine judges any call. A call is an item only when raising it to
+  destructive would turn the engine's allow into an ask or a denial, so a read-only call, a call already asked, or
+  `bypass` never waits on a plugin. The question's state is the task (the last request, redacted), `cwd`,
+  `workspace_roots` and `sandbox`; each item is the tool, subject, input and classifier risk, never a tool's output.
+  Advice only raises: a confident severity score rounds onto read-only (0) to destructive (3) and the higher risk
+  wins. The core holds `risk_ms` itself; a late or timed-out answer leaves the classifier's risk with the notice
+  `plugin <id> gave no risk advice within <ms> ms; the classifier's risk stands`. An applied note is kept, sanitized
+  and cut to 200 characters; an unapplied one is dropped. Unit tests: `RiskAdviceTest` in `:core`.
+- The message for a section a plugin used to serve: `tiers.code = "typesafe"` without the jev plugin fails with
+  ``provider `typesafe` is provided by plugin jev, not loaded; build `plugins/jev` and run `cox plugin install
+  <dir>` `` (`SessionError.PluginNotLoaded`). A `cheap`, `code` or `think` tier naming `typesafe` when no plugin serves
+  it opens on the default tier instead, with the notice `Jev moved to a plugin: …` (`MovedSections`).
+- Plugin `[[models]]` prices: a section a plugin serves is priced by the catalog with the plugins' rows layered in
+  (`LivePlugins.modelRows`), so a Jev call costs $0.042 per million input tokens and counts against the session's
+  budget. The catalog's conflict warnings reach the session's warnings.
+- End to end, offline (`plugins_jev.rs`): `JevRiskRunTest`, `JevFailureRunTest` and `JevRouteRunTest` in `:cli` install
+  the fixture into a scratch home, point `[providers.typesafe] base_url` at the kit's loopback server and run a
+  scripted session. They check the bearer the host adds (the key is never in the body or the rollout), the body
+  (`jev-1.13.0`, the items, `<i>.severity` as a score), the usage row (`Plugin("jev")`, `Plugin("typesafe")`,
+  `jev-1.13.0`, $0.042), the budget stop after one over-budget call, a 401 (one notice, no retry, fail open), a 529
+  (three requests), three failures in a row turning `cox_decide` off, the `[providers.typesafe]` key, timeout and
+  retries overriding the plugin's, a high answer that asks and is denied headless, a low answer that leaves the call
+  alone, a late answer's notice, one request per tool batch, `route` moving a turn to `cheap` at 0.9 and not at 0.7,
+  `think` ignored, and `cox plugin list --json` naming the provider and both models.
+
+### Differences from the archive
+
+- The high-risk case raises a scripted `write` in `auto` mode under `--approve on-failure`; the archive raised a
+  `git push` under the sandbox. Both check the same thing: an allowed call becomes an ask, and headless denies it.
+- A Jev run in the tests runs on the wall clock (`Scratch.cox(realTime = true)`): the plugin answers on its own worker
+  thread, which the test dispatcher's virtual time would overtake at once.
+- The archive's notice that `[providers.typesafe]` is ignored without the plugin is not ported: the Kotlin default
+  config always carries that table.
+
+### Left for later slices
+
+- `cox doctor` has no rows for a section a plugin serves, the catalog's plugin prices, or a plugin's models.
+- `approve_hint`, `compact`, `rank` and `salience` are still not asked.
+- The `route` point's `cheap` offer still reads the built-in prices, so a model only a plugin prices is never offered
+  as `cheap`.
+- The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
+- The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
 
 ## Modules
 
