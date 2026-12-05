@@ -81,6 +81,14 @@ public class AgentParts(
     public val spawner: AgentSpawner,
 )
 
+/** What the user is told about a session's plugins. */
+internal class PluginReport(
+    /** Why any plugin did not load, or loaded without some of its parts, in order. */
+    val warnings: List<String>,
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> = emptyList(),
+)
+
 /**
  * A session's started plugins, what they add to it, and why any of them did not load, in order. It also holds the
  * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
@@ -90,10 +98,8 @@ internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
     val hooks: List<Pair<String, Hook>>,
-    val warnings: List<String>,
+    val report: PluginReport,
     private val seams: LateSeams = LateSeams(),
-    /** The plugins that wait for the user's approval, which a surface may ask about. */
-    val asks: List<GrantAsk> = emptyList(),
     /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
     val externalAgents: List<ExternalAgentCommand> = emptyList(),
 ) : AutoCloseable {
@@ -192,7 +198,7 @@ internal class PluginAssembly(
     suspend fun load(id: SessionId): SessionPlugins {
         val plugins = config.plugins
         if (!parts.loader.available || !plugins.enabled) {
-            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), warnings)
+            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), PluginReport(warnings))
         }
         val found = parts.discover(coxHome, root)
         warnings += found.notices
@@ -208,7 +214,7 @@ internal class PluginAssembly(
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, asks, agents)
+        return SessionPlugins(live, tools, hooks, PluginReport(warnings, asks), seams, agents)
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.
