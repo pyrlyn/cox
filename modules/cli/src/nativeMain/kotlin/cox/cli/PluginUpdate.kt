@@ -3,16 +3,20 @@ package cox.cli
 import cox.pluginapi.PluginManifest
 import cox.pluginhost.DiscoveredPlugin
 import cox.pluginhost.GrantVerdict
+import cox.pluginhost.InstallSource
 import cox.pluginhost.PREVIOUS_POINTER
 import cox.pluginhost.PackageState
 import cox.pluginhost.PackageUnreadable
+import cox.pluginhost.Staging
 import cox.pluginhost.activateVersion
 import cox.pluginhost.checkGrant
 import cox.pluginhost.discover
 import cox.pluginhost.loadManifest
 import cox.pluginhost.pluginDir
 import cox.pluginhost.readPointer
+import cox.pluginhost.recordOf
 import cox.pluginhost.shortDigest
+import cox.pluginhost.sourceFromRecord
 import cox.pluginhost.stagePackage
 import cox.protocol.GrantScope
 import cox.protocol.PluginGrant
@@ -20,11 +24,15 @@ import cox.protocol.PluginStore
 import cox.sanitize.sanitize
 import kotlinx.io.IOException
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 private const val NO_SOURCE = "no recorded source path; reinstall with `cox plugin install <dir>`"
+private const val REINSTALL_HINT = "a new version installs with `cox plugin install <url> --sha256 <hex>`"
+
+/** The directory an update reads the new package from, and the source to record for what it holds. */
+private class Reread(
+    val dir: String,
+    val recorded: (digest: String) -> JsonElement,
+)
 
 /**
  * `cox plugin update [<id>… | --all] [--check] [--rollback] [--yes]`, user plugins only: a project plugin is read in
@@ -87,7 +95,45 @@ private class UpdateStep(
             (plugin.state as? PackageState.Loaded)?.digest
                 ?: throw PluginCommandException("current version is skipped: ${skippedReason()}")
         val stored = storedOrNone { store.grantGet(id, GrantScope.User, current) }
-        val src = recordedPath(stored)
+        val source = recordedSource(stored)
+        if (source is InstallSource.Folder) {
+            readAgain(
+                Reread(source.path) { digest -> sourceOf("path", source.path, "digest" to digest) },
+                current,
+                stored,
+            )
+        } else {
+            // A fetched tree lives in staging until this update returns, whatever it did.
+            Staging.create(cli.home).use { staging -> readAgain(fetchAgain(staging, source), current, stored) }
+        }
+    }
+
+    // A URL is fetched at the same URL and hash, so changed bytes there are a mismatch, never a silent update; a git
+    // source is cloned at the same `rev`, so a tag that moved yields a new digest and asks for the grant again.
+    private suspend fun fetchAgain(
+        staging: Staging,
+        source: InstallSource,
+    ): Reread {
+        val fetched =
+            try {
+                cli.fetched(staging, source)
+            } catch (refused: PluginCommandException) {
+                if (source !is InstallSource.Archive) throw refused
+                throw PluginCommandException("${refused.message}; $REINSTALL_HINT", refused)
+            }
+        return when (source) {
+            is InstallSource.Archive -> Reread(fetched.root) { recordOf(source) }
+            is InstallSource.Git -> Reread(fetched.root) { recordOf(source, checkNotNull(fetched.commit)) }
+            is InstallSource.Folder -> Reread(source.path) { sourceOf("path", source.path) }
+        }
+    }
+
+    private suspend fun readAgain(
+        again: Reread,
+        current: String,
+        stored: PluginGrant?,
+    ) {
+        val src = again.dir
         val next = loadedOrRefused("read", src, expectId = id)
         if (next.digest == current) {
             lines += "plugin $id is up to date (${shortDigest(current)})"
@@ -98,7 +144,7 @@ private class UpdateStep(
         diff(next.manifest, next.digest, stored)
         if (args.check) return
         stagePackage(src, dir, next.digest)
-        switchTo(next.manifest, next.digest, sourceOf("path", src, "digest" to next.digest), flag = "")
+        switchTo(next.manifest, next.digest, again.recorded(next.digest), flag = "")
     }
 
     /**
@@ -176,20 +222,9 @@ private class UpdateStep(
         verdict.removed.forEach { lines += "  - ${sanitize(it)}" }
     }
 
-    // The directory the current grant recorded. A URL or git source is K7u's to re-read.
-    private fun recordedPath(stored: PluginGrant?): String {
-        val source = stored?.source as? JsonObject
-        val kind = (source?.get("kind") as? JsonPrimitive)?.contentOrNull
-        val path = (source?.get("path") as? JsonPrimitive)?.contentOrNull
-        val problem =
-            when {
-                kind == null -> NO_SOURCE
-                kind != "path" -> "re-reading a $kind source is not built yet"
-                path == null -> "the recorded source has no path; reinstall it"
-                else -> return path
-            }
-        throw PluginCommandException(problem)
-    }
+    // The source the current grant recorded, checked again like a new install.
+    private fun recordedSource(stored: PluginGrant?): InstallSource =
+        refusedAsError { sourceFromRecord(stored?.source) } ?: throw PluginCommandException(NO_SOURCE)
 
     private fun skippedReason(): String = sanitize((plugin.state as PackageState.Skipped).reason)
 }

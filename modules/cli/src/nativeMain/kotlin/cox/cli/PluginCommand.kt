@@ -15,8 +15,7 @@ private const val ID_DOC = "The plugin id, as its directory is named."
 private const val YES_DOC = "Skip the stdin prompt and grant what the manifest asks for."
 
 /**
- * `cox plugin`: the archive's `PluginArgs` without the URL and git sources of `install` and `update` (K7u) and the
- * `new` scaffold. A bare `cox plugin` lists, as the archive's did.
+ * `cox plugin`: the archive's `PluginArgs` without the `new` scaffold. A bare `cox plugin` lists, as the archive's did.
  */
 internal fun CommandBuilder.pluginCommand() {
     subcommand(PLUGIN) {
@@ -32,7 +31,23 @@ internal fun CommandBuilder.pluginCommand() {
             )
             positional("source") {
                 required = true
-                doc("A local plugin package directory.")
+                valueName = "SOURCE"
+                doc(
+                    "A local plugin package directory, an https:// URL of a `.tar.gz` archive (with\n" +
+                        "--sha256), or `git+<url>` of a repository (with --rev).",
+                )
+            }
+            option("sha256") {
+                valueName = "HEX"
+                doc("The SHA-256 of the archive at an https:// URL; required with one.")
+            }
+            option("rev") {
+                valueName = "TAG|COMMIT"
+                doc("The tag or full commit hash of a `git+<url>` source; a branch is refused.")
+            }
+            option("path") {
+                valueName = "DIR"
+                doc("The package's folder inside a `git+<url>` clone (default: its root).")
             }
             flag(YES) { doc(YES_DOC) }
         }
@@ -149,7 +164,7 @@ private suspend fun PluginCli.run(
     return when (action?.name) {
         null -> list(json)
         "list" -> list(json || args.flag("json"))
-        "install" -> install(args.required("source"), args.flag(YES))
+        "install" -> install(args.required("source"), installFlags(args), args.flag(YES))
         "link" -> link(args.required("dir"), args.flag(YES))
         "enable" -> enable(args.required(ID), args.flag(PROJECT), args.flag(YES))
         "disable" -> disable(args.required(ID), args.flag(PROJECT))
@@ -157,6 +172,8 @@ private suspend fun PluginCli.run(
         else -> remove(args.required(ID), args.flag("keep_data"), args.flag(YES))
     }
 }
+
+private fun installFlags(args: Matches) = InstallFlags(args.value("sha256"), args.value("rev"), args.value("path"))
 
 private fun updateArgs(args: Matches) =
     UpdateArgs(
@@ -168,6 +185,13 @@ private fun updateArgs(args: Matches) =
     )
 
 private fun Matches.required(id: String): String = checkNotNull(value(id)) { "the parser requires $id" }
+
+/** The options that tell `install` how to fetch what its source names. */
+internal class InstallFlags(
+    val sha256: String?,
+    val rev: String?,
+    val path: String?,
+)
 
 /** `cox plugin update`'s arguments. */
 internal class UpdateArgs(
