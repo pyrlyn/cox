@@ -22,7 +22,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | |
-| K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | |
+| K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
 | K7x | All of the above in one tree and the exit check | |
 
 K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
@@ -603,3 +603,52 @@ ABI `api = 1` payloads and the widget tree.
 - Reading `plugin.toml` from a file, checking that `id` matches its directory and confining paths under the package
   stay with the loader (K7g).
 - Floats are written the Kotlin way (`1.0E-7`), not as `1e-7`. No payload the archive pins holds one.
+
+## The Kerf IDE contract (K7f)
+
+The archive's P70 was code, not a plan: Kerf T4.1 (`[capabilities.ide]`), T4.2 (`[[language_servers]]` and
+`[[debug_adapters]]`) and T380 (levels for `buffer` and `git`, routable entries) all landed in `cox-plugin-api` at
+`1e4aa23`, with the design in `docs/design/plugins.md` §7e and §16. K7i ported that code with the rest of the
+manifest, together with its tests and the schema drift checks, so this slice adds no production code. It pins the
+part an IDE host reads and records what it may rely on.
+
+### Ported
+
+The contract, as `:plugin-api` holds it:
+
+- `[capabilities.ide]` is `IdeCaps`: `lsp`, `dap`, `index` and `terminal` are flags; `buffer` is `"read"` or `"edit"`
+  and `git` is `"read"` or `"write"`. An absent table is every class off. `true` or any other word for a level is a
+  parse error, never a guess at a level. A package without `wasm` may not request any of them.
+- Grant lines (`IdeCaps.grantLines()`): `ide.buffer.read`, `ide.buffer.edit`, `ide.lsp`, `ide.dap`, `ide.index`,
+  `ide.terminal`, `ide.git.read`, `ide.git.write`. A higher level lists its lower line too, so widening adds one line
+  and the digest-bound grant asks again. `ide.terminal` never covers `terminal.keys`.
+- The process tables: `LanguageServerDecl` (`name`, `languages`, `globs`, `command`, `args`, `env`, `config`) and
+  `DebugAdapterDecl` (the same without `globs`). Validation: a non-empty `command`, `env` keys that are variable
+  names, unique names that still fit once joined to the id, a server with `languages` or `globs` and an adapter with
+  `languages` (T380). The plugin declares the process and the host spawns it.
+- Grant lines for the tables (`lsp:<name> <command and args>`, `dap:<name> ...`) are written by `:plugin-host`'s
+  `capabilityList` (K7g), as `grant.rs` wrote them in the archive.
+
+`IdeContractTest` is the new part. It reads the vendored `plugin.schema.json` and checks: the schema names exactly
+the six classes and the levels `read`/`edit` and `read`/`write`; the grant lines the schema implies are exactly the
+lines the maximal request emits; widening a level adds exactly one line; the process tables require `name` and
+`command` and have the archive's fields; and the routing and duplicate errors read as the archive's did. Renaming a
+line in `grantLines()` was checked to fail it.
+
+### Differences from the archive
+
+- The archive's `capability_list` sorted all grant lines; `IdeCaps.grantLines()` returns them in declaration order
+  and the sort belongs to the list the host builds (K7g), as before.
+- The archive's PL§16 prose (what each class allows and does not) is not copied: cox has no `plugins.md` yet. The
+  list above is its content in short; the rule that matters to a host is that every class is a gate on a host
+  function, never a way for a guest to start a process.
+
+### Left for later slices
+
+- Enforcement. Nothing yet decides whether a call is within an `ide.*` class: K7g owns the grant on file and the
+  check that a manifest's lines are covered, and K7h and K7d own the host functions and adapters that must test the
+  granted line (`ide.buffer.edit`, not `ide.buffer.read`) before they act. The archive had no host function for any
+  IDE class either, so there is no contract for their payloads; the first IDE host defines them.
+- A download or install hint for language-server binaries stays open, as in the archive.
+- Kerf's own table names may still change; the manifest denies unknown keys, so a rename is a manifest break and a
+  schema change that the drift tests will show.
