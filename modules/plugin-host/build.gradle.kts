@@ -1,11 +1,12 @@
 // The WebAssembly plugin host on kwa. kwa builds only for macOS and Linux, and plugins are off on Windows until it
-// gains mingwX64 (k7-extensions.md), so only POSIX code sees the engine; the module keeps the convention's targets
-// so every other module can depend on it.
+// gains mingwX64 (k7-extensions.md), so only the macOS and Linux code sees the engine; the module keeps the
+// convention's targets so every other module can depend on it, and there it says plugins are not available.
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     id("cox.module")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // The readiness benchmark (K7b): an executable of the test code, so it reaches the fixtures and the harness, linked
@@ -14,11 +15,30 @@ val benchBinary = "pluginBench"
 
 kotlin {
     sourceSets {
-        // On each platform source set rather than posixMain: a shared source set would pull kwa's shared native
-        // metadata, which kwa's own build cannot compile at 0e1977c (HostFileSystem.kt uses a platform-width number
-        // there).
+        commonMain {
+            dependencies {
+                api(project(":plugin-api"))
+                // `api`: the host-function seams speak the session's types (events, tool results, requests).
+                api(project(":protocol"))
+                // `api`: `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack.
+                api(project(":provider"))
+                // Plugin text leaving the host is cleaned and scrubbed as the archive's `clean` did.
+                implementation(project(":sanitize"))
+                implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+        commonTest {
+            dependencies {
+                // The scripted transport `cox_http` is tested over.
+                implementation(project(":provider-testkit"))
+            }
+        }
+        // The engine binding is compiled into each platform source set from one directory rather than written in
+        // posixMain: a shared source set would pull kwa's shared native metadata, which kwa's own build cannot compile
+        // at 0e1977c (HostFileSystem.kt uses a platform-width number there).
         listOf("macosArm64Main", "linuxX64Main").forEach { platform ->
             named(platform) {
+                kotlin.srcDir("src/kwaMain/kotlin")
                 dependencies {
                     api(libs.kwa.runtime)
                 }

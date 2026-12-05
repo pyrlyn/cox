@@ -13,10 +13,10 @@ it differs from the archive. It grows with each pull request of the milestone.
 |---|---|---|
 | K7a | This design, the kwa readiness check, the decisions below | this pull request |
 | K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
-| K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents); this pull request (hooks and Claude Code's settings) |
+| K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents) and [#160](https://github.com/pyrlyn/cox/pull/160) (hooks and settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
-| K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | |
-| K7h | The cox host functions (`cox:host/v1`) | |
+| K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
+| K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | this pull request |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
@@ -233,6 +233,234 @@ kwa's platform klibs.
 - Whether Go plugins keep the archive's budgets, or get their own, is left to K7d, where render deadlines are
   enforced.
 - Windows waits for kwa's `mingwX64` ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
+
+## The host on kwa (K7k)
+
+K7k ports the core of the archive's `crates/cox-plugin` at `1e4aa23` (`host.rs`, `limits.rs`, `error.rs`, the
+`extism:host/env` half of `host_fns.rs`) onto kwa's host-function API. A plugin now loads from its manifest
+and runs its real exports: the Rust example, surfaces, jev and cursor without WASI, and the TinyGo example with it.
+
+### Ported
+
+- `PluginLoader.load` takes a `:plugin-api` `PluginManifest` (or the text of `plugin.toml` on native targets),
+  validates it, instantiates the module under its limits and checks for `cox_init`. Its failures are the archive's
+  `PluginError` kinds and messages: `Manifest`, `Load`, `MissingExport`, `Timeout`, `OutOfMemory`, `Trap`,
+  `Payload`, `Busy`, `Stopped`, plus `Unavailable`.
+- The extism kernel, as extism 1.41.0 (the archive's version) defines it: bump allocation with reuse of freed
+  blocks only when bumping would grow the memory, a split when 128 bytes or more are left over, and loads and
+  stores past the memory that read 0 or do nothing. All 20 kernel exports are bound, and so are the runtime's
+  built-ins: `config_get` (always empty), `var_get` and `var_set` (1 MiB store, 48 bytes counted per entry),
+  `http_request` (always refused, as the archive allowed no hosts), and `log_*` with `get_log_level`. Any other
+  `extism:host/env` import fails the load with extism's message.
+- extism's call sequence: an export is callable only with no parameters and no result or one `i32`; a call sets the
+  gas, resets the kernel, writes the input, calls the export and then reads, in extism's order, fuel, the error the
+  guest set (it wins over a trap and over the return code), the trap or WASI exit, a non-zero return code, and
+  the output. Runtime set-up runs `hs_init`, `__wasm_call_ctors` or `_initialize` as extism detects them.
+- One worker per plugin (`PluginHost`): a control lane of 16 and an event lane of 256, control served first, calls
+  to one plugin serialized, a full lane answering `Busy`, and `close` failing queued calls with `Stopped`.
+  `init` and the typed `call` carry the ABI's JSON through `PluginExport`.
+- The archive's limits: memory 16 MiB by default and at most 64, the call cap 200 ms by default; and the
+  deadlines its callers used, as `Deadlines`, each cut to the plugin's call cap.
+- The memory cap is kwa's store cap. The guest's `memory.grow` past it returns -1, and a module whose initial
+  memory exceeds it does not load. The kernel's blocks get what is left of the cap after the guest's memory.
+- WASI preview 1 links only when the manifest sets `wasi = true`, with no arguments, no environment and no
+  directories. Mounts are K7g's.
+- `HostFunctions` is the seam for `cox:host/v1` and `cox:desktop/v1`: an import takes the block at its argument
+  and answers a new block, as the archive's `memory_get_val` and `memory_set_val` did. Each function gets the
+  plugin id and the export being served. Until K7h fills them, `HostFunctions.stubs()` answers every one with
+  `{"Err":{"kind":"failed","message":"`<name>` is not available in this cox"}}`: `cox_log`, `cox_notify`,
+  `cox_kv_get`, `cox_kv_put`, `cox_kv_delete`, `cox_context`, `cox_invoke_tool`, `cox_model_call`, `cox_http`,
+  `cox_output`, `cox_cancelled`, `cox_redraw` and `cox_desktop_notify`. A module importing any other name from
+  those modules fails to link.
+- On `mingwX64` and the JVM, `PluginLoader().available` is false and `load` fails with "plugins are not available
+  on this platform yet".
+- The K7b harness, with its stand-in kernel and stubs that answered `{"Ok":null}`, is gone. The fixture tests and
+  `mise run bench:plugins` run on the code cox ships, with an in-memory kv filled through the seam. New guest
+  modules in the tests cover a trap, `error_set`, a non-zero return, gas running out, the guest's and the
+  kernel's memory caps, optional exports, an unknown kernel import, WASI and the seam.
+
+### Deadlines as gas
+
+kwa cannot stop a running call from another thread ([kwa#15](https://github.com/pyrlyn/kwa/issues/15)), so a
+deadline becomes gas, as Ivan decided until #15 lands: 2,000,000 instructions per millisecond, with at least 1 ms.
+The rate comes from the measurements below. A bare loop runs 1.6 million instructions per millisecond, so a
+runaway loop stops at about 1.25 times its deadline. Real plugin code runs 60–540 thousand instructions per
+millisecond, so a real call that is merely slow may run 4–33 times past its deadline before it stops. A call
+that ran out of gas fails as `Timeout`.
+
+| Deadline | Where | Gas |
+|---|---|---:|
+| 20 ms | `cox_render`, `cox_render_item` | 40,000,000 |
+| 50 ms | `cox_on_event` | 100,000,000 |
+| 200 ms | the default call cap; `cox_init` and every call without a shorter deadline | 400,000,000 |
+| 500 ms | `cox_canvas_select` | 1,000,000,000 |
+| 2 s | `cox_canvas` | 4,000,000,000 |
+| 5 s | `cox_command`, `cox_key` | 10,000,000,000 |
+
+Each deadline is first cut to the manifest's `call_ms` (200 ms by default), so the last three apply only to
+plugins that raise it. Host functions are not metered: a host function that blocks is not stopped by gas.
+
+### The real host path
+
+Measured with `mise run bench:plugins` on the same M3 Max, `macosArm64` release, load average 6–9. Times are
+median / p95 in ms. Starts run `cox_init` through a worker of its own; calls are timed on the instance alone
+and through the worker, both metered as cox always meters them.
+
+| Module | Decode | Validate | Instantiate | `cox_init` | Cold start | Warm start |
+|---|---:|---:|---:|---:|---:|---:|
+| example.wasm | 3.289 / 3.698 | 6.607 / 7.509 | 0.043 / 0.064 | 1.533 / 1.697 | 11.444 / 12.929 | 1.440 / 2.353 |
+| surfaces.wasm | 2.643 / 3.226 | 5.389 / 5.510 | 0.034 / 0.057 | 1.283 / 2.870 | 9.540 / 10.857 | 1.295 / 2.298 |
+| jev.wasm | 5.464 / 5.868 | 10.625 / 11.548 | 0.054 / 0.064 | 1.291 / 1.469 | 17.330 / 19.037 | 1.261 / 3.195 |
+| cursor.wasm | 1.512 / 1.662 | 3.135 / 3.232 | 0.022 / 0.033 | 1.166 / 2.491 | 5.950 / 7.139 | 1.161 / 2.280 |
+| example_go.wasm | 15.140 / 17.801 | 26.930 / 28.624 | 1.595 / 1.763 | 10.752 / 12.458 | 54.904 / 60.052 | 11.747 / 12.228 |
+| cursor-cloud plugin.wasm | 0.003 / 0.004 | 0.002 / 0.004 | 0.002 / 0.015 | 0.019 / 0.024 | 0.028 / 0.045 | 0.026 / 0.036 |
+
+| Module | Call | Instance | Through the worker | Gas (Wasm instructions) | Instructions per ms |
+|---|---|---:|---:|---:|---:|
+| example.wasm | `cox_init` again | 0.064 / 0.072 | 0.082 / 0.093 | 23403 | 364959 |
+| example.wasm | `cox_on_event` | 0.310 / 0.344 | 0.321 / 0.388 | 127461 | 410557 |
+| example.wasm | `cox_render` | 0.023 / 0.028 | 0.040 / 0.046 | 9175 | 386315 |
+| example.wasm | `cox_hook` | 0.099 / 0.106 | 0.118 / 0.127 | 33083 | 333329 |
+| surfaces.wasm | `cox_init` again | 0.072 / 0.080 | 0.092 / 0.119 | 29843 | 411394 |
+| surfaces.wasm | `cox_render` | 0.022 / 0.027 | 0.042 / 0.048 | 8464 | 370010 |
+| jev.wasm | `cox_init` again | 0.039 / 0.047 | 0.056 / 0.063 | 14820 | 376380 |
+| cursor.wasm | `cox_init` again | 0.037 / 0.045 | 0.054 / 0.061 | 14564 | 387515 |
+| example_go.wasm | `cox_init` again | 6.723 / 7.314 | 6.780 / 7.495 | 405342 | 60289 |
+| example_go.wasm | `cox_on_event` | 9.089 / 10.459 | 9.094 / 10.028 | 4373534 | 481176 |
+| example_go.wasm | `cox_render` | 6.649 / 7.385 | 6.663 / 7.171 | 3565302 | 536165 |
+| example_go.wasm | `cox_hook` | 7.605 / 9.060 | 7.631 / 8.457 | 3929162 | 516646 |
+| cursor-cloud plugin.wasm | `cox_init` again | 0.001 / 0.003 | 0.012 / 0.015 | 16 | 8350 |
+
+The real kernel costs nothing measurable against K7b's stand-in: warm starts are 1.2–1.4 ms for the Rust plugins
+and 11.7 ms for Go, and calls on the instance match K7b's gas-on column. The worker adds about 0.015 ms per call.
+The verdict of K7b holds: the Rust plugins meet every budget, and the Go plugin misses the per-call ones. A bare
+loop runs 1,612,000 instructions per millisecond, and a host function round trip costs 198 ns at this load.
+
+### Differences from the archive
+
+- Deadlines are gas, not a watchdog that interrupts the call (above).
+- The memory cap covered extism's kernel and the guest together. kwa caps the guest's memory alone, and the
+  kernel takes what is left of the cap. A guest `memory.grow` past the cap returns -1 to the guest, as
+  WebAssembly specifies, and kwa gives the host no hook for it, so only the kernel's own allocations fail as
+  `OutOfMemory`; a guest that cannot grow usually fails its call as `Trap`.
+- The worker is the IO pool limited to one call at a time per plugin, not a thread of its own: closing a
+  dedicated Kotlin/Native thread waited up to a second for it to wake. `close` does not wait for a running call,
+  which finishes within its gas and answers its caller.
+- Runtime set-up runs when the module loads, where extism ran it lazily before the first call.
+- `stop` and `is_stopped` (plugin remove) are not ported; they come with K7g.
+- The archive's example plugins read their kv in `cox_init`, so with the stubs alone their `cox_init` fails until
+  K7h; the tests fill the kv through the seam.
+- The test modules are WebAssembly bytes in Kotlin, with their WAT in the KDoc, rather than outputs of the fixture
+  script: kwa reads no text format, and they are small enough to review.
+- kwa's shared `nativeMain` metadata still does not compile, so the kwa-backed code lives in `src/kwaMain` and is
+  added to both `macosArm64Main` and `linuxX64Main`.
+
+### Left for later slices
+
+- K7h: the real `cox:host/v1` and `cox:desktop/v1` functions in place of the stubs, and the measurement of large
+  payloads (tool results through `cox_invoke_tool`) that decides the cheaper host-function form.
+- K7g: discovery, digests, grants, WASI mounts, update and remove (`stop`).
+- K7d: the adapters, which pick each export's deadline from `Deadlines` and decide the Go plugins' budgets.
+- Differential tests against extism's own kernel; the kernel here follows extism's source and its documented
+  behavior.
+- A wall-clock deadline once kwa can interrupt a call ([kwa#15](https://github.com/pyrlyn/kwa/issues/15)), and
+  Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
+
+## The host functions (K7h)
+
+K7h ports the archive's `hostfn.rs`, `context.rs` and the `cox_http` half of `net.rs` at `1e4aa23`. `HostEnv` holds
+one plugin's id, surface, capability lines and session seams, and `HostEnv.functions()` fills every K7k stub.
+
+### Ported
+
+- Every import of ABI v1 answers `{"Ok": value}` or `{"Err": AbiError}` and never traps. Each one checks the
+  same capability line, in the same order, as the archive did:
+
+  | Import | Check |
+  |---|---|
+  | `cox_log` | none; any export; 20 lines a second, then one `warn` line with the count dropped |
+  | `cox_notify` | not in a render; level capped at `warn`; 16 waiting, then "too many notices" |
+  | `cox_desktop_notify` | the desktop surface first (`NotOnThisSurface`), then `desktop.notify`, then not in a render; text cleaned, 2 buttons, 4096 bytes, one per 10 seconds, 4 held until the app listens |
+  | `cox_kv_get`, `cox_kv_put`, `cox_kv_delete` | `kv`, then not in a render; keys up to 256 bytes; values 64 KiB, the plugin 1 MiB |
+  | `cox_context` | `context`; allowed in a render |
+  | `cox_output`, `cox_cancelled` | only in `cox_tool_call`; with no call bound, `cancelled` is true |
+  | `cox_invoke_tool` | only in `cox_on_event`, `cox_command`, `cox_key` or `cox_tool_call`; then `invoke:<tool>`; never the plugin's own tool, never with a `hooks:` line |
+  | `cox_model_call` | not in a render; `model:code` or `model:cheap`, the tier clamped to the grant; the plugin's own provider is `NotInThisContext` |
+  | `cox_http` | not in a render; a provider host only from `cox_provider_stream` while its section is active; then `net`, then `net:<host>` |
+
+- The render-like exports are `cox_render`, `cox_render_item`, `cox_canvas` and `cox_canvas_select`.
+- Replies match the archive byte for byte. An `Ok` value was a `serde_json::Value`, so object keys are written in
+  byte order at every depth; an `AbiError` starts with `kind`. Kv values are stored as the same compact JSON.
+- Plugin text that leaves the host (notices, desktop notices, log lines) is sanitized and scrubbed. The context
+  snapshot is redacted when it is read, over the assembled text.
+- `SessionContext` folds the session's events as `context.rs` did: session, cwd, tier and model of the main
+  turn, usage totals, the last 50 items, the todo list of the last successful `todo` call, and compactions.
+- `initInput` is `init_input_on_surface`: the plugin's config table and the capability tables its surface can
+  use.
+- `cox_http` checks the URL and the request as `net.rs` did: http and https only, a plain ASCII host, no `Host`
+  header, valid header names and values, a 1 MiB response cap (declared or streamed), a 30 s limit, redirects
+  answered rather than followed, and the provider section's key added by the host, never seen by the guest.
+- The fixture tests and the benchmark load each archive plugin with the real functions, granted what its
+  manifest asks for, over a scratch kv with the archive's quotas. The example plugins keep their counters in it.
+- New tests port the archive's `hostfn.rs` and `context.rs` tests with exact replies, call each function directly
+  and through a guest, and run `cox_http` over the scripted transport.
+
+### The seams
+
+| Seam | Default | Filled by |
+|---|---|---|
+| `GrantedLines` | `GrantedLines.MANIFEST`: every line the host functions check, as the manifest asks, spelled as `grant::capability_list` spelled them | K7g, from the user's grants |
+| `PluginKv` | none, so every kv call is `NotGranted("kv")` | K7g, from the store's `plugin_kv` |
+| `ToolInvoker` | none: "tool calls are not available in this cox" | K7d, the session's tool path |
+| `ModelCaller` | none: "model calls are not available in this cox" | K7d, the router and budget gate |
+| `HttpTransport` | none: "http is not available in this cox" | K7d, a transport that does not follow redirects |
+| `redraw` | none: the archive's answer for an import it never served | K7d, the UI adapter |
+| `bindDesktopSink`, `bindTool`, `bindProvider` and `withProvider`, `takeNotices`, `SessionContext.fold` | | K7d |
+
+A seam's failure is a `CoreFailure` with the session's `CoreError`; the plugin sees its text, or `Budget` for a
+model call.
+
+### A large tool result
+
+`mise run bench:plugins` now also times a guest (`LargeResultModule`, its WAT in the KDoc) that calls
+`cox_invoke_tool` for a tool whose visible text is 1,000,000 bytes and copies the whole reply out of the kernel
+block as the PDK does: one `load_u64` call per 8 bytes, then the rest a byte at a time. On the same M3 Max,
+`macosArm64` release, load average 15–30 (other builds were running), median / p95 over 20 runs:
+
+| Part | ms |
+|---|---:|
+| The whole crossing: the invoke, the reply's JSON, the kernel block and the guest's copy | 30.449 / 33.778 |
+| The host's half alone: the invoke, `ToolOutput` to JSON, key order, the reply's bytes | 5.497 / 7.013 |
+
+So about 25 ms of 30 is the guest's copy: some 125,000 `load_u64` host calls at the measured 179 ns round trip.
+The host's own work is small. The cheaper form for large payloads is therefore a bulk copy into guest memory
+(one host call writing the block where the guest asks), not a different encoding. That needs no kwa change, but
+it changes the guest SDKs' read loop, so it is left for when the SDKs are ported; the kernel's `load_u64` stays
+what extism defines.
+
+### Differences from the archive
+
+- `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack. It can send what that
+  client sends: a GET without a body and a POST. Every other method, and a GET with a body, is refused with
+  `Failed`, not sent as something else.
+- The 30 s limit is a limit on silence, as the transport counts it, not on the whole exchange.
+- A repeated response header keeps its first value; the archive joined them with ", ".
+- The URL sent drops a user name and password; the archive sent them. A host that is not plain ASCII, or that is
+  percent-encoded, is refused, where the archive's URL parser converted it.
+- `cox_redraw` was declared and never served. With no `redraw` sink it answers as the archive did. With one it
+  needs a `ui.` line or `desktop.canvas` (the SDK's "any `ui` capability") and is refused in a render.
+- A host function blocks the plugin's worker with `runBlocking`, where the archive blocked on the session runtime.
+- "bad argument" messages carry kotlinx's text after the prefix, not serde's.
+- The archive's `cox_http` had no private-address check (only the URL's host against the `net` grant), so there
+  is none here either; the grant decides.
+
+### Left for later slices
+
+- K7g: the grants behind `GrantedLines` and the store behind `PluginKv`. The kv limits are written twice, in
+  `PluginKv` and in the store, until K7x joins them.
+- K7d: the seams above, the event tap that feeds `SessionContext`, a session `HttpTransport` that does not follow
+  redirects (the kit's Ktor client follows them for a GET today), and the deadlines.
+- The archive's tests that run a tool through the real permission engine and archive come with K7d.
 
 ## Claude Code compatibility (K7c)
 

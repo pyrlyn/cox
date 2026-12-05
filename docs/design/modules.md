@@ -52,7 +52,7 @@ names are working names and may change in that milestone's design doc.
 | `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
 | `:ext` | `:protocol`, `:glob`, `:sanitize` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import. `:glob` so a path rule reads its globs as permission rules do, `:sanitize` because a path rule's body is repository text the model sees | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads, widget tree); pure so guest SDKs can build on it. The manifest is decoded from a tree on every target; reading the TOML text is native only | K7 |
-| `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize` | The WebAssembly plugin host on kwa; the only module that depends on kwa | K7 |
+| `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize`, `:provider` | The WebAssembly plugin host on kwa; the only module that depends on kwa. `:provider` for the HTTP seam `cox_http` sends through, so cox has one HTTP stack | K7 |
 | `:target` | - | Run targets over ssh, Docker, Lima and Colima: the argv rules are a trust guard with one owner | K5 |
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
@@ -132,9 +132,13 @@ names are working names and may change in that milestone's design doc.
   doctor` rows for the terminal and keybindings, and `/fork` and `/handoff` into child sessions through `:session`'s
   `SessionSpec.origin`. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c), [k6-tui.md](k6-tui.md#pickers-k6p) and
   [k6-tui.md](k6-tui.md#terminal-extras-k6e).
-- `:plugin-host` (K7b): only the readiness benchmark so far, in its POSIX tests: the archive's plugins from
-  `fixtures/plugins` on kwa with a minimal extism kernel, and `mise run bench:plugins`. kwa reaches only the macOS and
-  Linux source sets; the module keeps every target. See [k7-extensions.md](k7-extensions.md#readiness-benchmark-k7b).
+- `:plugin-host` (K7b, K7k): the plugin host on kwa. `PluginLoader` loads a `:plugin-api` manifest and its module;
+  `PluginHost` is one worker per plugin with a control and an event lane. Underneath are extism's kernel ABI
+  (`extism:host/env`), its call sequence, deadlines as kwa gas, the memory cap as kwa's store cap, WASI preview 1
+  only when the manifest asks, and `HostFunctions`, the seam K7h fills (every `cox:host/v1` import is a stub that
+  answers an error until then). kwa reaches only the macOS and Linux source sets; on Windows and the JVM the loader
+  says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. See
+  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k).
 
 Every other row is filled by its milestone.
 
