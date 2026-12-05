@@ -7,6 +7,7 @@ import cli.help
 import cli.parse
 import cox.config.ConfigException
 import cox.config.GuardViolation
+import cox.config.LoadedConfig
 import cox.config.loadConfigFiles
 import cox.jsonrpc.LineTransport
 import cox.jsonrpc.ProcessStdio
@@ -128,8 +129,8 @@ private suspend fun run(
             runDoctor(deepest.flag("json"), loaded, RunPlace(line.cwd, line.home, host))
         }
 
-        MCP -> {
-            mcpAction(command.matches, loaded, RunPlace(line.cwd, line.home, host))
+        MCP, PLUGIN -> {
+            extension(command.name, command.matches, deepest.flag("json"), loaded, RunPlace(line.cwd, line.home, host))
         }
 
         ACP -> {
@@ -152,6 +153,20 @@ private suspend fun run(
         }
     }
 }
+
+// `cox mcp` and `cox plugin`, the two ways cox is extended.
+private suspend fun extension(
+    name: String,
+    matches: Matches,
+    json: Boolean,
+    loaded: LoadedConfig,
+    place: RunPlace,
+): Int =
+    if (name == MCP) {
+        mcpAction(matches, loaded, place)
+    } else {
+        pluginAction(matches, json, loaded, place)
+    }
 
 private suspend fun sessions(
     matches: Matches,

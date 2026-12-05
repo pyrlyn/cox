@@ -65,7 +65,7 @@ internal suspend fun runDoctor(
             CheckResult.ok("voice", "not built in this cox"),
             ui.keybindings,
             checkMcpSandbox(servers),
-        ) +
+        ) + pluginRows(place) +
             servers.filterValues { it.url != null }.keys.sorted().map {
                 checkMcpAuth(it, mcp.secrets, mcp.platform.clock())
             }

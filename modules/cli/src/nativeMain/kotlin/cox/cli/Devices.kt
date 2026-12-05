@@ -9,6 +9,7 @@ import cox.mcp.McpPlatform
 import cox.mcp.Opener
 import cox.mcp.ToolServer
 import cox.mcp.serveStdio
+import cox.pluginhost.PluginLoader
 import cox.provider.KitTransport
 
 /**
@@ -22,6 +23,8 @@ internal class Devices(
     val targets: TargetRunner = NO_TARGETS,
     /** The terminal `doctor` asks and the plain surface reads. */
     val terminal: TerminalDevices = TerminalDevices(),
+    /** Whether plugins run here; a test says no to see what Windows prints until kwa builds there. */
+    val plugins: Boolean = PluginLoader().available,
 )
 
 /** The MCP side of [Devices]: the client's tokens, servers and login browser, and the server's streams. */

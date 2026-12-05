@@ -29,16 +29,18 @@ internal class Scratch(
         environment: Map<String, String> = emptyMap(),
     ): Ran = cox(arguments.toList(), environment)
 
-    /** [stdin] is what standard input gives, one line each, then its end. */
+    /** [stdin] is what standard input gives, one line each, then its end; [devices] what lies beyond the streams. */
     fun cox(
         arguments: List<String>,
         environment: Map<String, String> = emptyMap(),
         stdin: List<String> = emptyList(),
+        devices: Devices = Devices(),
     ): Ran {
         val console = RecordingConsole()
         val env = mapOf("COX_HOME" to home.toString(), "HOME" to home.toString()) + environment
         val lines = ArrayDeque(stdin)
-        val exit = runBlockingTest { runCli(arguments, Host(console, env, cwd, stdin = { lines.removeFirstOrNull() })) }
+        val host = Host(console, env, cwd, stdin = { lines.removeFirstOrNull() }, devices = devices)
+        val exit = runBlockingTest { runCli(arguments, host) }
         return Ran(exit, console.out, console.err)
     }
 
