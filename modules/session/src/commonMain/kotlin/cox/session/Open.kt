@@ -12,6 +12,8 @@ import cox.mcp.Connections
 import cox.mcp.McpClient
 import cox.memory.memoryHome
 import cox.pluginhost.LivePlugins
+import cox.pluginhost.PluginUi
+import cox.pluginhost.Redraws
 import cox.protocol.Config
 import cox.protocol.Event
 import cox.protocol.ExternalAgent
@@ -146,6 +148,15 @@ public class Opened internal constructor(
      * presence records. Reads the disk, so a caller keeps it off a thread that draws.
      */
     public fun siblings(): List<Presence> = presence?.others().orEmpty()
+
+    /** The started plugins' UI calls; `null` where no plugin runs. */
+    public val pluginUi: PluginUi? get() = held.plugins?.ui
+
+    /** Where the started plugins' redraws go, for the surface that draws their slots; `null` where none runs. */
+    public val pluginRedraws: Redraws? get() = held.plugins?.live?.redraws
+
+    /** The plugins that did not load for want of the user's approval, in discovery order. */
+    public val grantAsks: List<GrantAsk> get() = held.plugins?.asks.orEmpty()
 
     /** [other]'s rollout, for a sibling's read-only view; empty when the store cannot read it. */
     public suspend fun rolloutOf(other: SessionId): List<Event> =

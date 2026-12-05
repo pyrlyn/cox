@@ -68,6 +68,9 @@ public class LivePlugins(
     /** The plugins loaded so far; after [start], only those that started. */
     public val plugins: List<LivePlugin> get() = loaded
 
+    /** Where each plugin's redraws go; the terminal binds it once it draws plugin UI. */
+    public val redraws: Redraws = Redraws()
+
     /**
      * Loads [wasm] of [manifest] with [loader], its host functions bound to its grant lines and the shared services,
      * under [mounts]. Throws [PluginError], as [PluginLoader.load] does.
@@ -79,7 +82,7 @@ public class LivePlugins(
         mounts: WasiMounts,
         dir: String? = null,
     ) {
-        val env = HostEnv.forManifest(manifest, surface, shared, grants = grants)
+        val env = HostEnv.forManifest(manifest, surface, servicesOf(manifest.id), grants = grants)
         val host = loader.load(manifest, wasm, env.functions(), mounts = mounts)
         loaded += LivePlugin(manifest, host, env, grants.lines(manifest), dir)
     }
@@ -143,6 +146,13 @@ public class LivePlugins(
 
     /** The plugins whose `cox_init` ran. */
     internal val started: List<LivePlugin> get() = loaded.filter { it.init != null }
+
+    // Only the terminal draws plugin slots so far, so only there does `cox_redraw` have somewhere to go; the shared
+    // sink carries no id, so each plugin gets one that names it.
+    private fun servicesOf(id: String): HostServices {
+        if (shared.redraw != null || surface != Surface.Terminal) return shared
+        return HostServices(shared.kv, context, shared.tools, shared.models, shared.http) { redraws.mark(id) }
+    }
 
     // What cannot work on this surface is dropped with one notice naming it; on the desktop, what is not granted.
     private fun onSurface(

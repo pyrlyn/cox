@@ -168,18 +168,33 @@ private suspend fun session(
             }
         prompt?.let { work.launch { session.submit(Submission.UserTurn(it, emptyList(), false)) } }
         val fetcher = TuiFetch(state.cwd, setup.place.home, opened::rolloutOf)
+        val plugins = TuiPlugins(opened, setup.loaded.config, setup.place, work, inbox).also { it.start() }
         val app =
             CoxApp(state) { cmd ->
                 val ask = (cmd as? Cmd.Fetch)?.ask
                 val leaves = leaving(cmd, session.id)
                 when {
-                    ask is Ask.StatusLine -> script?.trySend(ask)
-                    leaves != null -> next = leaves
-                    else -> perform(cmd, work, inbox, fetcher) { session.submit(it) }
+                    ask is Ask.StatusLine -> {
+                        script?.trySend(ask)
+                    }
+
+                    leaves != null -> {
+                        next = leaves
+                    }
+
+                    plugins.perform(cmd) -> {}
+
+                    else -> {
+                        perform(cmd, work, inbox, fetcher) { session.submit(it) }
+                    }
                 }
             }
-        withContext(Dispatchers.IO) {
-            TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
+        try {
+            withContext(Dispatchers.IO) {
+                TuiLoop(setup.terminal, LoopSettings(setup.caps, setup.settings.mouse), inbox).run(app)
+            }
+        } finally {
+            plugins.close()
         }
         work.cancel()
     }

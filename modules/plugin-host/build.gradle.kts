@@ -1,6 +1,7 @@
 // The WebAssembly plugin host on kwa. kwa builds only for macOS and Linux, and plugins are off on Windows until it
 // gains mingwX64 (k7-extensions.md), so only the macOS and Linux code sees the engine; the module keeps the
 // convention's targets so every other module can depend on it, and there it says plugins are not available.
+import cox.buildlogic.embeddedFixtures
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
@@ -16,6 +17,8 @@ val benchBinary = "pluginBench"
 kotlin {
     sourceSets {
         commonMain {
+            // `/plugin new`'s package templates, compiled in so a scaffold needs nothing on disk.
+            kotlin.srcDir(embeddedFixtures("data/plugin-templates", "cox.pluginhost", "PluginTemplateData"))
             dependencies {
                 api(project(":plugin-api"))
                 // `api`: the host-function seams speak the session's types (events, tool results, requests), and the

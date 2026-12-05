@@ -80,6 +80,13 @@ public sealed interface CommandAction {
         val rollback: Boolean,
     ) : CommandAction
 
+    /** `/<plugin>:<name> <args>`: a command a plugin declared. */
+    public data class PluginCommand(
+        val plugin: String,
+        val name: String,
+        val args: String,
+    ) : CommandAction
+
     /** `/plugin remove <id> [--keep-data]`: always confirmed first, since it is the one irreversible plugin action. */
     public data class PluginRemove(
         val id: String,

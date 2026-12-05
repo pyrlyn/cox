@@ -1,9 +1,12 @@
 package cox.tui
 
+import cox.pluginapi.Slot
 import cox.protocol.TodoState
 import cox.render.Link
 import cox.render.Look
+import cox.sanitize.sanitize
 import tessera.core.Buffer
+import tessera.core.Line
 import tessera.core.Size
 import tessera.ui.Modifier
 import tessera.ui.Theme
@@ -17,6 +20,8 @@ import tessera.widgets.banner
 import tessera.widgets.checklist
 import tessera.widgets.railCard
 import tessera.widgets.statusLine
+import cox.render.Line as CoxLine
+import cox.render.Style as CoxStyle
 
 /** Rows a card can never need: the header, the fold's hint and the last row. */
 private const val CARD_FIXED_ROWS = 3
@@ -57,15 +62,20 @@ internal fun copyRows(
     }
 }
 
-/** A tool card through tessera's [railCard]: the parts come worked out from the cell ([cardParts]). */
+/**
+ * A tool card through tessera's [railCard]: the parts come worked out from the cell ([cardParts]). A plugin's
+ * rendering of the call ([plugin], drawn at the card's inner width) replaces the output only: the header, the diff
+ * and the footer stay the card's own, so a renderer cannot hide what ran or what changed. It never folds.
+ */
 internal fun cardRows(
     parts: CardParts,
     look: Look,
     paint: Paint,
+    plugin: ((inner: Int) -> List<Line>)? = null,
 ): Buffer {
     val width = look.width.coerceAtLeast(1)
     val inner = (width - RAIL_COLUMNS).coerceAtLeast(1)
-    val body = parts.body.map(paint::line)
+    val body = plugin?.invoke(inner) ?: parts.body.map(paint::line)
     val bound = CARD_FIXED_ROWS + parts.diff.size + body.sumOf { it.width / inner + 1 }
     val pending = parts.stage == CardStage.Pending
     val header = parts.header
@@ -86,7 +96,7 @@ internal fun cardRows(
                 icon = header.icon,
                 footer = if (pending) null else paint.line(parts.last),
                 status = if (pending) parts.last.text else null,
-                expanded = parts.folding.expanded,
+                expanded = plugin != null || parts.folding.expanded,
                 foldHint = { paint.line(parts.folding.hint(it)) },
                 rail = if (pending) null else look.glyphs.quote,
                 separator = " ${look.glyphs.sep} ",
@@ -108,14 +118,45 @@ private fun phase(stage: CardStage): CardPhase =
         CardStage.Failed -> CardPhase.Failed
     }
 
-/** The status row's segments as the widget takes them: the pinned ones never drop. */
+/**
+ * The status row's segments as the widget takes them: the plugins' `status.left` segments, the built-in ones, then
+ * the plugins' `status.right`. The pinned ones never drop; a plugin's drops before any built-in.
+ */
 internal fun statusSegments(
     state: State,
     paint: Paint,
-): List<StatusSegment> =
-    StatusLine.parts(state).map { part ->
-        StatusSegment(paint.line(part.content), if (part.keep) StatusSegment.PINNED else 0)
+): List<StatusSegment> {
+    val plugins = { side: Slot ->
+        state.pluginSlots.filter { it.slot == side }.mapNotNull { pluginSegment(state, it, paint) }
     }
+    val builtIn =
+        StatusLine.parts(state).map { part ->
+            StatusSegment(paint.line(part.content), if (part.keep) StatusSegment.PINNED else 0)
+        }
+    return plugins(Slot.StatusLeft) + builtIn + plugins(Slot.StatusRight)
+}
+
+/** Below every built-in segment, so a narrow row loses the plugins' first. */
+private const val PLUGIN_PRIORITY = -1
+
+/**
+ * A plugin's segment: its last good render drawn [SEGMENT_COLS] wide through the widget renderer (the one sanitizing
+ * boundary) and read back, or `⚠ <id> slow` once the slot stopped. Nothing while it has not rendered.
+ */
+private fun pluginSegment(
+    state: State,
+    slot: PluginSlot,
+    paint: Paint,
+): StatusSegment? {
+    val line =
+        if (slot.stopped) {
+            paint.line(CoxLine.styled("⚠ ${sanitize(slot.plugin)} slow", CoxStyle(fg = state.theme.warn)))
+        } else {
+            val widget = slot.widget ?: return null
+            PluginWidgets(state.theme, paint, state.marks).lines(widget, SEGMENT_COLS, 1).single()
+        }
+    return StatusSegment(line, PLUGIN_PRIORITY).takeIf { line.plainText.isNotEmpty() }
+}
 
 /**
  * The status row through tessera's [statusLine], fitted to [width] by display cells, where the archive counted bytes

@@ -211,6 +211,8 @@ TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("crates/cox-ext/tests/fixtures"), Path("fixtures/ext")),
     (Path("crates/cox-ext/tests/it/snapshots"), Path("fixtures/ext-snapshots")),
     (Path("crates/cox-ext/agents"), Path("data/agents")),
+    # `/plugin new`'s package templates, one folder per guest language: `:plugin-host` embeds them.
+    (Path("plugins/templates"), Path("data/plugin-templates")),
 )
 
 # How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.

@@ -1,9 +1,11 @@
 package cox.tui
 
+import cox.pluginapi.KeyDecl
+
 /**
  * Every key the UI knows, in [KEYMAP] order with the user's keys added: the live table key presses resolve through,
  * rebindable from `~/.cox/keybindings.toml` and seeded from Claude Code's `keybindings.json` ([KeymapLoader]).
- * Plugin keys under the leader come with plugins (K7).
+ * Plugin keys live in a table of their own, reached only through the leader, so they never clash with a built-in.
  */
 public class Keymap private constructor(
     private val bindings: MutableList<Binding>,
@@ -15,6 +17,37 @@ public class Keymap private constructor(
         val action: String,
         val user: Boolean,
     )
+
+    private data class PluginKey(
+        val shown: String,
+        val key: Key,
+        val plugin: String,
+        val name: String,
+    )
+
+    private val pluginKeys = mutableListOf<PluginKey>()
+
+    /**
+     * [plugin]'s keys under the leader, replacing those it declared before. A key that does not parse is dropped, as
+     * a bad user binding is. Kept sorted by plugin id, so a clash always goes to the lower id.
+     */
+    public fun declarePluginKeys(
+        plugin: String,
+        keys: List<KeyDecl>,
+    ) {
+        pluginKeys.removeAll { it.plugin == plugin }
+        for (decl in keys) {
+            val parsed = KeySpec.parse(decl.key) ?: continue
+            pluginKeys += PluginKey(KeySpec.shown(decl.key), parsed, plugin, decl.name)
+        }
+        pluginKeys.sortBy { it.plugin }
+    }
+
+    /** The plugin and key name [key] means under the leader, or `null` when no plugin declared it. */
+    public fun resolvePluginKey(key: Key): Pair<String, String>? {
+        val normalized = KeySpec.normalize(key)
+        return pluginKeys.firstOrNull { it.key == normalized }?.let { it.plugin to it.name }
+    }
 
     /**
      * The action [key] means in [context]. A running turn falls back to the idle keys (Enter still sends, and the
@@ -65,14 +98,20 @@ public class Keymap private constructor(
         return null
     }
 
-    /** Two actions on one key in one context, as `doctor` words them. */
+    /** Two actions on one key in one context, as `doctor` words them, then two plugins on one key under the leader. */
     public fun conflicts(): List<String> =
         bindings.flatMapIndexed { i, a ->
             bindings
                 .drop(i + 1)
                 .filter { it.key == a.key && it.context == a.context && it.action != a.action }
                 .map { b -> "${b.shown} in ${a.context.label}: ${a.action} and ${b.action}" }
-        }
+        } +
+            pluginKeys.flatMapIndexed { i, a ->
+                pluginKeys
+                    .drop(i + 1)
+                    .filter { it.key == a.key && it.plugin != a.plugin }
+                    .map { b -> "<leader> ${a.shown}: plugin ${a.plugin} and plugin ${b.plugin}" }
+            }
 
     public companion object {
         /** [KEYMAP] itself: the literal table is the default keymap. */

@@ -39,7 +39,7 @@ private fun submit(
         if (agent ==
             null
         ) {
-            SlashCommands.parse(text, state.status.tier ?: Tier.CODE, state.fileCommands)
+            pluginCommand(state, text) ?: SlashCommands.parse(text, state.status.tier ?: Tier.CODE, state.fileCommands)
         } else {
             null
         }

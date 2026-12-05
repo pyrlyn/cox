@@ -23,8 +23,10 @@ private fun step(
 ): List<Cmd> =
     when (msg) {
         is Msg.Press -> onKey(state, msg.key)
-        is Msg.Session -> onEvent(state, msg.event)
-        Msg.Tick -> tick(state)
+        is Msg.Session -> onEvent(state, msg.event) + ItemRenders.afterEvent(state, msg.event)
+        Msg.Tick -> tick(state).also { ItemRenders.expire(state) }
+        is Msg.Plugin -> onPlugin(state, msg.msg)
+        is Msg.PluginGrants, is Msg.PluginMgmt -> onPluginMgmt(state, msg)
         is Msg.Hover -> hover(state, msg.row)
         is Msg.Click -> click(state, msg.row)
         else -> onOutside(state, msg)
@@ -40,8 +42,10 @@ private fun onOutside(
             state.composer.insert(msg.text)
         }
 
+        // A resize changes the area every visible plugin slot was rendered for.
         is Msg.Resize -> {
             state.term = msg.width to msg.height
+            return renderRequests(state)
         }
 
         is Msg.Focus -> {

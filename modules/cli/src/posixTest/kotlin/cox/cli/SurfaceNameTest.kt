@@ -1,11 +1,7 @@
 package cox.cli
 
 import cox.store.testkit.withHome
-import fs.joinPath
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
 import kotlinx.io.files.Path
-import platform.posix.getenv
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -17,7 +13,7 @@ class SurfaceNameTest {
     fun thePlainTerminalOpensItsSessionAsTheTerminal() =
         withHome { root ->
             val scratch = Scratch(root)
-            assertEquals(EXIT_OK, scratch.plugin("link", fixture("surfaces"), "--yes").exit)
+            assertEquals(EXIT_OK, scratch.plugin("link", pluginFixture("surfaces"), "--yes").exit)
             scratch.write(Path(scratch.cwd, "scenario.toml"), "[[turn]]\ntext = \"ok\"\n")
 
             val console = RecordingConsole()
@@ -39,9 +35,3 @@ class SurfaceNameTest {
             assertTrue("unavailable on headless" !in shown, shown)
         }
 }
-
-@OptIn(ExperimentalForeignApi::class)
-private fun fixture(id: String): String =
-    joinPath(getenv(FIXTURES)?.toKString() ?: error("$FIXTURES is not set"), id).toString()
-
-private const val FIXTURES = "COX_PLUGIN_FIXTURES"
