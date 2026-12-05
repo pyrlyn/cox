@@ -352,8 +352,9 @@ loop runs 1,612,000 instructions per millisecond, and a host function round trip
   K7h; the tests fill the kv through the seam.
 - The test modules are WebAssembly bytes in Kotlin, with their WAT in the KDoc, rather than outputs of the fixture
   script: kwa reads no text format, and they are small enough to review.
-- kwa's shared `nativeMain` metadata still does not compile, so the kwa-backed code lives in `src/kwaMain` and is
-  added to both `macosArm64Main` and `linuxX64Main`.
+- kwa's shared `nativeMain` metadata still does not compile (its `HostFileSystem.kt` uses the platform-width
+  `mode_t` in shared code, [kwa#18](https://github.com/pyrlyn/kwa/issues/18)), so the kwa-backed code lives in
+  `src/kwaMain` and is added to both `macosArm64Main` and `linuxX64Main`.
 
 ### Left for later slices
 
@@ -457,7 +458,8 @@ what extism defines.
 ### Left for later slices
 
 - K7g: the grants behind `GrantedLines` and the store behind `PluginKv`. The kv limits are written twice, in
-  `PluginKv` and in the store, until K7x joins them.
+  `PluginKv` and in the store, until K7x joins them (done: `PluginKv`'s are the store's `KV_VALUE_LIMIT` and
+  `KV_PLUGIN_LIMIT`).
 - K7d: the seams above, the event tap that feeds `SessionContext`, a session `HttpTransport` that does not follow
   redirects (the kit's Ktor client follows them for a GET today), and the deadlines.
 - The archive's tests that run a tool through the real permission engine and archive come with K7d.
