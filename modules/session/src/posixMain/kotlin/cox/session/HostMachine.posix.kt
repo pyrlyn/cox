@@ -1,5 +1,6 @@
 package cox.session
 
+import cox.ext.KitHeaders
 import cox.provider.KitTransport
 import cox.sandbox.PosixCommandRunner
 import cox.sandbox.PosixConfinedFiles
@@ -22,5 +23,6 @@ public actual fun hostMachine(): Machine =
             HomeParts(
                 checkpoints = { home, files -> GitCheckpointer(home, files) },
                 presence = PresenceParts(processId(), ::HostPresenceFiles),
+                headers = KitHeaders,
             ),
     )

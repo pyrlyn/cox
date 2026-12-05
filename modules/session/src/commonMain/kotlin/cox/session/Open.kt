@@ -4,6 +4,7 @@ import cox.core.ExecPath
 import cox.core.Lineage
 import cox.core.Session
 import cox.core.SessionSetup
+import cox.core.Stable
 import cox.core.notice
 import cox.mcp.Connections
 import cox.mcp.McpClient
@@ -115,10 +116,12 @@ public class Opened internal constructor(
     /** [SessionSpec.config] with the defaults [openSession] filled in. */
     public val config: Config,
     /**
-     * What was skipped while the session was built, in order: an MCP server that did not start or could not be
-     * sandboxed. The session runs without it; the surface decides how to show it.
+     * What was skipped while the session was built, in order: an extension file that did not load, an MCP server
+     * that did not start or could not be sandboxed. The session runs without it; the surface decides how to show it.
      */
     public val warnings: List<String>,
+    /** The skills, slash commands and agents the session read, for the surface's palette and lists. */
+    public val extensions: Extensions,
     private val held: Held,
 ) {
     private val store = held.store
@@ -183,20 +186,22 @@ public suspend fun openSession(
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
         if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
         val memory = memoryHome(places.home, places.cwd)
+        val extensions = readExtensions(places, config, machine.home.headers)
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
-        val tools = builtinTools(machine, sources, servers?.tools.orEmpty())
+        val tools = builtinTools(machine, sources, skillTools(extensions) + servers?.tools.orEmpty())
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
-        val session = start(spec, config, SessionParts(provider, tools, store, approval, machine, presence))
+        val session =
+            start(spec, config, SessionParts(provider, tools, store, approval, machine, presence), extensions.stable)
         val claimed = lock ?: claim(store, session.id, spec.surface)
         approval?.notice?.let { session.notice(Level.SECURITY, it) }
         // The surface keeps this line up while commands run with the sandbox off.
         if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
             session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
         }
-        val warnings = servers?.notices.orEmpty()
+        val warnings = extensions.notices + servers?.notices.orEmpty()
         presence?.begin(session.id)
         val held = Held(store, claimed, servers?.clients.orEmpty(), presence)
-        return Opened(session, config, warnings, held).also { opened = true }
+        return Opened(session, config, warnings, extensions, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
         if (!opened) {
@@ -238,6 +243,7 @@ private suspend fun start(
     spec: SessionSpec,
     config: Config,
     parts: SessionParts,
+    stable: Stable,
 ): Session {
     val places = spec.places
     val files = parts.machine.files
@@ -256,6 +262,7 @@ private suspend fun start(
                     parts.machine.home.checkpoints
                         ?.invoke(places.home.toString(), it)
                 },
+            stable = stable,
         )
     return when (val origin = spec.origin) {
         is Origin.Resume -> Session.resume(setup, origin.id)
