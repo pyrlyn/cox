@@ -53,6 +53,8 @@ public data class SessionSetup(
     public val hunkReverter: HunkReverter? = null,
     /** The tier main turns run on until a submission changes it. */
     public val tier: Tier = Tier.CODE,
+    /** The instruction files and skills index the instructions block carries. */
+    public val stable: Stable = Stable(),
     /** Measures how long a thought and a tool call took. */
     public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     public val clock: Clock = Clock.System,

@@ -78,6 +78,28 @@ class ContextTest {
     }
 
     @Test
+    fun instructionFilesPrecedeTheSkillsIndexInTheInstructionsBlock() {
+        val head = assemble(emptyList()).system[2].text
+        val block = "# Instructions\n## AGENTS.md\nBe terse.\n"
+        val index = "# Skills\n- a: b\n"
+
+        fun two(stable: Stable) =
+            Context
+                .assemble(
+                    emptyList(),
+                    route,
+                    emptyList(),
+                    Surroundings(CWD, date = "d", mode = PermissionMode.DEFAULT),
+                    stable,
+                ).system[2]
+                .text
+        assertEquals("$head\n$block\n$index", two(Stable(block, index)))
+        assertEquals("$head\n$index", two(Stable(skillsIndex = index)))
+        assertEquals("$head\n$block", two(Stable(instructions = block)))
+        assertEquals(head, two(Stable()))
+    }
+
+    @Test
     fun everythingThatChangesSitsBehindTheLastSystemBreakpoint() {
         val first = assemble(listOf(user("one")))
         val later =

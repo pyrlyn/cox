@@ -35,7 +35,14 @@ private fun submit(
     text: String,
 ): List<Cmd> {
     val agent = agentLine(state.agentNames, text)
-    val action = if (agent == null) SlashCommands.parse(text, state.status.tier ?: Tier.CODE) else null
+    val action =
+        if (agent ==
+            null
+        ) {
+            SlashCommands.parse(text, state.status.tier ?: Tier.CODE, state.fileCommands)
+        } else {
+            null
+        }
     return when {
         agent != null -> userAgent(state, agent.first, agent.second)
         action != null -> act(state, action)
