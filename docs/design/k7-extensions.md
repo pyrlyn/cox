@@ -921,6 +921,58 @@ the same commit.
 - The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
 - The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
 
+## External agents from plugins (K7e)
+
+The first K7e pull request ports P35 at `1e4aa23`: `external_agent.rs` of `cox-plugin` (the command, the package
+program, the `PATH` check), the stream-json mapper of `cox-core`, the drivers of `cox-session`'s
+`external_agents.rs` and the per-turn ACP driver it built on `cox-acp`'s client.
+
+### Ported
+
+- `ExternalAgentCommand` in `:plugin-host`: a granted plugin's `[[external_agents]]` entry resolved once, when the
+  plugin loads. A `command` with a `/` must be a regular, executable file inside the package (no link, no `..`); a
+  bare name is looked up on `PATH` for each session. The argv is wrapped once by the session's sandbox with network
+  on, so a plugin-shipped program never runs bare: a host with no backend, and Landlock, which confines in a hook an
+  argv cannot carry, skip the entry with a warning naming the plugin. Danger-full-access, the user's own choice, runs
+  it as it is.
+- `ExternalAgent` in `:protocol`, the driver seam: `turn` streams events into the caller's turn and returns usage, and
+  a failure is `CoreError.ExternalAgent`, which is never retried as a provider error is. `SessionSetup.externalAgents`
+  and `Session.externalAgents` hold the drivers.
+- `externalDrivers` in `:session`: one driver per entry whose CLI is on `PATH` and whose key is set, through
+  `Credentials.find(key_env, name)` as a provider key is; one warning for each entry left out. The child gets the
+  `CHILD_ENV_ALLOWLIST` of cox's environment and the entry's key only, so cox's own provider keys stay behind.
+- `StreamJsonMapper` in `:core` and the stream-json driver: the CLI runs once per turn with the prompt as its last
+  argument, each line becomes events (the init line a notice, assistant text an item, each tool call an item with
+  its sanitized output, the result line the turn's end), and an unrecognised line is a warning cut to 200 code
+  points. A run that ends without its `result` line is the agent's error with its stderr tail.
+- The ACP driver (`AcpAgentDrivers` in `:acp`, handed to the session as `StandIns.acpAgents` by `cox run`, `cox acp`
+  and the terminal UI): `initialize`, `session/new` and one `session/prompt` per turn, the agent's message chunks
+  becoming the turn's answer. A `session/request_permission` is judged by the session's own permission engine; only
+  an allow selects `allow_once`.
+- However a turn ends, cancelled included, the agent's process is closed, which kills its process group.
+  `pipedChild` takes a working directory and `ChildPipe` keeps a 2 KiB stderr tail for these errors; `PipeLines`, the
+  line reader `LineTransport` used inside, is shared with the stream-json driver.
+
+### Differences from the archive
+
+- Nothing dispatches to a driver yet. The archive ran an external agent as an `agent(preset: "<name>")` subagent or
+  background task; cox has neither until K8, so the drivers are assembled, checked and installed on the session, and
+  K8's dispatch calls `turn` or `taskTurn`.
+- The ACP client offers no file system methods and no terminal: the agent works with its own tools inside its
+  sandboxed process. The archive's client served `fs/*` and `terminal/*` from cox's tools.
+- A permission the engine would ask about is refused: a turn of an external agent has no route to the user yet.
+- `:acp` depends on `:session`, where `AgentLaunch` starts every agent one way, so the client is injected as a stand-in
+  rather than `:session` naming `:acp`.
+- An `acp` entry on a surface with no ACP client is left out with a warning; every cox surface passes one today.
+
+### Left for later slices
+
+- Dispatch through `agent(preset: …)`, background tasks and the approval of a task's turns (K8).
+- `[external_agents.<name>]` entries in the config (archive T52.2), the `cox doctor` row for each external agent
+  (T35.8) and external agents as run targets (T68.7).
+- The full ACP client with `fs/*` and `terminal/*`, and the top-level ACP agent session of the desktop clients (K10).
+- Cursor Cloud Agents and `:cloud-agents`: the second K7e pull request.
+
 ## Modules
 
 | Module | Archive | Targets |
