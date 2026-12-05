@@ -1,11 +1,14 @@
 // The extension points a user or a repository supplies: instruction files, skills, slash commands, subagent
-// definitions, path rules and output styles, read as Claude Code reads them so a Claude Code setup works unchanged.
+// definitions, path rules, output styles, hooks and Claude Code's settings, read as Claude Code reads them so a
+// Claude Code setup works unchanged.
 // Files are read with kotlinx-io on every target; the YAML of a front matter is read natively by the kit's
 // `yaml-aot`, which has no JVM target, so the JVM tests hand in headers written as flow YAML (JSON) instead.
 import cox.buildlogic.embeddedFixtures
 
 plugins {
     id("cox.module")
+    // Claude Code's settings.json is read into typed classes.
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
