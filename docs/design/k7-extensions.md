@@ -18,7 +18,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
-| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | this pull request (the hook seam, hooks, tools and loading); the provider, event tap, advisor and UI render follow in a second |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); this pull request (the provider, event tap, advisor and the late-bound tool and model calls); the UI render follows in a third |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | |
@@ -648,19 +648,77 @@ event tap, the advisor and the UI render.
   before building as well but outside the session type.
 - The kit's Ktor client always follows redirects, so `NoRedirectHttp` in `:provider` is cox's own client over the same
   Ktor 3.6.0 and the engine the kit links in. A kit option would remove it.
-- No `[plugins.<id>]` config table exists yet, so `cox_init` gets an empty table.
+- No `[plugins.<id>]` config table existed in the first part, so `cox_init` got an empty table; the second part adds
+  it.
 - The grant verdict is read twice for a granted plugin (once for the lines, once for the warning); the archive read it
   once. It is one store row.
 
 ### Left for later slices
 
-- The second K7d pull request: the plugin provider (`[[provider]]` with `api = "abi"`), the event tap that feeds
-  `SessionContext.fold` and drains plugin notices after each event, the advisor (`[plugins.decide]`), `cox_invoke_tool`
-  and `cox_model_call` through the session, and the UI render (status, panels, overlays, renderers, keys and
-  commands) in the terminal with the 20 ms render deadline as gas. Until then a notice a plugin queues outside
-  `cox_init` waits, and `cox_invoke_tool` and `cox_model_call` answer "not available in this cox".
+- The plugin provider, the event tap, the advisor and the late-bound `cox_invoke_tool` and `cox_model_call`: done in
+  the second part (below).
+- The UI render (status, panels, overlays, renderers, keys and commands) in the terminal with the 20 ms render
+  deadline as gas, and the terminal surface name the TUI passes: the third part.
 - Plugin `[[mcp]]` servers, `[[models]]`, `[[skills]]` and `[[agents]]`; external and cloud agents (K7e).
 - Hooks at compaction and in subagents, which wait for those features.
+
+## The provider, event tap and advisor (K7d, second part)
+
+The second K7d pull request ports `provider.rs`, `events.rs`, `advisor.rs` and `plugin_model.rs` of the archive's
+`cox-plugin`, the decision point of `cox-core`'s `advise.rs` and the provider and tap halves of `cox-session`'s
+assembly, at `1e4aa23`.
+
+### Ported
+
+- `PluginProvider`: a `[[provider]]` row with `api = "plugin"` is a `Provider` whose call runs the guest's
+  `cox_provider_stream` inside `HostEnv.withProvider`, so `cox_http` reaches the section's host and the host adds the
+  key. Usage the guest leaves out becomes cox's estimate, and reported input under half of it is replaced and marked
+  estimated. A trap whose text is a JSON `AbiError` keeps its kind: `transient` is `Overloaded`, which the session's
+  retry backs off on; every other failure is a `BadRequest`. The deadline is the section's timeout plus 30 s. The
+  session wraps it in `Retried` with the section's `max_retries` and in `Priced`, as every client.
+- `PluginSections`: declarative `chat` and `responses` rows become compatible sections (a configured or built-in name
+  wins, then the lower plugin id; `x-api-key` is skipped with a warning), and `api = "plugin"` rows become served
+  sections, bound with `bindProvider`, named in `providers.abi`, a missing key a warning and a provider without
+  auth. A section `tiers.code` names that a plugin serves is the session's provider.
+- `PluginTap`: the session's `EventTap`. Every recorded event folds `SessionContext`; once the session is built it
+  also goes, scrubbed, to each plugin that subscribed to its kind and holds `events:<kind>`, through a ring of 256
+  that drops the oldest, one pump per plugin calling `cox_on_event` with the 50 ms event deadline. `Effects.notices`
+  queue as `cox_notify` does, and after each event that is not a notice the queued notices are emitted from a
+  coroutine of the session's own, since the tap runs inside the session's emit.
+- `PluginAdvisor`: a plugin's `cox_decide` behind the protocol's `Advisor`, hearing only its `decide:<point>` lines.
+  A call-out (`DecideOut.Call`) runs on the plugin's own section through the session's budget gate and ledger, then
+  `cox_decide_resume`. A trap, timeout, bad output, refused call-out or answer that does not fit the question is
+  silence; the first failure and the third, which turns the export off for the session, each leave one notice.
+- The `route` decision point (`Advise`): before a user turn the advisor `[plugins.decide] route` names is asked within
+  `route_ms`, with the static tier, the scrubbed prompt cut to 8000 characters and the offer (`cheap` only when a
+  downgrade pays with the warm prefix, `Router.cheapPays`). Advice is followed only down, with `min_confidence`, and
+  is kept as the turn's routed tier; every answer is recorded as `Event.Advised`. A `think` turn, `/think`, `--deep`
+  and a pinned model are never asked.
+- `cox_invoke_tool` and `cox_model_call` through the session (`PluginCalls`, bound late by `LateSeams`): a tool call
+  takes the model's path (hooks, the permission engine, the sandbox, the archive) with any approval naming the
+  plugin, after a notice saying whose call it is; a model call is routed as `Job.Plugin`, refused at `think`, gated
+  by the budget and written to the ledger as turn 0.
+- `[plugins]` in the config: `enabled`, `decide` and each `[plugins.<id>]` table, which `cox_init` now receives.
+
+### Differences from the archive
+
+- `:protocol` now depends on `:plugin-api`, as the archive's `cox-protocol` re-exported `cox-plugin-api`, so that
+  `Event.Advised` and the `Advisor` seam carry its types.
+- Only the `route` point is asked. `risk`, `approve_hint`, `compact`, `rank` and `salience` wait for the features they
+  decide over (the permission probe, compaction, `tool_search` ranking and memory).
+- The user's `[providers.<name>]` table overrides any section a plugin serves, field by field; the archive had this
+  for `typesafe` alone.
+- A plugin's `[[models]]` prices are not merged into the price table: the built-in one prices every call.
+- The tap is part of `SessionSetup` and folds from the first event, but hands nothing to the plugins until the session
+  is built, which is when the archive set it.
+- A tap event is scrubbed string by string; the archive's rollout was scrubbed before the tap saw it.
+- A plugin's `Effects.redraw` has nothing to mark yet: the UI render comes in the third part.
+
+### Left for later slices
+
+- The UI render, the terminal surface name and the K7 screens of the ledger: the third K7d part.
+- The decision points other than `route`; plugin `[[models]]` pricing; a clearer message for `tiers.code =
+  "typesafe"` without the plugin, which still says the section is not built.
 
 ## Modules
 
