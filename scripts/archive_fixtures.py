@@ -62,6 +62,11 @@ SNAPSHOT_NAMES = (
 )
 SNAPSHOT_SUFFIX = ".events.snap"
 
+# The plugin contract's two JSON Schemas, which the archive generated from its Rust types and pinned with drift
+# tests. `:plugin-api` embeds both in its tests and holds its Kotlin types to them.
+PLUGIN_SCHEMAS = Path("data/plugin-schema")
+PLUGIN_SCHEMA_NAMES = ("plugin.schema.json", "plugin-abi.schema.json")
+
 # Requests with a token count beside them: what the byte-count estimate is tuned against.
 ARCHIVE_COUNT_TOKENS = Path("fixtures/count_tokens")
 COUNT_TOKENS = Path("fixtures/count_tokens")
@@ -162,6 +167,7 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
     # schema is the archive's own rendering of its config types, so the rewrite checks a file the way it did.
     (Path("config"), Path("data/config"), ("default.toml",)),
     (Path("docs"), Path("data/config-schema"), ("config.jsonschema",)),
+    (Path("docs"), PLUGIN_SCHEMAS, PLUGIN_SCHEMA_NAMES),
     # The terminal UI's built-in colour themes: `:render` embeds each one's TOML, which a theme edit starts from,
     # and reads its JSON twin.
     (
