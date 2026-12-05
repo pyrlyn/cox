@@ -21,6 +21,8 @@ class PluginUnavailableTest {
                     listOf("list"),
                     listOf("list", "--json"),
                     listOf("install", "pkg", "--yes"),
+                    listOf("install", "https://example.test/p.tar.gz", "--sha256", "abc", "--yes"),
+                    listOf("install", "git+https://example.test/p.git", "--rev", "v1", "--path", "sub", "--yes"),
                     listOf("link", "pkg", "--yes"),
                     listOf("enable", "demo", "--yes"),
                     listOf("disable", "demo"),

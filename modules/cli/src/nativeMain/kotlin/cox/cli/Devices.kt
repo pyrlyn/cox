@@ -25,6 +25,8 @@ internal class Devices(
     val terminal: TerminalDevices = TerminalDevices(),
     /** Whether plugins run here; a test says no to see what Windows prints until kwa builds there. */
     val plugins: Boolean = PluginLoader().available,
+    /** What installing a plugin from git or a URL fetches with; a test supplies fakes, so nothing reaches the net. */
+    val fetch: PluginFetchers = PluginFetchers(),
 )
 
 /** The MCP side of [Devices]: the client's tokens, servers and login browser, and the server's streams. */
