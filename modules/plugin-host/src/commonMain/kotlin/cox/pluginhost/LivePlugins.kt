@@ -114,7 +114,7 @@ public class LivePlugins(
 
     /** Each started plugin as a hook source of the session's chain, by id; [timeout] is `hooks.timeout_s`. */
     public fun hooks(timeout: Duration): List<Pair<String, Hook>> =
-        started().map { it.id to PluginHooks(it.id, it.host, it.granted, timeout) }
+        started.map { it.id to PluginHooks(it.id, it.host, it.granted, timeout) }
 
     /**
      * Each started plugin's granted tools, built from the `cox_init` that already ran and sorted by plugin id, then
@@ -123,7 +123,7 @@ public class LivePlugins(
     public fun tools(): Pair<List<Tool>, List<String>> {
         val tools = ArrayList<Tool>()
         val warnings = ArrayList<String>()
-        for (plugin in started().sortedWith(compareBy(Utf8Order) { it.id })) {
+        for (plugin in started.sortedWith(compareBy(Utf8Order) { it.id })) {
             val specs = plugin.init?.tools.orEmpty()
             val (mine, dropped) = WasmTool.declared(plugin, specs, calls)
             tools += mine
@@ -141,7 +141,8 @@ public class LivePlugins(
         calls.cancel()
     }
 
-    private fun started(): List<LivePlugin> = loaded.filter { it.init != null }
+    /** The plugins whose `cox_init` ran. */
+    internal val started: List<LivePlugin> get() = loaded.filter { it.init != null }
 
     // What cannot work on this surface is dropped with one notice naming it; on the desktop, what is not granted.
     private fun onSurface(
