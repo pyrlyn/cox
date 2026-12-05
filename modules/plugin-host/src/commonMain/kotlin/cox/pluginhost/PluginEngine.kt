@@ -1,12 +1,16 @@
 package cox.pluginhost
 
-/** What an instance is made with: the plugin's id, its caps, whether it gets WASI, and its host functions. */
+/**
+ * What an instance is made with: the plugin's id, its caps, whether it gets WASI and which directories it sees, and its
+ * host functions.
+ */
 internal class InstanceSetup(
     val pluginId: String,
     val memoryBytes: Long,
     /** The gas the guest runtime's own set-up may use: the plugin's call cap. */
     val setupGas: Long,
-    val wasi: Boolean,
+    /** Whether the WASI imports link, and the directories they open. */
+    val wasi: WasiMounts,
     val hostFunctions: HostFunctions,
     val log: PluginLog?,
 )

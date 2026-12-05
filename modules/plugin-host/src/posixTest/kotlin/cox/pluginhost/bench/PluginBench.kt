@@ -15,6 +15,7 @@ import cox.pluginhost.PluginFixture
 import cox.pluginhost.PluginHost
 import cox.pluginhost.PluginLimits
 import cox.pluginhost.TestHostFunctions
+import cox.pluginhost.WasiMounts
 import kotlinx.coroutines.runBlocking
 import kwa.binary.decodeModule
 import kwa.module.Module
@@ -63,7 +64,7 @@ internal class PluginBench(
             pluginId = manifest.id,
             memoryBytes = limits.memoryBytes,
             setupGas = CallBudget.gas(limits.callCap),
-            wasi = manifest.wasi,
+            wasi = WasiMounts(manifest.wasi),
             hostFunctions = TestHostFunctions().functions(),
             log = null,
         )
@@ -146,7 +147,7 @@ internal class PluginBench(
                 "bench",
                 PluginLimits.of(Limits()).memoryBytes,
                 SPIN_GAS,
-                false,
+                WasiMounts(false),
                 TestHostFunctions().functions(),
                 null,
             )
