@@ -214,7 +214,8 @@ internal class TuiPlugins(
                     }
 
                     is RenderSource.Assistant -> {
-                        null to CoxJson.encodeToJsonElement(ItemKind.serializer(), ItemKind.AssistantMessage(source.text))
+                        val item: ItemKind = ItemKind.AssistantMessage(source.text)
+                        null to CoxJson.encodeToJsonElement(ItemKind.serializer(), item)
                     }
                 }
             val width = request.width.coerceIn(0, UShort.MAX_VALUE.toInt()).toUShort()

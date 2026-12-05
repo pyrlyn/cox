@@ -174,10 +174,19 @@ private suspend fun session(
                 val ask = (cmd as? Cmd.Fetch)?.ask
                 val leaves = leaving(cmd, session.id)
                 when {
-                    ask is Ask.StatusLine -> script?.trySend(ask)
-                    leaves != null -> next = leaves
+                    ask is Ask.StatusLine -> {
+                        script?.trySend(ask)
+                    }
+
+                    leaves != null -> {
+                        next = leaves
+                    }
+
                     plugins.perform(cmd) -> {}
-                    else -> perform(cmd, work, inbox, fetcher) { session.submit(it) }
+
+                    else -> {
+                        perform(cmd, work, inbox, fetcher) { session.submit(it) }
+                    }
                 }
             }
         try {

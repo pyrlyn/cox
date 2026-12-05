@@ -98,7 +98,11 @@ class PluginSessionTest {
             assertEquals(emptyList(), opened.warnings)
             assertEquals("1", kv(home, "example", "failures"))
             // Its status segment and `/example:reset` are granted, so the terminal is told about them.
-            val declared = opened.pluginUi?.declares().orEmpty().single()
+            val declared =
+                opened.pluginUi
+                    ?.declares()
+                    .orEmpty()
+                    .single()
             assertEquals("example" to listOf("reset"), declared.plugin to declared.commands.map { it.name })
             assertTrue(declared.slots.isNotEmpty(), "$declared")
         }
