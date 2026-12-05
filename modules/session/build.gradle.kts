@@ -26,6 +26,8 @@ kotlin {
             implementation(project(":memory"))
             // The parse tree behind `read`'s outlines and the shell risk classifier; the session picks the parser.
             api(project(":syntax"))
+            // Instruction files, skills, commands and agents; the opened session hands the surface what it read.
+            api(project(":ext"))
         }
         nativeMain.dependencies {
             // The presence records are replaced whole through the kit, as every other file cox rewrites.

@@ -28,6 +28,21 @@ public data class Surroundings(
 }
 
 /**
+ * The repository's text that joins the instructions block: the instruction files and the skills index. The session
+ * reads them once when it opens, so the block stays byte for byte the same for every call; this module reads no
+ * files.
+ */
+public data class Stable(
+    /** The instruction files, as `:ext` renders them; empty when there are none. */
+    public val instructions: String = "",
+    /** The names and descriptions of the skills the `skill` tool loads; empty when there are none. */
+    public val skillsIndex: String = "",
+) {
+    internal fun block(head: String): String =
+        listOf(instructions, skillsIndex).filter { it.isNotEmpty() }.fold(head) { block, part -> "$block\n$part" }
+}
+
+/**
  * Builds the request of one provider call.
  *
  * The system prompt has four blocks in a fixed order: the tool list, the prompt, the instructions, and a volatile
@@ -54,19 +69,23 @@ public object Context {
     private const val MAX_BREAKPOINTS = 3
     private const val TAIL_BREAKPOINTS = 2
 
-    /** The request for [messages] on [route]. [tools] are the specs the session offers; deferred ones are left out. */
+    /**
+     * The request for [messages] on [route]. [tools] are the specs the session offers; deferred ones are left out.
+     * [stable] follows the instructions line in the instructions block.
+     */
     public fun assemble(
         messages: List<Message>,
         route: Route,
         tools: List<ToolSpec>,
         around: Surroundings,
+        stable: Stable = Stable(),
     ): Request {
         val specs = tools.filterNot { it.deferred }.sortedBy { it.name }
         val system =
             listOf(
                 SystemBlock(CoxJson.encodeToString(ListSerializer(ToolSpec.serializer()), specs), cache = true),
                 SystemBlock(PROMPT, cache = true),
-                SystemBlock(INSTRUCTIONS, cache = true),
+                SystemBlock(stable.block(INSTRUCTIONS), cache = true),
                 SystemBlock(around.text(), cache = false),
             )
         return Request(
