@@ -17,7 +17,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`) | |
-| K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | |
+| K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | this pull request |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
@@ -365,6 +365,73 @@ loop runs 1,612,000 instructions per millisecond, and a host function round trip
   behavior.
 - A wall-clock deadline once kwa can interrupt a call ([kwa#15](https://github.com/pyrlyn/kwa/issues/15)), and
   Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
+
+## The plugin lifecycle (K7g)
+
+K7g ports what the archive's `cox-plugin` did around a plugin before and after it runs (`discover.rs`, `grant.rs`,
+`install.rs`, `fs.rs`), the `cox plugin` commands (`plugin_cmd.rs`, `cli.rs`) and the doctor rows (`doctor.rs`), at
+archive commit 1e4aa23.
+
+### Ported
+
+- Discovery (`discover`): user plugins under `<cox home>/plugins/<id>/`, read through `current` or a `link`, and
+  project plugins under `<repo>/.cox/plugins/<id>/`. A package that does not load is listed as skipped with why;
+  nothing in it runs to be listed. `loadManifest` is the one validation install, link, update and discovery share.
+- The package digest (`packageDigestOf`): SHA-256 over each regular file's `/`-joined path, NUL, its length as 8
+  bytes big-endian and its bytes, in UTF-8 byte order. `PackageDigestTest` is the drift check: it pins the digest a
+  byte-for-byte Python port of the archive's `package_digest` gives a tree whose paths sort differently in UTF-8, in
+  UTF-16 and per component, plus the empty package and the fixed link digest. A grant the archive wrote keys the
+  same digest.
+- Grants (`checkGrant`, `capabilityList`): a grant is keyed by plugin id, scope (user, or project with its root)
+  and digest, and covers the capability lines it was approved for. A new digest, a widened capability or a
+  disabled row is not granted; a linked plugin's grant keys the fixed link digest, so only widening re-asks. The
+  rows live in the store (`migrations/3.sqm`, `Plugins.sq`, `SqliteStore.plugins()`), with the per-plugin kv and
+  the archive's quotas (64 KiB a value, 1 MiB a plugin).
+- `EffectiveGrants`, the seam K7x wires to K7h: `fun lines(manifest: PluginManifest): Set<String>`, the same shape
+  as K7h's `GrantedLines`. `EffectiveGrants.ManifestOnly` grants what the manifest asks, as K7h's default does;
+  `EffectiveGrants.granted(discovered, store, projectRoot)` reads the grants on file. The adapter is
+  `GrantedLines { effective.lines(it) }`.
+- WASI mounts (`computeMounts`): each granted `fs.read` and `fs.write` root, `$PROJECT`, `$HOME` or `$PLUGIN_DATA`
+  based, passes `:sandbox`'s `confine`; a write root that is or holds `.git` or `.cox` is refused, since a mount
+  cannot hide a subdirectory; a read root also granted for write is mounted once, writable. `$PLUGIN_DATA` is
+  `<cox home>/plugin-data/<id>`, created on first mount. The loader takes the mounts as kwa preopens.
+- The install layout (`stagePackage`, `activateVersion`, `linkPackage`, `removePlugin`): a version is staged
+  through a synced `.tmp` sibling and digested again before the rename, `current` and `previous` are swapped
+  atomically, and at most one previous version is kept. A removal never follows a link and refuses a directory that
+  resolves outside its root.
+- `PluginHost.stop` and `isStopped`, set by remove.
+- `cox plugin` `list [--json]`, `install <dir>`, `link <dir>`, `enable <id> [--project]`, `disable <id>
+  [--project]`, `update [<id>… | --all] [--check] [--rollback]` and `remove <id> [--keep-data]`, each with `--yes`
+  where the archive had it, with the archive's text lines and JSON keys. Headless never approves an update: without
+  a terminal and without `--yes` it warns and keeps `current`. Remove deletes the files, every grant row and the kv,
+  and notes what config and `keybindings.toml` still name the plugin.
+- `cox doctor`: one row per discovered plugin (loaded, disabled, not granted, or skipped with why; `dev` for a
+  linked one), none when there are no plugins.
+
+### Differences from the archive
+
+- kwa gives every preopen full rights, so a read-only mount is a cox-side `WasiFileSystem` decorator
+  (`ReadOnlyFileSystem`) that refuses every write with `EPERM`.
+- `remove` without `--keep-data` also deletes `<cox home>/plugin-data/<id>`; the archive left it behind.
+- On Windows every `cox plugin` command and the doctor say plugins are not available on this platform yet.
+- There is no `cox plugin info`: the archive had none either, and `list --json` carries each plugin's details.
+- `install` and `update` take local directories only; a URL or git source is refused (K7u).
+- The approval question prints after the capability lines it asks about, where the archive printed it before them.
+- The wasm path check reuses `:plugin-api`'s package path rule, which is stricter than the archive's.
+- Manifest errors are worded by the Kotlin TOML reader, not figment.
+- A relative `install` or `link` path resolves against `--cwd`.
+- `list` sanitizes the version and the skip reason, as it does every other manifest string.
+- The config references `remove` notes are providers, tiers and MCP servers: the Kotlin config has no plugin table
+  yet.
+- A bare `--project` is given an empty value only under `cox stats`, so `cox plugin enable --project` stays a flag.
+
+### Left for later slices
+
+- K7x: `EffectiveGrants` into K7h's `GrantedLines`, and the store's `PluginStore` kv behind K7h's `PluginKv` (the
+  same names and quotas; the store's calls suspend, `PluginKv`'s block on the plugin's worker).
+- K7d: loading discovered and granted plugins into a session, with the mounts `computeMounts` gives.
+- K7u: install and update from git or a URL.
+- Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
 
 ## Modules
 

@@ -131,8 +131,11 @@ names are working names and may change in that milestone's design doc.
   (`extism:host/env`), its call sequence, deadlines as kwa gas, the memory cap as kwa's store cap, WASI preview 1
   only when the manifest asks, and `HostFunctions`, the seam K7h fills (every `cox:host/v1` import is a stub that
   answers an error until then). kwa reaches only the macOS and Linux source sets; on Windows and the JVM the loader
-  says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. See
-  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k).
+  says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. K7g adds
+  discovery, the package digest, grants keyed by digest (`EffectiveGrants`), WASI mounts from granted `fs` roots, the
+  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. See
+  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k) and
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g).
 
 Every other row is filled by its milestone.
 
