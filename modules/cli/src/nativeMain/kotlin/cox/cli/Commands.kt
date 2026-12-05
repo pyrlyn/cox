@@ -7,6 +7,7 @@ import cli.ValueKind
 import cli.command
 
 internal const val BIN = "cox"
+internal const val STATS = "stats"
 
 /**
  * The `cox` command tree, the archive's clap `Cli` with the commands that run so far; each later one joins with
@@ -172,7 +173,7 @@ private fun CommandBuilder.sessionsCommand() {
 }
 
 private fun CommandBuilder.statsCommand() {
-    subcommand("stats") {
+    subcommand(STATS) {
         doc("Usage and cost stats.")
         option("session") {
             valueName = "ID"

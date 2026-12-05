@@ -121,7 +121,7 @@ private suspend fun run(
             sessions(command.matches, line, host.console)
         }
 
-        "stats" -> {
+        STATS -> {
             stats(command.matches, line, host.console)
         }
 
@@ -206,10 +206,13 @@ private suspend fun stats(
 
 /**
  * clap reads `--project` with or without a slug (`num_args = 0..=1`); the kit's parser wants a value, so a bare
- * `--project` (last, or before another flag) is given an empty one, which means every project.
+ * `--project` (last, or before another flag) is given an empty one, which means every project. Only under `stats`:
+ * `cox plugin enable --project` is a plain flag, and an empty value there would be a usage error.
  */
 internal fun withProjectValue(arguments: List<String>): List<String> {
     val end = arguments.indexOf("--").takeIf { it >= 0 } ?: arguments.size
+    val command = arguments.subList(0, end).firstOrNull { it == STATS || it == PLUGIN }
+    if (command != STATS) return arguments
     return arguments.mapIndexed { at, word ->
         val bare = word == "--project" && at < end && arguments.getOrNull(at + 1)?.startsWith("-") != false
         if (bare) "--project=" else word
