@@ -827,7 +827,7 @@ the same commit.
   it opens on the default tier instead, with the notice `Jev moved to a plugin: …` (`MovedSections`).
 - Plugin `[[models]]` prices: a section a plugin serves is priced by the catalog with the plugins' rows layered in
   (`LivePlugins.modelRows`), so a Jev call costs $0.042 per million input tokens and counts against the session's
-  budget. The catalog's conflict warnings reach the session's warnings.
+  budget.
 - End to end, offline (`plugins_jev.rs`): `JevRiskRunTest`, `JevFailureRunTest` and `JevRouteRunTest` in `:cli` install
   the fixture into a scratch home, point `[providers.typesafe] base_url` at the kit's loopback server and run a
   scripted session. They check the bearer the host adds (the key is never in the body or the rollout), the body
@@ -846,6 +846,11 @@ the same commit.
   thread, which the test dispatcher's virtual time would overtake at once.
 - The archive's notice that `[providers.typesafe]` is ignored without the plugin is not ported: the Kotlin default
   config always carries that table.
+- The catalog's warnings about a plugin row that would change a built-in one are not shown in the session. The
+  built-in rows (`data/models`) and `data/config/default.toml` were vendored from an archive checkout other than
+  `1e4aa23` and still carry `jev-latest` and the `typesafe` table, which the archive dropped when Jev became a plugin
+  (T33.40.15), so every Jev session would warn. `models_data.py --archive` over `1e4aa23` drops the rows, and also
+  moves two DeepSeek prices; that is left for Ivan to decide.
 
 ### Left for later slices
 
