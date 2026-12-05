@@ -86,17 +86,30 @@ public class AgentParts(
  * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
  * `cox_model_call`.
  */
+/**
+ * What loading produced besides tools, hooks and seams: the granted `[[external_agents]]` entries,
+ * and the plugins a surface may still ask the user about.
+ */
+internal class PluginLoad(
+    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
+    val externalAgents: List<ExternalAgentCommand> = emptyList(),
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> = emptyList(),
+)
+
 internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
     val hooks: List<Pair<String, Hook>>,
     val warnings: List<String>,
     private val seams: LateSeams = LateSeams(),
-    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
-    val externalAgents: List<ExternalAgentCommand> = emptyList(),
-    /** The plugins that wait for the user's approval, which a surface may ask about. */
-    val asks: List<GrantAsk> = emptyList(),
+    private val produced: PluginLoad = PluginLoad(),
 ) : AutoCloseable {
+    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
+    val externalAgents: List<ExternalAgentCommand> get() = produced.externalAgents
+
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> get() = produced.asks
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
 
@@ -208,7 +221,7 @@ internal class PluginAssembly(
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, agents, asks)
+        return SessionPlugins(live, tools, hooks, warnings, seams, PluginLoad(agents, asks))
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.
