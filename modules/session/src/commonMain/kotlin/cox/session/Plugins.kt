@@ -82,11 +82,6 @@ public class AgentParts(
 )
 
 /**
- * A session's started plugins, what they add to it, and why any of them did not load, in order. It also holds the
- * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
- * `cox_model_call`.
- */
-/**
  * What loading produced besides tools, hooks and seams: the granted `[[external_agents]]` entries,
  * and the plugins a surface may still ask the user about.
  */
@@ -97,6 +92,11 @@ internal class PluginLoad(
     val asks: List<GrantAsk> = emptyList(),
 )
 
+/**
+ * A session's started plugins, what they add to it, and why any of them did not load, in order. It also holds the
+ * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
+ * `cox_model_call`.
+ */
 internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
@@ -110,6 +110,7 @@ internal class SessionPlugins(
 
     /** The plugins that wait for the user's approval, which a surface may ask about. */
     val asks: List<GrantAsk> get() = produced.asks
+
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
 

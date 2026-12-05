@@ -179,7 +179,6 @@ class PluginSessionTest {
         const val READ_MISSING =
             """{"turn":[{"tool_calls":[{"name":"read","input":{"path":"missing.txt"}}]},{"text":"ok"}]}"""
 
-
         const val TYPESAFE = "typesafe"
         const val TEST_KEY = "test-typesafe-key"
         const val JEV_REPLY = """{"model":"jev-latest","answer":"ok"}"""
@@ -263,7 +262,6 @@ class PluginAgentsSessionTest {
             assertEquals(emptyList(), opened.session.externalAgents)
         }
 }
-
 
 private const val TEXT = """{"turn":[{"text":"ok"}]}"""
 
