@@ -20,7 +20,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); this pull request (the terminal surface name and the widget renderer) |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | #169 (external agents from plugins); this pull request (`:cloud-agents`) |
-| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
+| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
 | K7x | All of the above in one tree and the exit check | |
@@ -511,7 +511,7 @@ archive commit 1e4aa23.
 - `remove` without `--keep-data` also deletes `<cox home>/plugin-data/<id>`; the archive left it behind.
 - On Windows every `cox plugin` command and the doctor say plugins are not available on this platform yet.
 - There is no `cox plugin info`: the archive had none either, and `list --json` carries each plugin's details.
-- `install` and `update` take local directories only; a URL or git source is refused (K7u).
+- `install` and `update` take local directories only; K7u adds the URL and git sources.
 - The approval question prints after the capability lines it asks about, where the archive printed it before them.
 - The wasm path check reuses `:plugin-api`'s package path rule, which is stricter than the archive's.
 - Manifest errors are worded by the Kotlin TOML reader, not figment.
@@ -525,8 +525,68 @@ archive commit 1e4aa23.
 
 - `EffectiveGrants` into K7h's `GrantedLines`, the store's kv behind `PluginKv`, and loading discovered, granted
   plugins into a session with the mounts `computeMounts` gives: done in K7d (below).
-- K7u: install and update from git or a URL.
+- K7u: install and update from git or a URL (done, below).
 - Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
+
+## Plugin distribution (K7u)
+
+K7u ports the archive's P53 (`plugin_fetch.rs`, the fetch half of `plugin_cmd.rs`, `docs/design/plugins.md` §1) at archive
+commit 1e4aa23: `cox plugin install` from an https archive or a git repository, and `update` re-reading what that
+recorded. Every source ends in K7g's one install path: `loadManifest`, the package digest, `stagePackage`, then the
+grant question. Nothing in a fetched tree runs before its grant.
+
+### Ported
+
+- Sources (`InstallSource`, `parseInstallSource`): a folder; `https://<url> --sha256 <hex>` for a `.tar.gz`; `git+<url>
+  --rev <tag|commit> [--path <dir>]`. `--sha256` is required with a URL and must be 64 hex digits; `http://`, `file://`
+  and every other scheme are refused before a byte is fetched. A git URL is https, ssh or file only, so a
+  `<transport>::<address>` helper (`ext::` runs a command) has no `://` and is not a URL. `--rev` is plain text and
+  never starts with `-`; `--path` is relative and has no `..`; the flags of one kind are refused on the others.
+- Fetching (`fetchSource`, in `:plugin-host`): an archive is downloaded and refused unless its SHA-256 is the pinned
+  one, before anything is unpacked. `tar -tf` and `tar -tvf` then list it: a name that is absolute or holds `..`, and
+  any entry that is not a plain file or a directory (symlinks, hard links), refuse the whole archive before `tar` writes
+  a byte; after extraction a walk refuses any link again. The package is the tree or its one top directory. Git is
+  `git clone --depth 1 --no-recurse-submodules --branch <tag>`, or `init` and a depth-1 `fetch` of a full commit hash; a
+  `--rev` that names a branch is refused (so `update` never follows a moving target), as is one that is neither a tag
+  nor a whole hash. `.git` is removed before the digest, every step of `--path` must be a real directory in the clone,
+  and the resolved commit is what is recorded.
+- Staging (`Staging`): `<cox home>/plugins/.staging/<random>/`, removed on every exit; a leftover older than a day is
+  swept by the next install. Discovery already skips dot-names.
+- The seams. `CommandRunner` runs `git` and `tar` (the real one, `SystemCommands`, is the kit's bounded `process` run:
+  no stdin, an output cap, a deadline that kills the tree; `git` runs with `GIT_TERMINAL_PROMPT=0`, `GIT_CEILING_DIRECTORIES`
+  at `.staging`, `core.fsmonitor=false`, and the user's `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` removed).
+  `ArchiveDownloader` is the archive's bytes: the command line's is `TransportArchives` over `:provider`'s
+  `HttpTransport` (the kit's HTTP client), a test's is a map. `Devices.fetch` carries both, so no test reaches the
+  network.
+- The record (`recordOf`, `sourceFromRecord`): the grant's source is `{kind: "url", url, sha256}` or `{kind: "git", url,
+  rev, commit, path}`, the archive's JSON. `update` reads it back through the same checks as a new install, so a row that
+  no longer passes (an `http://` URL) is refused, not fetched.
+- `update`: an archive is fetched at the same URL and hash, so changed bytes there are a hash mismatch with the hint to
+  reinstall with the new hash, never a silent update; a git source is cloned at the same `--rev`, so a tag that moved
+  gives a new digest, the capability diff and the grant question again, and the new commit is recorded. `--check` fetches
+  and prints and changes nothing; headless without `--yes` keeps `current` and warns.
+- On Windows the commands still say plugins are not available on this platform yet, before anything is read or fetched.
+
+### Differences from the archive
+
+- Extraction is still the system `tar`, as in the archive: no extraction library is added. BSD and GNU tar both read a
+  `.tar.gz`. The tests build their archives byte by byte (a `..` name, an absolute name, a symlink and a hard link entry
+  no `tar` would write) and with the real `tar -czf`.
+- A download is capped at 64 MiB (`MAX_ARCHIVE_BYTES`), by its declared length and by what arrives; the archive had no
+  cap. It is far past a manifest and a module and keeps a hostile server from filling memory before the hash is checked.
+- The kit's HTTP client follows redirects itself, so a redirect that steps down from https cannot be refused as the
+  archive's custom policy did. The pinned SHA-256 still decides what is installed; what a downgrade could leak is the
+  request, which names only `cox/<version>`.
+- `git` and `tar` run through the kit's bounded run (deadlines of 5 and 2 minutes, an 8 MiB output cap), not a bare
+  `Command`; a missing program or a deadline is a refusal worded for the user.
+- `git` removes `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` from its environment, as `:tools`'s checkpoints do; the
+  archive only set the ceiling.
+- A decompression bomb is bounded only by the pinned hash: the archive did not limit what `tar` writes either.
+
+### Left for later slices
+
+- A size limit on what `tar` writes, and a redirect policy, need the kit's client and process runner to offer them.
+- `cox plugin new` and publishing the plugin API and SDKs (P53's remaining cards) are not part of K7.
 
 ## Claude Code compatibility (K7c)
 

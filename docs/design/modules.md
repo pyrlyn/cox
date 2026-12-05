@@ -151,10 +151,13 @@ names are working names and may change in that milestone's design doc.
   the session's ends: `LivePlugins` (load under the grant, `cox_init` once, contributions the surface cannot show
   dropped with a notice), `PluginHooks` (a plugin's `cox_hook` as one more source of the hook chain), `WasmTool`
   (`wasm__<id>__<tool>`), `StoreKv` (the store's kv behind `PluginKv`) and `providerHostInNet`. `:session` loads the
-  granted plugins on macOS and Linux (`PluginParts` in `HomeParts`). See
+  granted plugins on macOS and Linux (`PluginParts` in `HomeParts`). K7u adds installing from a git repository or an
+  https archive (`InstallSource`, `fetchSource`, `Staging`), through two seams, `CommandRunner` for `git` and `tar` and
+  `ArchiveDownloader` for the bytes. See
   [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k),
-  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g) and
-  [k7-extensions.md](k7-extensions.md#the-adapters-k7d).
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g),
+  [k7-extensions.md](k7-extensions.md#the-adapters-k7d) and
+  [k7-extensions.md](k7-extensions.md#plugin-distribution-k7u).
 
 Every other row is filled by its milestone.
 

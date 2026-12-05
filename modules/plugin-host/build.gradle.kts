@@ -35,6 +35,8 @@ kotlin {
             dependencies {
                 // Discovery, the package digest and the install layout read and write the plugin directories.
                 implementation(libs.pyrlyn.kit.fs)
+                // Install from git or an archive runs `git` and `tar` as bounded children.
+                implementation(libs.pyrlyn.kit.process)
                 implementation(libs.kotlinx.io.core)
             }
         }
