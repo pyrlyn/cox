@@ -1,0 +1,33 @@
+grantGet:
+SELECT plugin_id, scope, digest, capabilities, enabled, source, decided_at
+FROM plugin_grants WHERE plugin_id = ? AND scope = ? AND digest = ?;
+
+-- A decision replaces the one at the same key: approving again is the user deciding about these bytes now.
+grantPut:
+INSERT OR REPLACE INTO plugin_grants (plugin_id, scope, digest, capabilities, enabled, source, decided_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+grantCount:
+SELECT COUNT(*) FROM plugin_grants WHERE plugin_id = ? AND scope = ? AND digest = ?;
+
+grantSetEnabled:
+UPDATE plugin_grants SET enabled = ? WHERE plugin_id = ? AND scope = ? AND digest = ?;
+
+grantsDelete:
+DELETE FROM plugin_grants WHERE plugin_id = ?;
+
+kvGet:
+SELECT value FROM plugin_kv WHERE plugin_id = ? AND key = ?;
+
+-- Every other key's bytes, so saving a key again does not count its old value against the quota.
+kvOtherBytes:
+SELECT CAST(COALESCE(SUM(length(value)), 0) AS INTEGER) FROM plugin_kv WHERE plugin_id = ? AND key != ?;
+
+kvPut:
+INSERT OR REPLACE INTO plugin_kv (plugin_id, key, value, updated_at) VALUES (?, ?, ?, ?);
+
+kvDelete:
+DELETE FROM plugin_kv WHERE plugin_id = ? AND key = ?;
+
+kvDeleteAll:
+DELETE FROM plugin_kv WHERE plugin_id = ?;
