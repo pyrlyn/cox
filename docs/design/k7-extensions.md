@@ -16,7 +16,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents) and [#160](https://github.com/pyrlyn/cox/pull/160) (hooks and settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
-| K7h | The cox host functions (`cox:host/v1`) | |
+| K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | this pull request |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
@@ -365,6 +365,102 @@ loop runs 1,612,000 instructions per millisecond, and a host function round trip
   behavior.
 - A wall-clock deadline once kwa can interrupt a call ([kwa#15](https://github.com/pyrlyn/kwa/issues/15)), and
   Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
+
+## The host functions (K7h)
+
+K7h ports the archive's `hostfn.rs`, `context.rs` and the `cox_http` half of `net.rs` at `1e4aa23`. `HostEnv` holds
+one plugin's id, surface, capability lines and session seams, and `HostEnv.functions()` fills every K7k stub.
+
+### Ported
+
+- Every import of ABI v1 answers `{"Ok": value}` or `{"Err": AbiError}` and never traps. Each one checks the
+  same capability line, in the same order, as the archive did:
+
+  | Import | Check |
+  |---|---|
+  | `cox_log` | none; any export; 20 lines a second, then one `warn` line with the count dropped |
+  | `cox_notify` | not in a render; level capped at `warn`; 16 waiting, then "too many notices" |
+  | `cox_desktop_notify` | the desktop surface first (`NotOnThisSurface`), then `desktop.notify`, then not in a render; text cleaned, 2 buttons, 4096 bytes, one per 10 seconds, 4 held until the app listens |
+  | `cox_kv_get`, `cox_kv_put`, `cox_kv_delete` | `kv`, then not in a render; keys up to 256 bytes; values 64 KiB, the plugin 1 MiB |
+  | `cox_context` | `context`; allowed in a render |
+  | `cox_output`, `cox_cancelled` | only in `cox_tool_call`; with no call bound, `cancelled` is true |
+  | `cox_invoke_tool` | only in `cox_on_event`, `cox_command`, `cox_key` or `cox_tool_call`; then `invoke:<tool>`; never the plugin's own tool, never with a `hooks:` line |
+  | `cox_model_call` | not in a render; `model:code` or `model:cheap`, the tier clamped to the grant; the plugin's own provider is `NotInThisContext` |
+  | `cox_http` | not in a render; a provider host only from `cox_provider_stream` while its section is active; then `net`, then `net:<host>` |
+
+- The render-like exports are `cox_render`, `cox_render_item`, `cox_canvas` and `cox_canvas_select`.
+- Replies match the archive byte for byte. An `Ok` value was a `serde_json::Value`, so object keys are written in
+  byte order at every depth; an `AbiError` starts with `kind`. Kv values are stored as the same compact JSON.
+- Plugin text that leaves the host (notices, desktop notices, log lines) is sanitized and scrubbed. The context
+  snapshot is redacted when it is read, over the assembled text.
+- `SessionContext` folds the session's events as `context.rs` did: session, cwd, tier and model of the main
+  turn, usage totals, the last 50 items, the todo list of the last successful `todo` call, and compactions.
+- `initInput` is `init_input_on_surface`: the plugin's config table and the capability tables its surface can
+  use.
+- `cox_http` checks the URL and the request as `net.rs` did: http and https only, a plain ASCII host, no `Host`
+  header, valid header names and values, a 1 MiB response cap (declared or streamed), a 30 s limit, redirects
+  answered rather than followed, and the provider section's key added by the host, never seen by the guest.
+- The fixture tests and the benchmark load each archive plugin with the real functions, granted what its
+  manifest asks for, over a scratch kv with the archive's quotas. The example plugins keep their counters in it.
+- New tests port the archive's `hostfn.rs` and `context.rs` tests with exact replies, call each function directly
+  and through a guest, and run `cox_http` over the scripted transport.
+
+### The seams
+
+| Seam | Default | Filled by |
+|---|---|---|
+| `GrantedLines` | `GrantedLines.MANIFEST`: every line the host functions check, as the manifest asks, spelled as `grant::capability_list` spelled them | K7g, from the user's grants |
+| `PluginKv` | none, so every kv call is `NotGranted("kv")` | K7g, from the store's `plugin_kv` |
+| `ToolInvoker` | none: "tool calls are not available in this cox" | K7d, the session's tool path |
+| `ModelCaller` | none: "model calls are not available in this cox" | K7d, the router and budget gate |
+| `HttpTransport` | none: "http is not available in this cox" | K7d, a transport that does not follow redirects |
+| `redraw` | none: the archive's answer for an import it never served | K7d, the UI adapter |
+| `bindDesktopSink`, `bindTool`, `bindProvider` and `withProvider`, `takeNotices`, `SessionContext.fold` | | K7d |
+
+A seam's failure is a `CoreFailure` with the session's `CoreError`; the plugin sees its text, or `Budget` for a
+model call.
+
+### A large tool result
+
+`mise run bench:plugins` now also times a guest (`LargeResultModule`, its WAT in the KDoc) that calls
+`cox_invoke_tool` for a tool whose visible text is 1,000,000 bytes and copies the whole reply out of the kernel
+block as the PDK does: one `load_u64` call per 8 bytes, then the rest a byte at a time. On the same M3 Max,
+`macosArm64` release, load average 15–30 (other builds were running), median / p95 over 20 runs:
+
+| Part | ms |
+|---|---:|
+| The whole crossing: the invoke, the reply's JSON, the kernel block and the guest's copy | 30.449 / 33.778 |
+| The host's half alone: the invoke, `ToolOutput` to JSON, key order, the reply's bytes | 5.497 / 7.013 |
+
+So about 25 ms of 30 is the guest's copy: some 125,000 `load_u64` host calls at the measured 179 ns round trip.
+The host's own work is small. The cheaper form for large payloads is therefore a bulk copy into guest memory
+(one host call writing the block where the guest asks), not a different encoding. That needs no kwa change, but
+it changes the guest SDKs' read loop, so it is left for when the SDKs are ported; the kernel's `load_u64` stays
+what extism defines.
+
+### Differences from the archive
+
+- `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack. It can send what that
+  client sends: a GET without a body and a POST. Every other method, and a GET with a body, is refused with
+  `Failed`, not sent as something else.
+- The 30 s limit is a limit on silence, as the transport counts it, not on the whole exchange.
+- A repeated response header keeps its first value; the archive joined them with ", ".
+- The URL sent drops a user name and password; the archive sent them. A host that is not plain ASCII, or that is
+  percent-encoded, is refused, where the archive's URL parser converted it.
+- `cox_redraw` was declared and never served. With no `redraw` sink it answers as the archive did. With one it
+  needs a `ui.` line or `desktop.canvas` (the SDK's "any `ui` capability") and is refused in a render.
+- A host function blocks the plugin's worker with `runBlocking`, where the archive blocked on the session runtime.
+- "bad argument" messages carry kotlinx's text after the prefix, not serde's.
+- The archive's `cox_http` had no private-address check (only the URL's host against the `net` grant), so there
+  is none here either; the grant decides.
+
+### Left for later slices
+
+- K7g: the grants behind `GrantedLines` and the store behind `PluginKv`. The kv limits are written twice, in
+  `PluginKv` and in the store, until K7x joins them.
+- K7d: the seams above, the event tap that feeds `SessionContext`, a session `HttpTransport` that does not follow
+  redirects (the kit's Ktor client follows them for a GET today), and the deadlines.
+- The archive's tests that run a tool through the real permission engine and archive come with K7d.
 
 ## Claude Code compatibility (K7c)
 
