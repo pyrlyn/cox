@@ -1,5 +1,6 @@
 package cox.protocol
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -30,6 +31,10 @@ public data class Config(
     public val launchers: LaunchersConfig = LaunchersConfig(),
     /** What the command line reads of the desktop app's settings. */
     public val desktop: DesktopConfig = DesktopConfig(),
+    /** How the system prompt is filled. */
+    public val context: ContextConfig = ContextConfig(),
+    /** The user's hook commands and how long one may run. */
+    public val hooks: HooksConfig = HooksConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
@@ -48,6 +53,60 @@ public data class CoreConfig(
     public companion object {
         public const val DEFAULT_MAX_TURNS: Int = 200
         public const val DEFAULT_PARALLEL_TOOLS: Int = 4
+    }
+}
+
+/** `[hooks]`: the fixed keys, and every `[[hooks.<Event>]]` array by its Claude Code event name. */
+@Serializable
+public data class HooksConfig(
+    /** Seconds one hook process may run before it counts as failed; a hook's own `timeout_s` wins. */
+    public val timeoutS: Int = DEFAULT_TIMEOUT_S,
+    /** A hook that crashes, times out or has a broken matcher is warned about and skipped. */
+    public val failOpen: Boolean = true,
+    /** `false` runs no hook at all. */
+    public val enabled: Boolean = true,
+    /** The hooks by event name (`PreToolUse`, ...); the event is the TOML key, so the config module fills it. */
+    @Transient
+    public val events: Map<String, List<HookConfig>> = emptyMap(),
+) {
+    public companion object {
+        public const val DEFAULT_TIMEOUT_S: Int = 60
+    }
+}
+
+/** One `[[hooks.<Event>]]` entry. */
+@Serializable
+public data class HookConfig(
+    /** The tool names it runs for: absent, empty or `*` is every tool, a plain word one tool, anything else a regex. */
+    public val matcher: String? = null,
+    /** The shell line, the prompt text or the URL, by [kind]. */
+    public val command: String,
+    /** This hook's own deadline in seconds; `null` takes [HooksConfig.timeoutS]. */
+    public val timeoutS: Int? = null,
+    public val kind: HookKind = HookKind.COMMAND,
+)
+
+/** What a hook entry's [HookConfig.command] holds. */
+@Serializable
+public enum class HookKind {
+    @SerialName("command")
+    COMMAND,
+
+    @SerialName("prompt")
+    PROMPT,
+
+    @SerialName("http")
+    HTTP,
+}
+
+/** The part of `[context]` a session reads when it opens. */
+@Serializable
+public data class ContextConfig(
+    /** The instruction files that fit in this many tokens join the system prompt; the rest drop with a notice. */
+    public val instructionBudgetTokens: Int = DEFAULT_INSTRUCTION_BUDGET_TOKENS,
+) {
+    public companion object {
+        public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000
     }
 }
 

@@ -46,8 +46,11 @@ public class State(
     /** Names `@name task` dispatches, listed first by the `@` picker. */
     public var agentNames: List<String> = emptyList()
 
-    /** The `/` palette's names, the built-in commands first. */
-    public var commands: List<String> = cox.protocol.COMMANDS.map { it.name }
+    /** Commands read from markdown files when the session opened; a built-in of the same name wins. */
+    public var fileCommands: List<cox.protocol.CommandRow> = emptyList()
+
+    /** The `/` palette's names, the built-in commands first, then the [fileCommands]. */
+    public val commands: List<String> get() = SlashCommands.rows(fileCommands).map { it.name }
 
     /** Branches `Tab` offers after `git checkout` and the other subcommands that take one; the runtime lists them. */
     public var gitBranches: List<String> = emptyList()

@@ -107,7 +107,8 @@ private suspend fun run(
             home = deepest.value("home")?.let(::Path) ?: coxHome(host.environment),
         )
     val flags = flagLayer(deepest, root, verbosity(arguments))
-    val loaded = loadConfigFiles(line.cwd, line.home, host.environment, flags)
+    val claude = claudeImport(host.environment) { host.console.err("cox: warning: $it") }
+    val loaded = loadConfigFiles(line.cwd, line.home, host.environment, flags, claude)
     loaded.violations.forEach { host.console.err("cox: warning: ${guardWarning(it)}") }
     // Nothing opens here: the target runs the session with its own config.
     deepest.value("on")?.let { return runOn(root, loaded.config, it, host) }
@@ -134,7 +135,7 @@ private suspend fun run(
         }
 
         ACP -> {
-            val load = { cwd: Path -> loadConfigFiles(cwd, line.home, host.environment, flags) }
+            val load = { cwd: Path -> loadConfigFiles(cwd, line.home, host.environment, flags, claude) }
             serveAcp(RunPlace(line.cwd, line.home, host), load, LineTransport(ProcessStdio()))
         }
 
