@@ -13,7 +13,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 |---|---|---|
 | K7a | This design, the kwa readiness check, the decisions below | this pull request |
 | K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
-| K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | |
+| K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents) and [#160](https://github.com/pyrlyn/cox/pull/160) (hooks and settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | this pull request |
@@ -461,6 +461,54 @@ what extism defines.
 - K7d: the seams above, the event tap that feeds `SessionContext`, a session `HttpTransport` that does not follow
   redirects (the kit's Ktor client follows them for a GET today), and the deadlines.
 - The archive's tests that run a tool through the real permission engine and archive come with K7d.
+
+## Claude Code compatibility (K7c)
+
+### Ported
+
+- `:ext`, from `crates/cox-ext`: front matter (`FrontMatter`, `Header`), the instruction chain (`Instructions`:
+  the cox home's `AGENTS.md`, Claude's home `CLAUDE.md`, then every folder from the git root down to the working
+  directory, `@path` includes three levels deep with the cycle notice, the token budget with its drop notice),
+  skills (`Skills`, `SkillTool`), slash commands from files (`Commands`, with `$ARGUMENTS`, `$1`, `` !`cmd` `` and
+  `@file` expansion behind an `Includes` the caller supplies), agent definitions with the shipped `explore` and
+  `shell` presets (`Agents`), path rules (`Rules`) and output styles (`Styles`). Presence is in `:session` since
+  K6s and memory in `:memory` since K4, so neither is here.
+- The archive's tests, with its fixtures copied by `scripts/archive_fixtures.py` into `fixtures/ext`,
+  `fixtures/ext-snapshots` and `data/agents` (the presets ship embedded). Common tests run on the JVM and natively;
+  the tests that read the block-YAML fixtures and presets are native, where the YAML reader is.
+- The wiring. `:session` reads the extensions once when a session opens (`Extensions`, on `Opened`): the
+  instruction files and the skills index join the instructions block of the system prompt after its first line,
+  through `SessionSetup.stable`, in the archive's order and under `context.instruction_budget_tokens`; the deferred
+  `skill` tool joins the tools, so `tool_search` finds it; a broken file is a warning on `Opened.warnings` and is
+  skipped. The terminal UI lists the file commands in the `/` palette and `/help` after the built-ins and sends
+  them to the session as commands, as the archive's did.
+
+### Differences from the archive
+
+- Front matter is read by the kit's `yaml-aot` (YAML 1.2 core schema) instead of serde-saphyr. `yes`, `no`, `on`
+  and `off` stay text, a quoted `'true'` is a boolean as in the archive after its move to serde-saphyr. The reader
+  is native only, so `:ext` takes it as a `HeaderReader`: the host machine supplies the kit's, and the JVM tests
+  read flow YAML through a JSON reader.
+- A machine without a header reader reads no extension or instruction files at all. Test machines have none, so a
+  session test never reads the real `~/.claude` or `~/.cox`.
+- A command file whose name has a space is skipped with a notice: the palette and the parser split on
+  whitespace, so no line could call it.
+- The `skill` tool joins only when there is a skill to hand out; the archive always added it.
+- A path rule's globs are read by `:glob`, where `*` crosses `/`; the archive's rules matched with
+  `literal_separator`. Nothing reads rules yet (below).
+- There is no `minimal` profile yet, so the skills index always joins the instructions block.
+
+### Left for later slices
+
+- Hooks and their runner over the session's sandbox, Claude Code's `settings.json` as the `claude` layer of
+  `loadConfigFiles`, and `harness.rs`: the second K7c pull request.
+- Running a file command. The archive never expanded one at runtime either; `Commands.expand` is ported and
+  tested, and running it needs the `` !`cmd` `` includes to go through the session's sandbox. Until then the core
+  answers a file command, as it answers `/skills`, with "not supported yet".
+- Agent definitions are read and on `Opened.extensions`; the subagent tool that uses them is K8.
+- Path rules need the core to report the files a request touches, and output styles need `/output-style`; both
+  are ported with tests and not wired.
+- Plugin skills and agents (`Skills.merge`, `Agents.merge`) join once the plugin host loads plugins (K7g).
 
 ## Modules
 

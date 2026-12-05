@@ -1,6 +1,7 @@
 package cox.tui
 
 import cox.protocol.COMMANDS
+import cox.protocol.CommandRow
 import cox.protocol.PermissionMode
 import cox.protocol.SlashCommand
 import cox.protocol.Submission
@@ -44,6 +45,27 @@ class SlashCommandsTest {
         assertEquals(KeyContext.entries.size + COMMANDS.size, lines.size)
         assertTrue(lines.first().startsWith("idle     "), lines.first())
         assertTrue(lines.first().contains("Enter send"), lines.first())
+    }
+
+    // The archive's palette_lists_file_commands, minus the key presses: the palette, `/help` and the parser all read
+    // the same rows, so a file command shows up in each and a built-in of its name still wins.
+    @Test
+    fun fileCommandsFollowTheBuiltInsInThePaletteHelpAndParser() {
+        val review = CommandRow("review", "/review <pr>", "review a pull request")
+        val shadow = CommandRow("model", "/model", "a file named like a built-in")
+        val state = fresh()
+        state.fileCommands = listOf(review, shadow)
+        assertEquals("model", state.commands.first())
+        assertEquals("review", state.commands.last())
+        assertEquals(1, state.commands.count { it == "model" })
+        val help = CommandText.help(Keymap.default(), state.fileCommands).lines()
+        assertEquals("/review <pr>", help.last().substringBefore("  ").trimEnd())
+        assertEquals(
+            CommandAction.Submit(Submission.Command(SlashCommand("review", listOf("pr-1")))),
+            SlashCommands.parse("/review pr-1", Tier.CODE, state.fileCommands),
+        )
+        assertNotice("/review pr-1")
+        assertIs<CommandAction.Submit>(SlashCommands.parse("/model think", Tier.CODE, state.fileCommands))
     }
 
     @Test

@@ -58,7 +58,7 @@ internal class Exchange(
         val sent =
             if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
         val around = Surroundings(setup.cwd, date = "", mode = live.mode())
-        return Context.assemble(sent, route, setup.tools.map { it.spec }, around)
+        return Context.assemble(sent, route, setup.tools.map { it.spec }, around, setup.stable)
     }
 
     // The window is the configured row of the model, else what the provider itself reports when that is a real

@@ -2,6 +2,7 @@ package cox.cli
 
 import cox.config.LoadedConfig
 import cox.core.Router
+import cox.protocol.CommandRow
 import cox.protocol.Level
 import cox.render.SyntaxHighlighter
 import cox.render.readThemeCatalog
@@ -51,6 +52,9 @@ internal class TuiSetup(
         state.cwd = place.places().cwd
         state.thinkPrice = Router.THINK_PRICE
         state.highlighter = SyntaxHighlighter(TreeSitterHighlights)
+        // A command's file is repository text, so what the palette and `/help` print of it is cleaned first.
+        state.fileCommands =
+            opened.extensions.commandRows().map { CommandRow(it.name, sanitize(it.usage), sanitize(scrub(it.help))) }
         (opened.warnings + themes.warnings + said + keys.second).forEach {
             state.transcript += Cell.Notice(Level.WARN, sanitize(scrub(it)))
         }

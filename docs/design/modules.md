@@ -50,7 +50,7 @@ names are working names and may change in that milestone's design doc.
 | `:memory` | `:protocol`, `:store`, `:sandbox` | Cross-session memory: the fact files, the index the prompt carries, the memory tools (a fact links the workspace files it names, confined like any tool path) and extraction's dedup; vector memory behind a measured gate | K4 |
 | `:jsonrpc` | - | JSON-RPC 2.0 peer and the newline framing over stdio that MCP and ACP share, so neither protocol depends on the other | K5 |
 | `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
-| `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
+| `:ext` | `:protocol`, `:glob`, `:sanitize` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import. `:glob` so a path rule reads its globs as permission rules do, `:sanitize` because a path rule's body is repository text the model sees | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads, widget tree); pure so guest SDKs can build on it. The manifest is decoded from a tree on every target; reading the TOML text is native only | K7 |
 | `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize`, `:provider` | The WebAssembly plugin host on kwa; the only module that depends on kwa. `:provider` for the HTTP seam `cox_http` sends through, so cox has one HTTP stack | K7 |
 | `:target` | - | Run targets over ssh, Docker, Lima and Colima: the argv rules are a trust guard with one owner | K5 |
@@ -99,7 +99,12 @@ names are working names and may change in that milestone's design doc.
   servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
   [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b). Since K6s every session it opens keeps a presence
   record under the cox home, and lists the other sessions of its project
-  ([k6-tui.md](k6-tui.md#presence-k6s)).
+  ([k6-tui.md](k6-tui.md#presence-k6s)). Since K7c it reads the instruction files, skills, slash commands and agent
+  definitions through `:ext` when it opens, and adds the `skill` tool
+  ([k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c)).
+- `:ext` (K7c): instruction files and their `@` includes, front matter, skills and the `skill` tool, slash
+  commands from files, agent definitions with the shipped presets, path rules and output styles. See
+  [k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c).
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
   [k5-mcp.md](k5-mcp.md).
