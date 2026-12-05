@@ -218,7 +218,8 @@ public suspend fun openSession(
             }
         // After the plugins started: a section one of them serves can be the session's provider.
         val served = plugins?.let { pluginProviders(settled, it.live, credentials) }
-        val config = served?.config ?: settled
+        // A tier left on a section that moved to a plugin opens on the default tier rather than failing.
+        val (config, moved) = MovedSections.fallBack(served?.config ?: settled, served?.served?.keys.orEmpty())
         val provider = sessionProvider(spec, config, served, machine, credentials)
         val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
@@ -229,7 +230,7 @@ public suspend fun openSession(
         val claimed = lock ?: claim(store, session.id, spec.surface)
         firstNotices(session, plugins?.live, approval, runsCommands = shell != null, config)
         plugins?.bind(session, detached)
-        val warnings = extensions.notices + servers?.notices.orEmpty() + joined.warnings
+        val warnings = extensions.notices + servers?.notices.orEmpty() + joined.warnings + moved
         presence?.begin(session.id)
         val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins)
         return Opened(session, config, warnings, extensions, held).also { opened = true }

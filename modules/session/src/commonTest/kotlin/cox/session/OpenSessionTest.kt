@@ -5,11 +5,13 @@ import cox.memory.memoryHome
 import cox.protocol.ApprovalPolicy
 import cox.protocol.Concurrency
 import cox.protocol.Config
+import cox.protocol.Effort
 import cox.protocol.Event
 import cox.protocol.Level
 import cox.protocol.Risk
 import cox.protocol.SandboxMode
 import cox.protocol.Submission
+import cox.protocol.TierConfig
 import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
@@ -196,6 +198,45 @@ class OpenSessionTest {
             } finally {
                 store.close()
             }
+        }
+
+    /** A config written while Jev was built in still opens, on the default tier, and says why. */
+    @Test
+    fun aTierOnTypesafeWithoutItsPluginMovesToTheDefaultTierWithANotice() =
+        withHome { home ->
+            val config =
+                Config().let {
+                    val tiers = it.tiers
+                    val typesafe = TierConfig("typesafe", "jev-latest", Effort.LOW, maxTokens = 1)
+                    it.copy(tiers = tiers.copy(cheap = typesafe, code = typesafe.copy(effort = Effort.HIGH)))
+                }
+            val opened = open(spec(home, config), machine(FakeHost.MAC, shell = false))
+            opened.close()
+            val defaults = Config().tiers
+            assertEquals(
+                defaults.code.provider to defaults.code.model,
+                opened.config.tiers.code.let {
+                    it.provider to
+                        it.model
+                },
+            )
+            assertEquals(
+                defaults.cheap.provider to defaults.cheap.model,
+                opened.config.tiers.cheap.let {
+                    it.provider to
+                        it.model
+                },
+            )
+            // The tier's own knobs stay the user's.
+            assertEquals(
+                Effort.HIGH to 1,
+                opened.config.tiers.code
+                    .let { it.effort to it.maxTokens },
+            )
+            assertEquals(
+                listOf("Jev moved to a plugin: build `plugins/jev` and run `cox plugin install <dir>`"),
+                opened.warnings,
+            )
         }
 
     @Test

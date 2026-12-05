@@ -83,9 +83,10 @@ private fun backendFor(
             sidecar?.over(native, SidecarWire.ANTHROPIC, sent, key) ?: native
         }
 
-        // The Jev wire has no client in this build yet.
+        // The Jev client lives in the `jev` plugin. A section a loaded plugin serves never gets here, so reaching this
+        // arm means the plugin is absent, not granted, or the host runs no plugins.
         Providers.TYPESAFE -> {
-            throw SessionException(SessionError.NotBuilt(name))
+            throw SessionException(MovedSections.notLoaded(name))
         }
 
         Providers.OPENAI -> {
