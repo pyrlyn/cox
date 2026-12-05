@@ -13,15 +13,14 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * A session in this place as `cox run` builds one: [config], the canned [answer] for `ask_user`, the [origin] it is
  * resumed or started from, `null` for a new one, the environment's provider double and the provider sidecar when
- * there is one; detached `bash` runs in [detached]. A surface with someone at it [asks] them `ask_user`'s questions
- * instead; [surface] names it to the plugins and to a second process that finds the session held.
+ * there is one; detached `bash` runs in [detached]. [surface] names it to the plugins and to a second process that
+ * finds the session held; any surface but headless has someone at it, who is asked `ask_user`'s questions instead.
  */
 internal suspend fun RunPlace.open(
     config: Config,
     answer: String?,
     origin: Origin?,
     detached: CoroutineScope,
-    asks: Boolean = false,
     surface: String = SessionSpec.HEADLESS,
 ): Opened {
     val environment = host.environment
@@ -35,7 +34,7 @@ internal suspend fun RunPlace.open(
             standIns =
                 StandIns(
                     provider = double(environment, host.cwd),
-                    asks = asks,
+                    asks = surface != SessionSpec.HEADLESS,
                     sidecar = processSidecar(environment, home),
                 ),
         )

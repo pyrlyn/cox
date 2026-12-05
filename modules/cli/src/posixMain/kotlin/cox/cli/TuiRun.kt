@@ -94,7 +94,6 @@ private suspend fun RunPlace.openNext(
                 null,
                 start.resume?.let(Origin::Resume),
                 detached,
-                asks = true,
                 surface = SessionSpec.TUI,
             ) to
                 null
@@ -102,7 +101,7 @@ private suspend fun RunPlace.openNext(
     var failed = ""
     val child =
         try {
-            open(loaded.config, null, origin, detached, asks = true, surface = SessionSpec.TUI)
+            open(loaded.config, null, origin, detached, surface = SessionSpec.TUI)
         } catch (e: SessionException) {
             null.also { failed = e.error.message }
         } catch (e: StoreException) {
@@ -112,7 +111,7 @@ private suspend fun RunPlace.openNext(
         }
     return child?.let { it to Cell.Notice(Level.INFO, "$what: session ${it.session.id}, child of ${origin.parent}") }
         ?: (
-            open(loaded.config, null, Origin.Resume(origin.parent), detached, asks = true, surface = SessionSpec.TUI) to
+            open(loaded.config, null, Origin.Resume(origin.parent), detached, surface = SessionSpec.TUI) to
                 Cell.Notice(Level.WARN, sanitize(scrub("$what failed: $failed; still in ${origin.parent}")))
         )
 }
