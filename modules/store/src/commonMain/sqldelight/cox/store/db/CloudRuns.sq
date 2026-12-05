@@ -1,0 +1,20 @@
+-- A second insert of the same run is an error, never an overwrite: it would reset `usage_recorded`.
+insert:
+INSERT INTO cloud_runs (backend, run_id, session_id, task_id, agent_id, repository, model, status, terminal,
+  usage_recorded, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?);
+
+setStatus:
+UPDATE cloud_runs SET status = ?, terminal = ?, updated_at = ? WHERE backend = ? AND run_id = ?;
+
+get:
+SELECT * FROM cloud_runs WHERE backend = ? AND run_id = ?;
+
+-- Not ended, or ended with no ledger row yet: a usage read that failed when the run ended is retried on resume.
+unsettled:
+SELECT * FROM cloud_runs WHERE session_id = ? AND (terminal = 0 OR usage_recorded = 0)
+ORDER BY created_at, run_id;
+
+-- Run under BEGIN IMMEDIATE after reading the flag, so only the first caller sees it unset.
+markUsageRecorded:
+UPDATE cloud_runs SET usage_recorded = 1, updated_at = ? WHERE backend = ? AND run_id = ? AND usage_recorded = 0;

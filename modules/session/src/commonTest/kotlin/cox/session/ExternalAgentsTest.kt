@@ -98,7 +98,10 @@ class ExternalAgentsTest {
         spawner: AgentSpawner,
         acp: AcpAgents? = null,
         environment: Map<String, String> = mapOf("PATH" to "/bin", "HOME" to "/home/me", "SECRET_TOKEN" to "s"),
-    ) = AgentHost(Places("/work", Path("/cox"), "/home/me"), environment, AgentParts(NoFiles, spawner), key, acp, null)
+    ): AgentHost {
+        val parts = AgentParts(NoFiles, spawner, NoGit)
+        return AgentHost(Places("/work", Path("/cox"), "/home/me"), environment, parts, key, acp, null)
+    }
 
     private fun one(spawner: FakeSpawner): ExternalAgent {
         val (drivers, leftOut) = externalDrivers(listOf(agent()), Config(), host(spawner))
@@ -242,3 +245,5 @@ private class StubAgent(
         emit: suspend (Event) -> Unit,
     ): Usage? = null
 }
+
+private val NoGit = GitRead { _, _ -> null }

@@ -2,6 +2,7 @@ package cox.session
 
 import cox.core.Session
 import cox.core.notice
+import cox.pluginapi.CloudAgentDecl
 import cox.pluginapi.PluginManifest
 import cox.pluginapi.Surface
 import cox.pluginhost.CoreFailure
@@ -75,19 +76,24 @@ public class PluginParts(
     public val agents: AgentParts? = null,
 )
 
-/** How external agents are checked on disk and started on this machine. */
+/** How external agents are checked on disk and started on this machine, and how cloud agents read the repository. */
 public class AgentParts(
     public val files: ProgramFiles,
     public val spawner: AgentSpawner,
+    public val git: GitRead,
 )
 
-/**
- * What loading produced besides tools, hooks and seams: the granted `[[external_agents]]` entries,
- * and the plugins a surface may still ask the user about.
- */
+/** The agents granted plugins declare, in plugin id order. */
+internal class PluginAgents(
+    /** Each `[[external_agents]]` entry, resolved and wrapped. */
+    val external: List<ExternalAgentCommand> = emptyList(),
+    /** Each `[[cloud_agents]]` entry, as declared: nothing of the plugin runs for one. */
+    val cloud: List<CloudAgentDecl> = emptyList(),
+)
+
+/** What loading produced besides tools, hooks and seams: the granted plugins' agents and the pending grant asks. */
 internal class PluginLoad(
-    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
-    val externalAgents: List<ExternalAgentCommand> = emptyList(),
+    val agents: PluginAgents = PluginAgents(),
     /** The plugins that wait for the user's approval, which a surface may ask about. */
     val asks: List<GrantAsk> = emptyList(),
 )
@@ -105,8 +111,8 @@ internal class SessionPlugins(
     private val seams: LateSeams = LateSeams(),
     private val produced: PluginLoad = PluginLoad(),
 ) : AutoCloseable {
-    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
-    val externalAgents: List<ExternalAgentCommand> get() = produced.externalAgents
+    /** The agents granted plugins declare, in plugin id order. */
+    val agents: PluginAgents get() = produced.agents
 
     /** The plugins that wait for the user's approval, which a surface may ask about. */
     val asks: List<GrantAsk> get() = produced.asks
@@ -197,7 +203,8 @@ internal class PluginAssembly(
     private val wrap: (program: String, args: List<String>) -> List<String>,
 ) {
     private val warnings = ArrayList<String>()
-    private val agents = ArrayList<ExternalAgentCommand>()
+    private val external = ArrayList<ExternalAgentCommand>()
+    private val cloud = ArrayList<CloudAgentDecl>()
     private val asks = ArrayList<GrantAsk>()
     private val coxHome = places.home.toString()
     private val root = places.projectRoot
@@ -216,13 +223,16 @@ internal class PluginAssembly(
         val live = LivePlugins(surface, grants = GrantedLines { effective.lines(it) }, services = services)
         for (plugin in found.plugins) {
             val manifest = loadable(plugin) ?: continue
-            if (load(live, plugin, manifest)) agents += externalAgents(plugin, manifest)
+            if (load(live, plugin, manifest)) {
+                external += externalAgents(plugin, manifest)
+                cloud += manifest.cloudAgents
+            }
         }
         warnings += live.start(id, places.cwd) { plugins.entries[it] }
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, PluginLoad(agents, asks))
+        return SessionPlugins(live, tools, hooks, warnings, seams, PluginLoad(PluginAgents(external, cloud), asks))
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.

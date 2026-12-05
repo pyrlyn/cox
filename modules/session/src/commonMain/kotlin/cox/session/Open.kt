@@ -31,9 +31,11 @@ import cox.provider.sidecar.SidecarHost
 import cox.sandbox.Sandbox
 import cox.sandbox.backend
 import cox.store.Claim
+import cox.store.CloudRunStore
 import cox.store.SessionLock
 import cox.store.SqliteStore
 import cox.store.claimSession
+import cox.store.cloudRuns
 import cox.store.plugins
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -228,7 +230,7 @@ public suspend fun openSession(
         val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
-        val agents = sessionAgents(plugins, config, spec, machine, credentials)
+        val agents = sessionAgents(plugins, config, spec, machine, AgentInputs(id, store.cloudRuns(), credentials))
         val hook = sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty())
         val joined = Joined(id, hook, plugins, served, agents)
         val parts = SessionParts(provider, tools, store, approval, machine, presence)
@@ -353,20 +355,28 @@ private class Joined(
     val hook: Hook?,
     val plugins: SessionPlugins?,
     val served: PluginProviders?,
-    /** The drivers of the plugins' external agents, and why any entry was left out. */
+    /** The drivers of the plugins' external and cloud agents, and why any entry was left out. */
     val agents: Pair<List<ExternalAgent>, List<String>>,
 ) {
     /** Why a plugin, a provider row or an external agent a plugin declared was skipped. */
     val warnings: List<String> get() = plugins?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second
 }
 
-// One driver per granted plugin's external agent whose program and key are there; none where agents cannot start.
+/** The session's own parts an agent driver records against: its id, the cloud runs table, the key lookup. */
+private class AgentInputs(
+    val session: SessionId,
+    val runs: CloudRunStore,
+    val credentials: Credentials,
+)
+
+// One driver per granted plugin's external or cloud agent whose program and key are there; none where agents cannot
+// start or read the repository.
 private fun sessionAgents(
     plugins: SessionPlugins?,
     config: Config,
     spec: SessionSpec,
     machine: Machine,
-    credentials: Credentials,
+    inputs: AgentInputs,
 ): Pair<List<ExternalAgent>, List<String>> {
     val parts = machine.home.plugins?.agents ?: return emptyList<ExternalAgent>() to emptyList()
     val environment =
@@ -374,8 +384,12 @@ private fun sessionAgents(
             ?.bash
             ?.environment
             .orEmpty()
+    val credentials = inputs.credentials
     val host = AgentHost(spec.places, environment, parts, credentials, spec.standIns.acpAgents, machine.parser)
-    return externalDrivers(plugins?.externalAgents.orEmpty(), config, host)
+    val (external, externalLeftOut) = externalDrivers(plugins?.agents?.external.orEmpty(), config, host)
+    val site = CloudSite(inputs.session, spec.places, inputs.runs, parts.git, machine.http, credentials)
+    val (cloud, cloudLeftOut) = cloudDrivers(plugins?.agents?.cloud.orEmpty(), config, site)
+    return external + cloud to externalLeftOut + cloudLeftOut
 }
 
 /**
