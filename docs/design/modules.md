@@ -139,9 +139,12 @@ names are working names and may change in that milestone's design doc.
   answers an error until then). kwa reaches only the macOS and Linux source sets; on Windows and the JVM the loader
   says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. K7g adds
   discovery, the package digest, grants keyed by digest (`EffectiveGrants`), WASI mounts from granted `fs` roots, the
-  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. See
+  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. K7u adds
+  installing from a git repository or an https archive (`InstallSource`, `fetchSource`, `Staging`), through two seams,
+  `CommandRunner` for `git` and `tar` and `ArchiveDownloader` for the bytes. See
   [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k) and
-  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g).
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g) and
+  [k7-extensions.md](k7-extensions.md#plugin-distribution-k7u).
 
 Every other row is filled by its milestone.
 
