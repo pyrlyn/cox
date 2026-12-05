@@ -2,12 +2,15 @@ package cox.session
 
 import cox.core.Session
 import cox.core.notice
+import cox.pluginapi.CloudAgentDecl
 import cox.pluginapi.PluginManifest
 import cox.pluginapi.Surface
 import cox.pluginhost.CoreFailure
 import cox.pluginhost.Discovered
 import cox.pluginhost.DiscoveredPlugin
 import cox.pluginhost.EffectiveGrants
+import cox.pluginhost.ExternalAgentCommand
+import cox.pluginhost.ExternalAgentException
 import cox.pluginhost.FsError
 import cox.pluginhost.GrantVerdict
 import cox.pluginhost.GrantedLines
@@ -20,6 +23,7 @@ import cox.pluginhost.PluginLoader
 import cox.pluginhost.PluginSource
 import cox.pluginhost.PluginTap
 import cox.pluginhost.PluginUi
+import cox.pluginhost.ProgramFiles
 import cox.pluginhost.StoreKv
 import cox.pluginhost.ToolInvoker
 import cox.pluginhost.WasiMounts
@@ -68,6 +72,31 @@ public class PluginParts(
     public val loader: PluginLoader,
     /** `cox_http`'s way out; it must not follow redirects. `null` refuses every call. */
     public val http: HttpTransport? = null,
+    /** How a granted plugin's `[[external_agents]]` are checked and started; `null` offers none. */
+    public val agents: AgentParts? = null,
+)
+
+/** How external agents are checked on disk and started on this machine, and how cloud agents read the repository. */
+public class AgentParts(
+    public val files: ProgramFiles,
+    public val spawner: AgentSpawner,
+    public val git: GitRead,
+)
+
+/** What the user is told about a session's plugins. */
+internal class PluginReport(
+    /** Why any plugin did not load, or loaded without some of its parts, in order. */
+    val warnings: List<String>,
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> = emptyList(),
+)
+
+/** The agents granted plugins declare, in plugin id order. */
+internal class PluginAgents(
+    /** Each `[[external_agents]]` entry, resolved and wrapped. */
+    val external: List<ExternalAgentCommand> = emptyList(),
+    /** Each `[[cloud_agents]]` entry, as declared: nothing of the plugin runs for one. */
+    val cloud: List<CloudAgentDecl> = emptyList(),
 )
 
 /**
@@ -79,10 +108,9 @@ internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
     val hooks: List<Pair<String, Hook>>,
-    val warnings: List<String>,
+    val report: PluginReport,
     private val seams: LateSeams = LateSeams(),
-    /** The plugins that wait for the user's approval, which a surface may ask about. */
-    val asks: List<GrantAsk> = emptyList(),
+    val agents: PluginAgents = PluginAgents(),
 ) : AutoCloseable {
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
@@ -166,9 +194,13 @@ internal class PluginAssembly(
     private val places: Places,
     private val store: PluginStore,
     private val surface: Surface,
+    /** The session's sandbox wrap for an external agent's program; it throws [ExternalAgentException] to refuse. */
+    private val wrap: (program: String, args: List<String>) -> List<String>,
 ) {
     private val warnings = ArrayList<String>()
     private val asks = ArrayList<GrantAsk>()
+    private val external = ArrayList<ExternalAgentCommand>()
+    private val cloud = ArrayList<CloudAgentDecl>()
     private val coxHome = places.home.toString()
     private val root = places.projectRoot
 
@@ -176,7 +208,7 @@ internal class PluginAssembly(
     suspend fun load(id: SessionId): SessionPlugins {
         val plugins = config.plugins
         if (!parts.loader.available || !plugins.enabled) {
-            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), warnings)
+            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), PluginReport(warnings))
         }
         val found = parts.discover(coxHome, root)
         warnings += found.notices
@@ -185,29 +217,56 @@ internal class PluginAssembly(
         val services = HostServices(kv = StoreKv(store), tools = seams, models = seams, http = parts.http)
         val live = LivePlugins(surface, grants = GrantedLines { effective.lines(it) }, services = services)
         for (plugin in found.plugins) {
-            loadable(plugin)?.let { load(live, plugin, it) }
+            val manifest = loadable(plugin) ?: continue
+            if (load(live, plugin, manifest)) {
+                external += externalAgents(plugin, manifest)
+                cloud += manifest.cloudAgents
+            }
         }
         warnings += live.start(id, places.cwd) { plugins.entries[it] }
         val (tools, dropped) = live.tools()
         warnings += dropped
-        return SessionPlugins(live, tools, live.hooks(config.hooks.timeoutS.seconds), warnings, seams, asks)
+        val hooks = live.hooks(config.hooks.timeoutS.seconds)
+        return SessionPlugins(live, tools, hooks, PluginReport(warnings, asks), seams, PluginAgents(external, cloud))
     }
 
+    // Whether the plugin is in: loaded, or a package with no module to load.
     private fun load(
         live: LivePlugins,
         plugin: DiscoveredPlugin,
         manifest: PluginManifest,
-    ) {
-        val path = manifest.wasm ?: return
-        try {
-            val wasm = parts.module(plugin.dir, path)
-            live.load(parts.loader, manifest, wasm, parts.mounts(manifest, coxHome, places.cwd), plugin.dir)
-        } catch (error: PluginError) {
-            warnings += "plugin ${plugin.id} failed to load: ${error.message}"
-        } catch (error: FsError) {
-            warnings += "plugin ${plugin.id} failed to load: ${error.message}"
-        } catch (error: ToolException) {
-            warnings += "plugin ${plugin.id} failed to load: ${error.message}"
+    ): Boolean {
+        val path = manifest.wasm ?: return true
+        val failure =
+            try {
+                val wasm = parts.module(plugin.dir, path)
+                live.load(parts.loader, manifest, wasm, parts.mounts(manifest, coxHome, places.cwd), plugin.dir)
+                null
+            } catch (error: PluginError) {
+                "${error.message}"
+            } catch (error: FsError) {
+                "${error.message}"
+            } catch (error: ToolException) {
+                "${error.message}"
+            }
+        failure?.let { warnings += "plugin ${plugin.id} failed to load: $it" }
+        return failure == null
+    }
+
+    // A granted plugin's external agents, each resolved inside its package and wrapped; one that cannot be is a
+    // warning, never run bare.
+    private fun externalAgents(
+        plugin: DiscoveredPlugin,
+        manifest: PluginManifest,
+    ): List<ExternalAgentCommand> {
+        val files = parts.agents?.files ?: return emptyList()
+        return manifest.externalAgents.mapNotNull { decl ->
+            try {
+                ExternalAgentCommand.resolve(plugin.id, plugin.dir, decl, files, wrap)
+            } catch (refused: ExternalAgentException) {
+                warnings += "plugin ${plugin.id}: external agent ${decl.name} skipped: ${refused.message}"
+                null
+            }
         }
     }
 

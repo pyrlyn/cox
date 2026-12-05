@@ -18,8 +18,8 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
-| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
-| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); [#170](https://github.com/pyrlyn/cox/pull/170) (the UI contributions in the terminal and plugin management) |
+| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); [#171](https://github.com/pyrlyn/cox/pull/171) (`:cloud-agents`) |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | this pull request |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | |
@@ -861,6 +861,110 @@ the same commit.
 - The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
 - The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
 
+## External agents from plugins (K7e)
+
+The first K7e pull request ports P35 at `1e4aa23`: `external_agent.rs` of `cox-plugin` (the command, the package
+program, the `PATH` check), the stream-json mapper of `cox-core`, the drivers of `cox-session`'s
+`external_agents.rs` and the per-turn ACP driver it built on `cox-acp`'s client.
+
+### Ported
+
+- `ExternalAgentCommand` in `:plugin-host`: a granted plugin's `[[external_agents]]` entry resolved once, when the
+  plugin loads. A `command` with a `/` must be a regular, executable file inside the package (no link, no `..`); a
+  bare name is looked up on `PATH` for each session. The argv is wrapped once by the session's sandbox with network
+  on, so a plugin-shipped program never runs bare: a host with no backend, and Landlock, which confines in a hook an
+  argv cannot carry, skip the entry with a warning naming the plugin. Danger-full-access, the user's own choice, runs
+  it as it is.
+- `ExternalAgent` in `:protocol`, the driver seam: `turn` streams events into the caller's turn and returns usage, and
+  a failure is `CoreError.ExternalAgent`, which is never retried as a provider error is. `SessionSetup.externalAgents`
+  and `Session.externalAgents` hold the drivers.
+- `externalDrivers` in `:session`: one driver per entry whose CLI is on `PATH` and whose key is set, through
+  `Credentials.find(key_env, name)` as a provider key is; one warning for each entry left out. The child gets the
+  `CHILD_ENV_ALLOWLIST` of cox's environment and the entry's key only, so cox's own provider keys stay behind.
+- `StreamJsonMapper` in `:core` and the stream-json driver: the CLI runs once per turn with the prompt as its last
+  argument, each line becomes events (the init line a notice, assistant text an item, each tool call an item with
+  its sanitized output, the result line the turn's end), and an unrecognised line is a warning cut to 200 code
+  points. A run that ends without its `result` line is the agent's error with its stderr tail.
+- The ACP driver (`AcpAgentDrivers` in `:acp`, handed to the session as `StandIns.acpAgents` by `cox run`, `cox acp`
+  and the terminal UI): `initialize`, `session/new` and one `session/prompt` per turn, the agent's message chunks
+  becoming the turn's answer. A `session/request_permission` is judged by the session's own permission engine; only
+  an allow selects `allow_once`.
+- However a turn ends, cancelled included, the agent's process is closed, which kills its process group.
+  `pipedChild` takes a working directory and `ChildPipe` keeps a 2 KiB stderr tail for these errors; `PipeLines`, the
+  line reader `LineTransport` used inside, is shared with the stream-json driver.
+
+### Differences from the archive
+
+- Nothing dispatches to a driver yet. The archive ran an external agent as an `agent(preset: "<name>")` subagent or
+  background task; cox has neither until K8, so the drivers are assembled, checked and installed on the session, and
+  K8's dispatch calls `turn` or `taskTurn`.
+- The ACP client offers no file system methods and no terminal: the agent works with its own tools inside its
+  sandboxed process. The archive's client served `fs/*` and `terminal/*` from cox's tools.
+- A permission the engine would ask about is refused: a turn of an external agent has no route to the user yet.
+- `:acp` depends on `:session`, where `AgentLaunch` starts every agent one way, so the client is injected as a stand-in
+  rather than `:session` naming `:acp`.
+- An `acp` entry on a surface with no ACP client is left out with a warning; every cox surface passes one today.
+
+### Left for later slices
+
+- Dispatch through `agent(preset: …)`, background tasks and the approval of a task's turns (K8).
+- `[external_agents.<name>]` entries in the config (archive T52.2), the `cox doctor` row for each external agent
+  (T35.8) and external agents as run targets (T68.7).
+- The full ACP client with `fs/*` and `terminal/*`, and the top-level ACP agent session of the desktop clients (K10).
+- Cursor Cloud Agents and `:cloud-agents`: the second K7e pull request, below.
+
+## Cursor Cloud Agents (K7e, second part)
+
+The second K7e pull request ports P56 at `1e4aa23`: the `cox-cursor-cloud` crate (the wire types and the client),
+migration 7's `cloud_runs` table of `cox-store`, and the cloud driver of `cox-session`'s `external_agents.rs` that
+a plugin's `[[cloud_agents]]` entry becomes.
+
+### Ported
+
+- `:cloud-agents` on every target and `jvm`: the Cloud Agents v1 wire (`CreateAgentRequest`, `Run`, `RunStatus`,
+  `UsageResponse`, the SSE `StreamEvent`s, unknown events and fields kept as they come) and `CloudClient` over
+  `:provider`'s `HttpTransport`. The key goes out only as a sensitive bearer header, `Credentials.bearer` refuses one
+  that cannot be a header, every error text has the key replaced by `[redacted]`, and `toString` leaves it out. Only
+  a GET is retried, by the provider's `RetryPolicy`; a create or a cancel is sent once, as the archive did. An id that
+  would change the path (`/`, `?`, `#`, `.`, `..`, spaces) is refused before any request. The run stream resumes
+  after its last event id with a fresh read of the run between tries, skips the status a resume sends again, ends at
+  `410 Gone` and at a terminal run, and gives up after the policy's retries.
+- The `cloud_runs` table (`migrations/4.sqm`) and `CloudRunStore` in `:store`: a run is inserted once, its status
+  follows the stream, `unsettled` lists a session's runs still owing a status or their usage, and
+  `markUsageRecorded` is won once, so a run's tokens are counted once.
+- `cloudDrivers` and `CloudDriver` in `:session`: one driver per granted entry whose key resolves through
+  `Credentials.find(key_env, backend)`, a warning for each entry left out, installed on `Session.externalAgents` with
+  the plugin's external agents. A driver is `backgroundOnly` and its ledger model is the entry's model or
+  `cursor:auto`. A task's turn reads `origin`, refuses any host but GitHub and sends `https://github.com/<owner>/<repo>`
+  rebuilt from the owner and repository alone, so a credential, port or path in the remote never leaves. The
+  permission engine decides `CloudAgent(<owner>/<repo>)` before any request; the starting ref is the current branch,
+  and a `HEAD` that is not on `origin` is a warning in the approval text and at the top of the answer. The run is
+  recorded before it is followed (a run that cannot be recorded is cancelled), the streamed assistant text is the
+  answer (thinking and tool events are not), a cancelled turn cancels the run and records it `CANCELLED`, and the
+  usage of an ended run is claimed once and returned as the turn's usage at `$0`, as Cursor reports no price.
+- `gitOutput` moved from `:cli`'s terminal inputs to `:tools`, so the terminal UI and the cloud driver's `HostGit`
+  read git one way.
+- The recorded fixtures of the client tests and of the archive's end-to-end run, imported by
+  `scripts/archive_fixtures.py` into `fixtures/cloud-agents` and `fixtures/cloud-agents-run`; the session tests also
+  load the `cursor-cloud` plugin fixture.
+
+### Differences from the archive
+
+- The API host is fixed: the archive's loopback base URL for its tests is not ported, as every test injects the
+  transport.
+- A cancel sends an empty JSON object as its body: `HttpCall` sends a GET when there is no body.
+- An ask is refused with the approval text and the rule that would allow it: a background task has no route to the
+  approval prompt until K8.
+- Nothing dispatches to the driver yet, and nothing writes its usage to the ledger: K8's background tasks call
+  `taskTurn` and record what it returns.
+
+### Left for later slices
+
+- Resuming a session's unsettled runs when it opens and finalizing them (archive `resume_runs`): it needs K8's task
+  records.
+- Dispatch as a background task, the approval prompt for a task's turn and the ledger row (K8).
+- Follow-up prompts to a running agent (`createRun`, which the client has) and `autoCreatePR`.
+
 ## Modules
 
 | Module | Archive | Targets |
@@ -868,7 +972,7 @@ the same commit.
 | `:ext` | `cox-ext`, without presence (K6s) and memory (K4) | every target and `jvm` |
 | `:plugin-api` | `cox-plugin-api` | every target and `jvm` |
 | `:plugin-host` | `cox-plugin` | macOS and Linux, where kwa builds |
-| `:cloud-agents` | `cox-cursor-cloud` | every target |
+| `:cloud-agents` | `cox-cursor-cloud`; its table is in `:store`, its driver in `:session` | every target and `jvm` |
 
 ## The plugin contract (K7i)
 

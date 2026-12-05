@@ -1,6 +1,7 @@
 // Session assembly as a library: the provider a config names, the built-in tools over this machine's files, shell
 // and sandbox, the store, checkpoints and memory, put together into one `cox.core.Session`. Every surface that opens
 // a session (`cox run`, then ACP and the app server) goes through here, so they all get the same session.
+import cox.buildlogic.embeddedFixtures
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
@@ -34,6 +35,12 @@ kotlin {
             api(project(":ext"))
             // Granted plugins add hooks and tools to the session; the machine carries the plugin parts, so it is API.
             api(project(":plugin-host"))
+            // An external agent is a child on pipes, and `AgentProcess` is a `Pipe` its ACP driver speaks JSON-RPC on.
+            api(project(":jsonrpc"))
+            // An external agent's stderr and error text are agent-written strings, made terminal-safe before shown.
+            implementation(project(":sanitize"))
+            // A plugin's cloud agents run on Cursor's Cloud Agents API through its client.
+            implementation(project(":cloud-agents"))
         }
         nativeMain.dependencies {
             // The presence records are replaced whole through the kit, as every other file cox rewrites.
@@ -41,11 +48,15 @@ kotlin {
             // The status line and the user's hook commands run on pipes.
             implementation(libs.pyrlyn.kit.process)
         }
-        commonTest.dependencies {
-            implementation(project(":provider-testkit"))
-            implementation(project(":sandbox-testkit"))
-            implementation(project(":store-testkit"))
-            implementation(libs.kotlinx.coroutines.test)
+        commonTest {
+            // One whole Cloud Agents run as the archive recorded it, create to usage, served to the cloud driver.
+            kotlin.srcDir(embeddedFixtures("fixtures/cloud-agents-run", "cox.session", "CloudRunFixtures"))
+            dependencies {
+                implementation(project(":provider-testkit"))
+                implementation(project(":sandbox-testkit"))
+                implementation(project(":store-testkit"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
         }
     }
 }

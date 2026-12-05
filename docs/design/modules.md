@@ -46,7 +46,7 @@ names are working names and may change in that milestone's design doc.
 | `:provider-sidecar` | `:protocol`, `:provider`, `:jsonrpc` | The native end of the provider sidecar: a `Provider` whose calls a JVM process built on Koog makes, the child it runs as and the wire both ends share. `:provider` for the retry loop the native wires use, `:jsonrpc` for the peer and the child pipe | Koog |
 | `:provider-sidecar-jvm` | `:protocol`, `:models`, `:provider`, `:provider-anthropic`, `:provider-openai`, `:provider-sidecar`, `:jsonrpc` | The provider sidecar itself: a JVM program that makes the calls with Koog and answers over its stdio. The native wire modules for the rules both engines must share (cache marks, header values, the text of system blocks and tool results); the only module built for the JVM alone | Koog |
 | `:provider-testkit` | `:protocol`, `:tokens`, `:provider` | Scripted and replay providers: scenarios and cassettes for offline tests | K1 |
-| `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints | K4 |
+| `:store` | `:protocol` | One SQLite file: schema and migrations, usage ledger, tool-output archive, FTS5, checkpoints, cloud runs | K4 |
 | `:store-testkit` | `:protocol`, `:store` | A store in a scratch folder on a ticking clock: what the tests of the store and of every command that reads it run against | K4 |
 | `:memory` | `:protocol`, `:store`, `:sandbox` | Cross-session memory: the fact files, the index the prompt carries, the memory tools (a fact links the workspace files it names, confined like any tool path) and extraction's dedup; vector memory behind a measured gate | K4 |
 | `:jsonrpc` | - | JSON-RPC 2.0 peer and the newline framing over stdio that MCP and ACP share, so neither protocol depends on the other | K5 |
@@ -58,7 +58,7 @@ names are working names and may change in that milestone's design doc.
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
-| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:tokens`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:tokens`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents`, `:jsonrpc`, `:sanitize` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, external agents, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax`; `:jsonrpc` because an external agent is a child on pipes whose lines it reads, `:sanitize` for the agent's stderr in an error | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:patch`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:patch` for the unified diff an agent's whole-file edit becomes, `:tools` for splitting the editor's text into lines as every tool does | K5 |
@@ -102,7 +102,13 @@ names are working names and may change in that milestone's design doc.
   record under the cox home, and lists the other sessions of its project
   ([k6-tui.md](k6-tui.md#presence-k6s)). Since K7c it reads the instruction files, skills, slash commands and agent
   definitions through `:ext` when it opens, and adds the `skill` tool
-  ([k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c)).
+  ([k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c)). Since K7e it checks and wraps each granted
+  plugin's external agents and installs their drivers on the session for K8's dispatch
+  ([k7-extensions.md](k7-extensions.md#external-agents-from-plugins-k7e)), and the cloud agent drivers of its
+  `[[cloud_agents]]` entries beside them.
+- `:cloud-agents` (K7e): the Cursor Cloud Agents wire and client over `:provider`'s transport, with the run stream's
+  resume; the `cloud_runs` table in `:store`. See
+  [k7-extensions.md](k7-extensions.md#cursor-cloud-agents-k7e-second-part).
 - `:ext` (K7c): instruction files and their `@` includes, front matter, skills and the `skill` tool, slash
   commands from files, agent definitions with the shipped presets, path rules and output styles; the hook runner and
   Claude Code's `settings.json` import, which `:cli` adds to every config load. See
@@ -112,6 +118,7 @@ names are working names and may change in that milestone's design doc.
   [k5-mcp.md](k5-mcp.md).
 - `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
   fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
+  Since K7e `:acp` is also the per-turn ACP client of a plugin's `acp` external agents.
 - `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
   app-server --stdio` in `:cli`. The timeline fold and the controller come with the desktop clients (K10): the
   terminal UI folds the session's events itself, as the archive's did ([k6-tui.md](k6-tui.md)). See

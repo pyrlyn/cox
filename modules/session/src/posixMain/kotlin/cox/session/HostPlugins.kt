@@ -1,6 +1,7 @@
 package cox.session
 
 import cox.pluginhost.FsRoots
+import cox.pluginhost.HostProgramFiles
 import cox.pluginhost.PluginError
 import cox.pluginhost.PluginLoader
 import cox.pluginhost.computeMounts
@@ -16,7 +17,8 @@ import kotlinx.io.IOException
 
 /**
  * Plugins as macOS and Linux run them: discovered on disk, each module read from its package, each granted `fs` root
- * passed through the one confinement guard, and `cox_http` sent by a client that never follows a redirect.
+ * passed through the one confinement guard, `cox_http` sent by a client that never follows a redirect, and each
+ * external agent checked on disk and started as a piped child.
  */
 internal fun hostPlugins(): PluginParts =
     PluginParts(
@@ -40,4 +42,5 @@ internal fun hostPlugins(): PluginParts =
         },
         loader = PluginLoader(),
         http = KitTransport.withoutRedirects(),
+        agents = AgentParts(HostProgramFiles, KitAgentSpawner, HostGit),
     )

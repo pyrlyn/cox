@@ -16,6 +16,7 @@ import cox.pluginhost.PluginUi
 import cox.pluginhost.Redraws
 import cox.protocol.Config
 import cox.protocol.Event
+import cox.protocol.ExternalAgent
 import cox.protocol.Hook
 import cox.protocol.Level
 import cox.protocol.Presence
@@ -30,9 +31,11 @@ import cox.provider.sidecar.SidecarHost
 import cox.sandbox.Sandbox
 import cox.sandbox.backend
 import cox.store.Claim
+import cox.store.CloudRunStore
 import cox.store.SessionLock
 import cox.store.SqliteStore
 import cox.store.claimSession
+import cox.store.cloudRuns
 import cox.store.plugins
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -119,6 +122,8 @@ public class StandIns(
      * beside cox; `null` keeps the native wire.
      */
     public val sidecar: SidecarHost? = null,
+    /** The ACP client that drives a plugin's `acp` external agents; `null` leaves such entries out with a warning. */
+    public val acpAgents: AcpAgents? = null,
 )
 
 /** A built session and what it holds open; [close] ends the session and gives everything back. */
@@ -151,7 +156,11 @@ public class Opened internal constructor(
     public val pluginRedraws: Redraws? get() = held.plugins?.live?.redraws
 
     /** The plugins that did not load for want of the user's approval, in discovery order. */
-    public val grantAsks: List<GrantAsk> get() = held.plugins?.asks.orEmpty()
+    public val grantAsks: List<GrantAsk> get() =
+        held.plugins
+            ?.report
+            ?.asks
+            .orEmpty()
 
     /** [other]'s rollout, for a sibling's read-only view; empty when the store cannot read it. */
     public suspend fun rolloutOf(other: SessionId): List<Event> =
@@ -214,7 +223,8 @@ public suspend fun openSession(
         val id = spec.resume ?: SessionId.new()
         plugins =
             machine.home.plugins?.let {
-                PluginAssembly(it, settled, places, store.plugins(), pluginSurface(spec.surface)).load(id)
+                val wrap = agentWrap(machine, settled)
+                PluginAssembly(it, settled, places, store.plugins(), pluginSurface(spec.surface), wrap).load(id)
             }
         // After the plugins started: a section one of them serves can be the session's provider.
         val served = plugins?.let { pluginProviders(settled, it.live, credentials) }
@@ -224,7 +234,9 @@ public suspend fun openSession(
         val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
-        val joined = Joined(id, sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty()), plugins, served)
+        val agents = sessionAgents(plugins, config, spec, machine, AgentInputs(id, store.cloudRuns(), credentials))
+        val hook = sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty())
+        val joined = Joined(id, hook, plugins, served, agents)
         val parts = SessionParts(provider, tools, store, approval, machine, presence)
         val session = start(spec, config, parts, extensions.stable, joined)
         val claimed = lock ?: claim(store, session.id, spec.surface)
@@ -331,6 +343,7 @@ private suspend fun start(
             advisors = joined.plugins?.advisors().orEmpty(),
             tap = joined.plugins?.tap,
             pluginProviders = joined.served?.served.orEmpty(),
+            externalAgents = joined.agents.first,
         )
     return when (val origin = spec.origin) {
         is Origin.Resume -> Session.resume(setup, origin.id)
@@ -346,9 +359,41 @@ private class Joined(
     val hook: Hook?,
     val plugins: SessionPlugins?,
     val served: PluginProviders?,
+    /** The drivers of the plugins' external and cloud agents, and why any entry was left out. */
+    val agents: Pair<List<ExternalAgent>, List<String>>,
 ) {
-    /** Why a plugin or a provider row a plugin declared was skipped. */
-    val warnings: List<String> get() = plugins?.warnings.orEmpty() + served?.warnings.orEmpty()
+    /** Why a plugin, a provider row or an external agent a plugin declared was skipped. */
+    val warnings: List<String> get() = plugins?.report?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second
+}
+
+/** The session's own parts an agent driver records against: its id, the cloud runs table, the key lookup. */
+private class AgentInputs(
+    val session: SessionId,
+    val runs: CloudRunStore,
+    val credentials: Credentials,
+)
+
+// One driver per granted plugin's external or cloud agent whose program and key are there; none where agents cannot
+// start or read the repository.
+private fun sessionAgents(
+    plugins: SessionPlugins?,
+    config: Config,
+    spec: SessionSpec,
+    machine: Machine,
+    inputs: AgentInputs,
+): Pair<List<ExternalAgent>, List<String>> {
+    val parts = machine.home.plugins?.agents ?: return emptyList<ExternalAgent>() to emptyList()
+    val environment =
+        machine.shell
+            ?.bash
+            ?.environment
+            .orEmpty()
+    val credentials = inputs.credentials
+    val host = AgentHost(spec.places, environment, parts, credentials, spec.standIns.acpAgents, machine.parser)
+    val (external, externalLeftOut) = externalDrivers(plugins?.agents?.external.orEmpty(), config, host)
+    val site = CloudSite(inputs.session, spec.places, inputs.runs, parts.git, machine.http, credentials)
+    val (cloud, cloudLeftOut) = cloudDrivers(plugins?.agents?.cloud.orEmpty(), config, site)
+    return external + cloud to externalLeftOut + cloudLeftOut
 }
 
 /**

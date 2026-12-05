@@ -41,8 +41,7 @@ public class LineTransport(
     private val pipe: Pipe,
 ) : RpcTransport {
     private val writing = Mutex()
-    private val pending = Buffer()
-    private val chunk = ByteArray(CHUNK)
+    private val lines = PipeLines(pipe)
 
     override suspend fun send(message: JsonObject) {
         val line = (message.toString() + "\n").encodeToByteArray()
@@ -52,7 +51,7 @@ public class LineTransport(
     override suspend fun receive(): JsonObject? {
         var message: JsonObject? = null
         while (message == null) {
-            val line = nextLine() ?: break
+            val line = lines.next() ?: break
             message = parseObject(line)
         }
         return message
@@ -60,8 +59,28 @@ public class LineTransport(
 
     override suspend fun close(): Unit = pipe.close()
 
+    private companion object {
+        fun parseObject(line: String): JsonObject? =
+            try {
+                line.takeIf { it.isNotBlank() }?.let { Json.parseToJsonElement(it) as? JsonObject }
+            } catch (_: SerializationException) {
+                null
+            }
+    }
+}
+
+/**
+ * The lines of what [pipe] reads, UTF-8, without their `\n`: the stdio framing of [LineTransport], and of a program
+ * that prints one JSON line per event without speaking JSON-RPC.
+ */
+public class PipeLines(
+    private val pipe: Pipe,
+) {
+    private val pending = Buffer()
+    private val chunk = ByteArray(CHUNK)
+
     /** The next complete line, or what is left once the stream ends; `null` at the end. */
-    private suspend fun nextLine(): String? {
+    public suspend fun next(): String? {
         var at = pending.indexOf(NEWLINE)
         while (at < 0) {
             val count = pipe.read(chunk)
@@ -79,12 +98,5 @@ public class LineTransport(
     private companion object {
         const val CHUNK = 16 * 1024
         const val NEWLINE = '\n'.code.toByte()
-
-        fun parseObject(line: String): JsonObject? =
-            try {
-                line.takeIf { it.isNotBlank() }?.let { Json.parseToJsonElement(it) as? JsonObject }
-            } catch (_: SerializationException) {
-                null
-            }
     }
 }
