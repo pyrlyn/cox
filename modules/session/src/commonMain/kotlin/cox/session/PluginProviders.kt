@@ -63,7 +63,9 @@ internal fun pluginProviders(
             val retries = sections[name]?.maxRetries ?: ProviderSection.DEFAULT_MAX_RETRIES
             Priced(Retried(provider, RetryPolicy(retries)), prices)
         }
-    return PluginProviders(merged, wrapped, skipped + unserved + catalog.warnings)
+    // The catalog's conflict warnings stay out: the built-in rows still carry `jev-latest`, which the archive dropped
+    // when Jev became a plugin, so every Jev session would warn that the plugin tried to change it.
+    return PluginProviders(merged, wrapped, skipped + unserved)
 }
 
 private fun pluginModels(
