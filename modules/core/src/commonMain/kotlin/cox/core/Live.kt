@@ -100,8 +100,9 @@ internal class Live(
         withContext(NonCancellable) {
             recording.withLock {
                 if (reach != Reach.STREAM) {
-                    setup.store.rolloutAppend(id, event)
+                    val seq = setup.store.rolloutAppend(id, event)
                     history.apply(event)
+                    setup.tap?.offer(seq, event)
                 }
                 if (reach != Reach.ROLLOUT) tell(event)
             }

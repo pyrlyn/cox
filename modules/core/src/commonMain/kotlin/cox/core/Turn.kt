@@ -46,7 +46,8 @@ internal class Turn(
 
                 is Routed.To -> {
                     val prompt = prompted(input, routed.route) ?: return
-                    begin(prompt, routed.route)
+                    val route = Advise(live).routeTurn(routed.route, prompt.input.text, input.confirmThink)
+                    begin(prompt, route)
                     var stop: StopReason? = null
                     while (stop == null) stop = step()
                     finish(stop)

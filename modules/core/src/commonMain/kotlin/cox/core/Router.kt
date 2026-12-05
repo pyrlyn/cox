@@ -1,5 +1,8 @@
 package cox.core
 
+import cox.models.Price
+import cox.pluginapi.Advice
+import cox.pluginapi.Answer
 import cox.protocol.Config
 import cox.protocol.Content
 import cox.protocol.Effort
@@ -173,6 +176,60 @@ public object Router {
         if (supported.isEmpty() || wanted in supported) return wanted
         return supported.filter { it <= wanted }.maxOrNull() ?: supported.min()
     }
+
+    /**
+     * The tiers the `route` point may offer for a main turn: at or below the static pick, never `think`, cheapest
+     * first. When every one is the static pick there is nothing to choose and the point is not asked.
+     */
+    public fun routeOffer(staticTier: Tier): List<Tier> = listOf(Tier.CHEAP, Tier.CODE).filter { it <= staticTier }
+
+    /**
+     * `route` [advice] applied to [staticTier]: its first choice, when that is one of [offer] and its confidence
+     * reaches [minConfidence]; anything else keeps the static pick. "Never up" is checked again here, so no caller's
+     * offer can widen it. Answers the tier and whether the advice was followed.
+     */
+    public fun applyRoute(
+        staticTier: Tier,
+        offer: List<Tier>,
+        advice: Advice,
+        minConfidence: Double,
+    ): Pair<Tier, Boolean> {
+        val confident = advice.confidence?.let { it >= minConfidence } == true
+        val choice =
+            (advice.answer as? Answer.Choice)
+                ?.order
+                ?.firstOrNull()
+                ?.let { offer.getOrNull(it.toInt()) }
+                ?.takeIf { it <= staticTier && it != Tier.THINK }
+        return if (choice != null && confident) {
+            choice to true
+        } else {
+            staticTier to false
+        }
+    }
+
+    /**
+     * Whether a user turn on [cheap] is predicted to cost at most `1 - margin` of the same turn on [code]. The code
+     * turn reads its warm [prefix] on every call; the switch writes it into the cheap tier's cache once, then reads
+     * it. A large prefix therefore makes a downgrade lose money even at half the list price, and the first turn, with
+     * no prefix yet, always passes.
+     */
+    public fun cheapPays(
+        cheap: Price,
+        code: Price,
+        prefix: Long,
+        margin: Double,
+    ): Boolean {
+        val p = prefix.toDouble()
+        val codeCost = code.cacheRead * p * TURN_CALLS + code.output * TURN_OUTPUT
+        val cheapCost = cheap.cacheWrite * p + cheap.cacheRead * p * (TURN_CALLS - 1) + cheap.output * TURN_OUTPUT
+        // A NaN margin compares false, so a broken one never offers.
+        return cheapCost <= (1 - margin.coerceIn(0.0, 1.0)) * codeCost
+    }
+
+    // Provider calls one user turn is predicted to make, and the output tokens, thinking included, it writes.
+    private const val TURN_CALLS = 5.0
+    private const val TURN_OUTPUT = 3_000.0
 
     /**
      * [messages] without thinking blocks. A signature binds its block to the model that wrote it, so replaying

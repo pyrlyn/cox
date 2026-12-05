@@ -26,6 +26,8 @@ kotlin {
             implementation(project(":provider-openai"))
             implementation(project(":tools"))
             implementation(project(":memory"))
+            // A plugin provider floors the usage it reports to cox's own estimate.
+            implementation(project(":tokens"))
             // The parse tree behind `read`'s outlines and the shell risk classifier; the session picks the parser.
             api(project(":syntax"))
             // Instruction files, skills, commands and agents; the opened session hands the surface what it read.

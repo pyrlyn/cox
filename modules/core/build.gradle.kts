@@ -13,6 +13,10 @@ kotlin {
             implementation(project(":tokens"))
             // Path rules read a pattern exactly as the file search does.
             implementation(project(":glob"))
+            // The `route` point prices a downgrade from the catalog the ledger uses.
+            implementation(project(":models"))
+            // A decision point's question carries the prompt with the rollout's redaction.
+            implementation(project(":sanitize"))
         }
         commonTest {
             // The archive's scripted sessions and the event streams it recorded for them: the exit check of K1.

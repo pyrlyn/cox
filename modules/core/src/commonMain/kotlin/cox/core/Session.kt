@@ -1,16 +1,21 @@
 package cox.core
 
+import cox.protocol.Advisor
 import cox.protocol.Archive
 import cox.protocol.Checkpointer
 import cox.protocol.Config
 import cox.protocol.CoreError
+import cox.protocol.CoreException
 import cox.protocol.Event
+import cox.protocol.EventTap
 import cox.protocol.Hook
 import cox.protocol.HookEvent
 import cox.protocol.HunkReverter
 import cox.protocol.Level
 import cox.protocol.Message
 import cox.protocol.Provider
+import cox.protocol.ProviderEvent
+import cox.protocol.Request
 import cox.protocol.Rollout
 import cox.protocol.SessionId
 import cox.protocol.SessionRow
@@ -20,12 +25,14 @@ import cox.protocol.StoreException
 import cox.protocol.Submission
 import cox.protocol.Tier
 import cox.protocol.Tool
+import cox.protocol.ToolResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -67,6 +74,15 @@ public data class SessionSetup(
      * the session must already know it: a plugin's `cox_init` runs before its tools join the session's.
      */
     public val id: SessionId? = null,
+    /** The decision-point advisors by plugin id; a point asks only the one `[plugins.decide]` names. */
+    public val advisors: Map<String, Advisor> = emptyMap(),
+    /** Offered every event once it is in the rollout: the plugins' event tap. */
+    public val tap: EventTap? = null,
+    /**
+     * The provider sections plugins serve, by section name, for a plugin's own model calls. A main turn on one of
+     * them gets it as [provider] instead.
+     */
+    public val pluginProviders: Map<String, Provider> = emptyMap(),
     /** Measures how long a thought and a tool call took. */
     public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     public val clock: Clock = Clock.System,
@@ -84,6 +100,9 @@ public class Session private constructor(
     internal val live: Live,
 ) {
     private val turns = Mutex()
+
+    /** A plugin's ways back into this session: `cox_invoke_tool`, `cox_model_call` and a decision's call-out. */
+    public val plugins: PluginCalls = PluginCalls(live) { !turns.isLocked }
 
     /** The session's id. */
     public val id: SessionId get() = live.id

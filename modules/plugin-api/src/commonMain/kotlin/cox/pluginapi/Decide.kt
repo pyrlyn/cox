@@ -1,5 +1,6 @@
 package cox.pluginapi
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -9,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.buildClassSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonElement
 
 /** A decision point. */
@@ -156,8 +158,13 @@ public data class Advice(
     val note: String? = null,
 )
 
-/** The question kinds a decision model answers. */
+/**
+ * The question kinds a decision model answers. Tagged `kind` by the type itself, not by the [AbiJson] that carries it
+ * to a guest: an answer also rides in the rollout's `advised` event, whose own `Json` tags with `type`.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
+@JsonClassDiscriminator("kind")
 public sealed interface Answer {
     /** Indices into `Question.options`, best first. */
     @Serializable
