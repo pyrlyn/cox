@@ -1,5 +1,6 @@
 package cox.session
 
+import cox.ext.KitHeaders
 import cox.provider.KitTransport
 import cox.sandbox.HostOs
 import cox.sandbox.HostProbe
@@ -17,7 +18,7 @@ public actual fun hostMachine(): Machine =
         host = WindowsHost,
         files = null,
         shell = null,
-        home = HomeParts(presence = PresenceParts(processId(), ::HostPresenceFiles)),
+        home = HomeParts(presence = PresenceParts(processId(), ::HostPresenceFiles), headers = KitHeaders),
     )
 
 private object WindowsHost : HostProbe {
