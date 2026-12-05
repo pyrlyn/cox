@@ -44,9 +44,6 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import kotlin.time.Duration.Companion.seconds
 
 /** Where one `cox run` runs: the folder of the line (after `--cwd`), the cox home, and the host it reads from. */
@@ -101,7 +98,7 @@ internal suspend fun runHeadless(
         opened.warnings.forEach { console.err("cox: warning: ${sanitize(scrub(it))}") }
         val outcome =
             try {
-                turn(opened, matches, loaded, place.host, asked)
+                turn(opened, matches, place.host, asked)
             } finally {
                 opened.close()
             }
@@ -145,7 +142,6 @@ private suspend fun open(
 private suspend fun turn(
     opened: Opened,
     matches: Matches,
-    loaded: LoadedConfig,
     host: Host,
     asked: Asked,
 ): Outcome {
@@ -156,7 +152,7 @@ private suspend fun turn(
     if (deep) session.submit(Submission.SwitchModel(Tier.THINK))
     // With any policy but `never` a driver answers asks on stdin, within `hooks.timeout_s`.
     val timeout =
-        if (opened.config.permissions.approval == ApprovalPolicy.NEVER) null else hooksTimeoutS(loaded).seconds
+        if (opened.config.permissions.approval == ApprovalPolicy.NEVER) null else opened.config.hooks.timeoutS.seconds
     val approver = Approver(timeout) { host.stdin() }
     val output = Output(asked.format, host.console)
     val outcome = drive(session, Submission.UserTurn(asked.prompt, emptyList(), confirmThink), approver, output)
@@ -183,13 +179,8 @@ private fun print(
 }
 
 private const val ARCHITECT = "architect"
-private const val HOOKS_TIMEOUT_S = 120
 
 private fun Config.never(): Config = copy(permissions = permissions.copy(approval = ApprovalPolicy.NEVER))
-
-// `hooks` is not in the protocol's config yet; the effective tree has it with its default.
-private fun hooksTimeoutS(loaded: LoadedConfig): Int =
-    ((loaded.tree["hooks"] as? JsonObject)?.get("timeout_s") as? JsonPrimitive)?.intOrNull ?: HOOKS_TIMEOUT_S
 
 /** The session `--continue` or `--resume` names; `null` starts a new one. */
 internal suspend fun resumed(
