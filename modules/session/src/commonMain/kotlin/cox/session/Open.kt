@@ -6,11 +6,15 @@ import cox.core.Session
 import cox.core.SessionSetup
 import cox.core.Stable
 import cox.core.notice
+import cox.ext.HookChain
+import cox.ext.ShellHooks
 import cox.mcp.Connections
 import cox.mcp.McpClient
 import cox.memory.memoryHome
+import cox.pluginhost.LivePlugins
 import cox.protocol.Config
 import cox.protocol.Event
+import cox.protocol.Hook
 import cox.protocol.Level
 import cox.protocol.Presence
 import cox.protocol.Provider
@@ -21,11 +25,13 @@ import cox.protocol.StoreException
 import cox.protocol.Tool
 import cox.provider.Credentials
 import cox.provider.sidecar.SidecarHost
+import cox.sandbox.Sandbox
 import cox.sandbox.backend
 import cox.store.Claim
 import cox.store.SessionLock
 import cox.store.SqliteStore
 import cox.store.claimSession
+import cox.store.plugins
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -149,6 +155,8 @@ public class Opened internal constructor(
             } finally {
                 presence?.end()
                 held.mcp.forEach { it.close() }
+                // After the session ended, so the plugins heard its `SessionEnd`, and before the store their kv uses.
+                held.plugins?.close()
                 held.lock.release()
                 store.close()
             }
@@ -180,6 +188,7 @@ public suspend fun openSession(
     val store = SqliteStore.open(places.home)
     var lock: SessionLock? = null
     var servers: Connections? = null
+    var plugins: SessionPlugins? = null
     var opened = false
     try {
         spec.resume?.let { lock = claim(store, it, spec.surface) }
@@ -188,25 +197,35 @@ public suspend fun openSession(
         val memory = memoryHome(places.home, places.cwd)
         val extensions = readExtensions(places, config, machine.home.headers)
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
-        val tools = builtinTools(machine, sources, skillTools(extensions) + servers?.tools.orEmpty())
+        // Picked ahead: a plugin's `cox_init` runs for the session before its tools join it.
+        val id = spec.resume ?: SessionId.new()
+        plugins =
+            machine.home.plugins?.let {
+                sessionPlugins(it, config, places, store.plugins(), pluginSurface(spec.surface), id)
+            }
+        val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
+        val tools = builtinTools(machine, sources, extra)
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
-        val session =
-            start(spec, config, SessionParts(provider, tools, store, approval, machine, presence), extensions.stable)
+        val joined = Joined(id, sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty()))
+        val parts = SessionParts(provider, tools, store, approval, machine, presence)
+        val session = start(spec, config, parts, extensions.stable, joined)
+        plugins?.live?.takeNotices()?.forEach { (level, text) -> session.notice(level, text) }
         val claimed = lock ?: claim(store, session.id, spec.surface)
         approval?.notice?.let { session.notice(Level.SECURITY, it) }
         // The surface keeps this line up while commands run with the sandbox off.
         if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
             session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
         }
-        val warnings = extensions.notices + servers?.notices.orEmpty()
+        val warnings = extensions.notices + servers?.notices.orEmpty() + plugins?.warnings.orEmpty()
         presence?.begin(session.id)
-        val held = Held(store, claimed, servers?.clients.orEmpty(), presence)
+        val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins?.live)
         return Opened(session, config, warnings, extensions, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
         if (!opened) {
             withContext(NonCancellable) {
                 servers?.clients?.forEach { it.close() }
+                plugins?.live?.close()
                 lock?.release()
                 store.close()
             }
@@ -220,6 +239,7 @@ internal class Held(
     val lock: SessionLock,
     val mcp: List<McpClient>,
     val presence: PresenceWriter?,
+    val plugins: LivePlugins?,
 )
 
 private class SessionParts(
@@ -244,6 +264,7 @@ private suspend fun start(
     config: Config,
     parts: SessionParts,
     stable: Stable,
+    joined: Joined,
 ): Session {
     val places = spec.places
     val files = parts.machine.files
@@ -263,12 +284,44 @@ private suspend fun start(
                         ?.invoke(places.home.toString(), it)
                 },
             stable = stable,
+            hook = joined.hook,
+            id = joined.id,
         )
     return when (val origin = spec.origin) {
         is Origin.Resume -> Session.resume(setup, origin.id)
         is Origin.Child -> Session.child(setup, origin.parent, seed(origin, parts.store))
         null -> Session.open(setup)
     }
+}
+
+// What the session takes from the parts built before it: its id, and its hooks as one chain.
+private class Joined(
+    val id: SessionId,
+    val hook: Hook?,
+)
+
+/**
+ * The session's hooks: the user's `[[hooks.<Event>]]` and Claude Code's `settings.json` hooks first, run as shell
+ * commands under the session's own sandbox policy, then each plugin's in id order. `null` when there are none.
+ */
+private fun sessionHook(
+    config: Config,
+    machine: Machine,
+    cwd: String,
+    plugins: List<Pair<String, Hook>>,
+): Hook? {
+    val shell = machine.shell
+    val pipes = shell?.pipes
+    val commands =
+        if (shell == null || pipes == null || !config.hooks.enabled || config.hooks.events.isEmpty()) {
+            null
+        } else {
+            val sandbox = Sandbox(machine.host, shell.paths)
+            val roots = config.core.workspaceRoots
+            val process = SandboxedHookProcess(sandbox, config.sandbox.policy(), roots, cwd, shell.bash.environment, pipes)
+            ShellHooks(config.hooks, process)
+        }
+    return if (commands == null && plugins.isEmpty()) null else HookChain(commands, plugins)
 }
 
 // The parent's rollout is only read: the child's own file holds everything it starts from.

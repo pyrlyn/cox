@@ -1,6 +1,8 @@
 // Session assembly as a library: the provider a config names, the built-in tools over this machine's files, shell
 // and sandbox, the store, checkpoints and memory, put together into one `cox.core.Session`. Every surface that opens
 // a session (`cox run`, then ACP and the app server) goes through here, so they all get the same session.
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+
 plugins {
     id("cox.module")
 }
@@ -28,6 +30,8 @@ kotlin {
             api(project(":syntax"))
             // Instruction files, skills, commands and agents; the opened session hands the surface what it read.
             api(project(":ext"))
+            // Granted plugins add hooks and tools to the session; the machine carries the plugin parts, so it is API.
+            api(project(":plugin-host"))
         }
         nativeMain.dependencies {
             // The presence records are replaced whole through the kit, as every other file cox rewrites.
@@ -44,3 +48,10 @@ kotlin {
     }
 }
 
+// The plugin tests run the committed fixture plugins in a real session; their binaries are read from the repository,
+// so a change to them must rerun the tests.
+val pluginFixtures = rootProject.layout.projectDirectory.dir("fixtures/plugins")
+tasks.withType<KotlinNativeTest>().configureEach {
+    inputs.dir(pluginFixtures).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("COX_PLUGIN_FIXTURES", pluginFixtures.asFile.absolutePath)
+}

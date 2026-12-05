@@ -24,5 +24,6 @@ public actual fun hostMachine(): Machine =
                 checkpoints = { home, files -> GitCheckpointer(home, files) },
                 presence = PresenceParts(processId(), ::HostPresenceFiles),
                 headers = KitHeaders,
+                plugins = hostPlugins(),
             ),
     )
