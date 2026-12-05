@@ -18,6 +18,12 @@ cue = "0.18.0" # the CI workflows are generated from ci/*.cue
 actionlint = "1.7.12" # lints the generated workflows in `mise run ci:check`
 python = "3.15.2" # scripts/ (standard library only)
 uv = "0.13.9" # runs the Python scripts and their tests
+# The archive's plugin toolchains, at the versions it built them with; only `mise run fixtures:plugins` uses them,
+# to rebuild fixtures/plugins. Checking the committed binaries needs none of them.
+rust = { version = "1.99.0", targets = "wasm32-unknown-unknown", profile = "minimal" } # the Rust plugins and their SDK
+go = "1.27.2" # the GOROOT TinyGo builds against; 0.43.0 takes Go 1.25 to 1.27
+tinygo = "0.43.0" # the Go plugin (`-target wasip1 -buildmode=c-shared`)
+wasm-tools = "1.263.0" # turns the archive's WAT fixture into a binary: kwa reads no text format (pyrlyn/kwa#17)
 
 [settings]
 # `mise run` must not auto-install tools from the global config before a task.
@@ -49,8 +55,18 @@ run = "uv run --no-project scripts/archive_fixtures.py --archive"
 dir = "{{config_root}}"
 
 [tasks."fixtures:check"]
-description = "Fail when a fixtures/scenarios/*.json differs from its .toml"
-run = "uv run --no-project scripts/archive_fixtures.py --check"
+description = "Fail when a fixtures/scenarios/*.json differs from its .toml, or a plugin binary from its checksum"
+run = ["uv run --no-project scripts/archive_fixtures.py --check", "uv run --no-project scripts/plugin_fixtures.py check"]
+dir = "{{config_root}}"
+
+[tasks."fixtures:plugins"]
+description = "Rebuild fixtures/plugins from the archive's plugin sources: mise run fixtures:plugins -- <archive checkout>"
+run = "uv run --no-project scripts/plugin_fixtures.py build --archive"
+dir = "{{config_root}}"
+
+[tasks."bench:plugins"]
+description = "Time decode, validate, instantiate, cox_init and calls of every plugin fixture on kwa (host target, release build)"
+run = "./gradlew :plugin-host:benchPlugins --console=plain"
 dir = "{{config_root}}"
 
 [tasks."models:gen"]

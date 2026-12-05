@@ -16,6 +16,10 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
 | Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
 | uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |
+| Rust 1.99.0 with `wasm32-unknown-unknown` | mise (rustup, minimal profile) | `mise run fixtures:plugins` builds the archive's Rust plugins with it; checking the committed binaries does not need it | https://github.com/rust-lang/rust |
+| Go 1.27.2 | mise | The GOROOT TinyGo builds the Go plugin against | https://github.com/golang/go |
+| TinyGo 0.43.0 | mise | `mise run fixtures:plugins` builds the archive's Go plugin with it (`-target wasip1 -buildmode=c-shared`) | https://github.com/tinygo-org/tinygo |
+| wasm-tools 1.263.0 | mise | Turns the archive's WAT plugin fixture into a binary and drops the Rust plugins' name sections in `scripts/plugin_fixtures.py` | https://github.com/bytecodealliance/wasm-tools |
 | git | System package (any recent version) | `scripts/shared_builds.py` checks the pinned pyrlyn builds out with it; at run time, checkpoints snapshot the workspace with it (without git a session runs with checkpoints off) | https://github.com/git/git |
 
 ## Packages
@@ -62,6 +66,7 @@ listed there (`docs/design/dependencies.md`, section 5). The commit is the versi
 | `pyrlyn.kit:toml`, `pyrlyn.kit:toml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:config` reads the config files as JSON trees with `toml` and edits them with `toml-aot`, which keeps comments for `cox config set`; `:tui` reads `keybindings.toml` with `toml`; `:plugin-api` reads `plugin.toml` with `toml`; `:render` reads and edits theme files the same way; native targets only |
 | `pyrlyn.kit:yaml-aot` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | `:ext` reads the YAML front matter of skills, slash commands and agent definitions as JSON trees; native targets only |
 | `pyrlyn.kit:cli` (same pin) | local | https://github.com/pyrlyn/packages/tree/main/pyrlyn-kit | The `cox` command line with clap 4.6 parser, help and errors; native targets only |
+| `pyrlyn.kwa:runtime` (`pyrlyn/kwa` 0e1977c, `main`) | local | https://github.com/pyrlyn/kwa | The WebAssembly engine of `:plugin-host`: decode, validate, the interpreter, host functions and WASI preview 1; macOS and Linux only |
 | `io.github.pyrlyn:tessera-widgets` (`pyrlyn/tessera` 20122b2, branch `cox-k6`) | local | https://github.com/pyrlyn/tessera | The terminal UI of `:tui`: the inline screen, input with the kitty keyboard protocol, and the headless terminal its tests read; macOS and Linux only |
 
 ### C sources fetched at build time
