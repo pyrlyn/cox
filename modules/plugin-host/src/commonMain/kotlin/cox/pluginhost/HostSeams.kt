@@ -1,6 +1,8 @@
 package cox.pluginhost
 
 import cox.protocol.CoreError
+import cox.protocol.KV_PLUGIN_LIMIT
+import cox.protocol.KV_VALUE_LIMIT
 import cox.protocol.ProviderEvent
 import cox.protocol.Request
 import cox.protocol.Tier
@@ -42,12 +44,13 @@ public interface PluginKv {
         key: String,
     )
 
+    // The store's own limits, so the reply the host words and the quota the store enforces cannot drift apart.
     public companion object {
         /** The most bytes one value may hold. */
-        public const val VALUE_LIMIT: Int = 64 * 1024
+        public const val VALUE_LIMIT: Int = KV_VALUE_LIMIT
 
         /** The most bytes one plugin's values may hold together. */
-        public const val PLUGIN_LIMIT: Int = 1024 * 1024
+        public const val PLUGIN_LIMIT: Int = KV_PLUGIN_LIMIT
     }
 }
 
