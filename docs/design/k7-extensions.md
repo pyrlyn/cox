@@ -67,8 +67,7 @@ packages, whose dispatch is K8's.
   fixtures has one.
 - The doctor lists a plugin's own `[[models]]` ids; the archive listed the catalog rows sourced from it, which
   differ only when a row loses a conflict.
-- `linked_span_with_osc8` stays deferred in the screen ledger: Ivan decides whether OSC 8 around the run counts as
-  corrected.
+- `linked_span_with_osc8` is corrected in the screen ledger (`OSC8_AT_FLUSH`), as Ivan decided on 2026-12-05.
 - Windows waits for kwa's `mingwX64` ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)); the Kotlin example for
   [kwa#13](https://github.com/pyrlyn/kwa/issues/13) and [kwa#14](https://github.com/pyrlyn/kwa/issues/14).
 
@@ -866,7 +865,7 @@ assembly, at `1e4aa23`.
 
 - The archive wrote the OSC 8 escape into a link's first cell, so `linked_span_with_osc8` shows it there with that cell
   underlined. tessera writes OSC 8 around the run when it flushes. `PluginWidgetsTest` checks the run and its target
-  instead, and the snapshot stays deferred until Ivan decides whether it counts as corrected.
+  instead. Ivan decided on 2026-12-05 that this counts as corrected (`OSC8_AT_FLUSH`).
 
 ### Left for later slices
 
@@ -927,7 +926,6 @@ Both came in the fourth part, below.
 - End to end, the `surfaces` fixture covers the status segment, `/glance:glance` and the leader key. No fixture
   declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
   `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
-- `linked_span_with_osc8` stays deferred for Ivan's decision.
 
 ## Jev, the first real plugin again (K7j)
 

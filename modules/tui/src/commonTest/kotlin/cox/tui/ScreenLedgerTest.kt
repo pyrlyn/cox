@@ -33,7 +33,7 @@ class ScreenLedgerTest {
             ScreenLedger.deferred.values
                 .groupingBy { it.milestone }
                 .eachCount()
-        assertEquals(mapOf("K7" to 1, "K8" to 9, "K10" to 1), byMilestone)
+        assertEquals(mapOf("K8" to 9, "K10" to 1), byMilestone)
         assertEquals(107, fixtures.size)
     }
 
@@ -41,10 +41,15 @@ class ScreenLedgerTest {
     @Test
     fun theExitCheckPlacesEveryScreen() {
         assertEquals(58, ScreenLedger.drawn.size)
-        assertEquals(38, ScreenLedger.corrected.size)
-        assertEquals(11, ScreenLedger.deferred.size)
+        assertEquals(39, ScreenLedger.corrected.size)
+        assertEquals(10, ScreenLedger.deferred.size)
         assertEquals(fixtures.size, placements().size)
-        assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
+        val reasons = setOf(ScreenLedger.BYTES_NOT_CELLS, ScreenLedger.OSC8_AT_FLUSH)
+        assertTrue(ScreenLedger.corrected.values.all { it.reason in reasons })
+        assertEquals(
+            ScreenLedger.OSC8_AT_FLUSH,
+            ScreenLedger.corrected.getValue("unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap").reason,
+        )
     }
 
     @Test

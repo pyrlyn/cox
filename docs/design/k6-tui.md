@@ -609,16 +609,18 @@ leave the plain-text frames as they were.
 |---|---|
 | Drawn, same text | 58 |
 | Corrected (`BYTES_NOT_CELLS`, only the status row differs) | 38 |
-| Deferred | 11 |
+| Corrected (`OSC8_AT_FLUSH`, OSC 8 around the run instead of inside a cell) | 1 |
+| Deferred | 10 |
 | Total | 107 |
 
 Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and 3, K6p 4 and 3. K7d draws five of
 the K7 snapshots, the plugin widget renderer's ([k7-extensions.md](k7-extensions.md)); its third part draws ten more
-and corrects one (the plugin UI contributions and plugin management).
+and corrects one (the plugin UI contributions and plugin management). `linked_span_with_osc8` is corrected too:
+tessera writes OSC 8 around the run when it flushes, not inside the first cell as the archive did, and Ivan decided
+on 2026-12-05 that this counts as corrected (`OSC8_AT_FLUSH`).
 
 | Deferred to | Snapshots | Reason |
 |---|---|---|
-| K7 | 1 | OSC 8 inside a cell, waiting for Ivan's call |
 | K8 | 9 | subagents (5), architect and editor modes (2), `/refine` (1), worktrees (1) |
 | K10 | 1 | voice |
 
