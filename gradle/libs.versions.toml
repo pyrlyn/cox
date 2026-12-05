@@ -48,3 +48,5 @@ pyrlyn-kit-toml-aot = { module = "pyrlyn.kit:toml-aot" }
 pyrlyn-kit-yaml-aot = { module = "pyrlyn.kit:yaml-aot" }
 # tessera, the terminal UI library, built from the same pins file; macOS and Linux only until it gains mingwX64.
 tessera-widgets = { module = "io.github.pyrlyn:tessera-widgets" }
+# kwa, the WebAssembly engine of `:plugin-host`, built from the same pins file; macOS and Linux only until it gains mingwX64.
+kwa-runtime = { module = "pyrlyn.kwa:runtime" }

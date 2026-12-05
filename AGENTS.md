@@ -28,6 +28,8 @@ mise exec -- ./gradlew :core:jvmTest          # one module's common tests, no na
 mise exec -- ./gradlew :core:macosArm64Test   # one module's tests as native code on the host
 mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
 mise run fixtures:gen             # after editing fixtures/scenarios/*.toml: rewrite the JSON twins
+mise run fixtures:plugins -- <archive checkout>   # rebuild fixtures/plugins from the archive's plugin sources
+mise run bench:plugins            # the plugin start and call times on kwa (release build, host target)
 mise run models:gen -- --models-dev <api.json>   # refresh data/models/ from a models.dev dump
 mise exec -- ktlint --format "modules/*/src/**/*.kt" "modules/*/*.kts"   # fix formatting
 ```
@@ -43,7 +45,7 @@ complexity, return and parameter counts), so keep functions small.
 | `build-logic/` | Convention plugins (`cox.module`, `cox.root`) and the tasks behind `check` |
 | `ci/` | The CI workflows in CUE. `.github/workflows/` is generated; never edit it |
 | `config/detekt.yml` | detekt rules that differ from the defaults |
-| `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`; never edited by hand. A module embeds a directory of it into its tests with `embedFixtures` |
+| `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`, and the archive's plugins built by `scripts/plugin_fixtures.py` into `fixtures/plugins`; never edited by hand. A module embeds a directory of it into its tests with `embedFixtures` |
 | `data/models/` | The model and price rows `:models` embeds; written only by `scripts/models_data.py`, never by hand |
 | `scripts/` | Python scripts (standard library only) with their tests |
 | `docs/` | Plan, tasks, archive analysis and design docs |
