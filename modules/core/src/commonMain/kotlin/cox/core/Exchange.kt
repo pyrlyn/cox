@@ -57,7 +57,7 @@ internal class Exchange(
         // to the model that wrote it. Only this request leaves them out; the history keeps them.
         val sent =
             if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
-        val around = Surroundings(setup.cwd, date = "", mode = live.mode())
+        val around = Surroundings(setup.cwd, date = "", mode = live.mode(), hookContext = live.dial { startupContext })
         return Context.assemble(sent, route, setup.tools.map { it.spec }, around, setup.stable)
     }
 

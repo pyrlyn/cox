@@ -148,7 +148,8 @@ public class History {
     private fun close(item: ItemId) {
         when (val kind = open.remove(item)) {
             is ItemKind.UserMessage -> {
-                log += Message(Role.USER, Context.attachedContent(kind.text, kind.attachments))
+                val hooked = kind.context?.let { listOf(Content.Text(it)) }.orEmpty()
+                log += Message(Role.USER, Context.attachedContent(kind.text, kind.attachments) + hooked)
             }
 
             is ItemKind.Summary -> {

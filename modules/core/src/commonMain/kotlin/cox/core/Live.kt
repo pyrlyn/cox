@@ -43,6 +43,12 @@ internal class Dials {
 
     // The turn a redo last went back to, so a second redo does not undo the first.
     var redone: Int? = null
+
+    // Why the session's first turn is its start, for the `SessionStart` hook: taken by that turn, then null.
+    var startup: String? = null
+
+    // What a `SessionStart` hook added; every request of the session carries it in the volatile block.
+    var startupContext = ""
 }
 
 /** Where an event goes. */

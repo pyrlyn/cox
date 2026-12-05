@@ -1,5 +1,6 @@
 package cox.protocol
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 @Serializable
 public sealed interface ItemKind {
     /** The user's turn text plus any attachments. */
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     @SerialName("user_message")
     public data class UserMessage(
@@ -26,6 +28,11 @@ public sealed interface ItemKind {
         public val text: String,
         /** Attached files and images, if any. */
         public val attachments: List<Attachment>,
+        /**
+         * What a `UserPromptSubmit` hook added for the model: sent after the text, never shown as the user's words.
+         * Left out of the rollout when there is none.
+         */
+        @EncodeDefault(EncodeDefault.Mode.NEVER) public val context: String? = null,
     ) : ItemKind
 
     /** The assistant's visible reply text. */

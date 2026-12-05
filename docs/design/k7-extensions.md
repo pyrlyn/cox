@@ -18,7 +18,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
-| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | this pull request (the hook seam, hooks, tools and loading); the provider, event tap, advisor and UI render follow in a second |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | |
@@ -523,9 +523,8 @@ archive commit 1e4aa23.
 
 ### Left for later slices
 
-- K7x: `EffectiveGrants` into K7h's `GrantedLines`, and the store's `PluginStore` kv behind K7h's `PluginKv` (the
-  same names and quotas; the store's calls suspend, `PluginKv`'s block on the plugin's worker).
-- K7d: loading discovered and granted plugins into a session, with the mounts `computeMounts` gives.
+- `EffectiveGrants` into K7h's `GrantedLines`, the store's kv behind `PluginKv`, and loading discovered, granted
+  plugins into a session with the mounts `computeMounts` gives: done in K7d (below).
 - K7u: install and update from git or a URL.
 - Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
 
@@ -580,10 +579,7 @@ archive commit 1e4aa23.
 
 ### Left for later slices
 
-- Firing hooks. The core has no hook seam yet. The fire points (`UserPromptSubmit`, `PreToolUse` before the
-  permission engine, `PostToolUse` and its failure, `Stop`, `SessionStart`, `SessionEnd`, compaction and subagents)
-  and a `HookProcess` that runs the line through the session's sandbox on pipes, as the status line command runs,
-  come together with a `SessionSetup.hook`. Until then hooks are read and checked but not run.
+- Firing hooks: done in K7d (below), except at compaction and in subagents, which wait for those features.
 - `harness.rs` (the memory index rebuild for an outside harness): it serves memory, which is `:memory`'s, and has no
   caller until a harness surface exists.
 - Running a file command. The archive never expanded one at runtime either; `Commands.expand` is ported and
@@ -593,6 +589,78 @@ archive commit 1e4aa23.
 - Path rules need the core to report the files a request touches, and output styles need `/output-style`; both
   are ported with tests and not wired.
 - Plugin skills and agents (`Skills.merge`, `Agents.merge`) join once the plugin host loads plugins (K7g).
+
+## The adapters (K7d)
+
+K7d ports the session's ends of the plugin host and fires the session's hooks: `hooks.rs`, `tool.rs` and `live.rs` of
+the archive's `cox-plugin`, the plugin half of `cox-session`'s assembly (`plugins.rs`) and the trigger points of
+`cox-core`'s `hooks.rs` and `turn.rs`, at archive commit 1e4aa23. It comes in two pull requests: this first one is
+the hook seam, the user's hook commands, plugin hooks and tools and the loading; the second adds the provider, the
+event tap, the advisor and the UI render.
+
+### Ported
+
+- The core's hook seam (`HookSite`, `SessionSetup.hook`). The session asks one `Hook` at each trigger point:
+  `SessionStart` on the first turn (`source` is `startup` or `resume`, and its `additional_context` joins the volatile
+  system block), `UserPromptSubmit` before the prompt joins the history (a block refuses the turn with "prompt blocked
+  by hook: …", a rewrite replaces the text, and its context follows the prompt to the model), `PreToolUse` before the
+  permission engine (a block is the result "blocked by hook: …", a rewrite is rated again), `PostToolUse` and
+  `PostToolUseFailure` with `tool_response {text, is_error}`, `Stop` after a turn that ended by itself, and
+  `SessionEnd` when the session ends. Every payload carries `session_id`, `cwd` and `hook_event_name`. A hook that
+  fails is a warning "hook X skipped: …" while `hooks.fail_open` is on, and blocks otherwise.
+- The user's hook commands. `openSession` builds `HookChain(ShellHooks(config.hooks, process), plugin hooks)`, where
+  `SandboxedHookProcess` runs each line as `/bin/sh -c` under the session's own sandbox policy, the confinement
+  `bash` gets, on pipes (`PipedRunner`, `KitPipedRunner`, which the status line now shares), with only the child
+  allowlist of the environment.
+- `PluginHooks`: a plugin's `cox_hook` export behind the protocol's `Hook`, hearing only its `hooks:<Event>` grant
+  lines, with `HookCall.event` in the protocol's form and the outcome read as the protocol's `HookOutcome`. Every
+  failure is `Failed("plugin <id>: …")`. The deadline is `hooks.timeout_s`, cut to the plugin's call budget.
+- `WasmTool`: each granted tool a plugin declares in `cox_init` becomes `wasm__<id>__<tool>`, always deferred and
+  exclusive, `write` unless the plugin says otherwise, its input schema `{"type":"object"}` by default, its subject
+  the qualified name. A tool not granted, declared twice or not valid is dropped with the archive's warning. The
+  specs are frozen for the session and sorted by plugin id, then tool. A call binds the plugin's `ToolSlot`, so
+  `cox_output` lines stream to the call and `cox_cancelled` sees a cancel; one lock per plugin keeps a queued call
+  from binding over a running one. A removed plugin's tool is denied "plugin removed"; a timeout is the tool timeout.
+- `LivePlugins`: load under the grant, then `cox_init` once with the session's id, before the session is built, so
+  the tools are in the first request. On a surface that cannot show them, keys, UI and desktop contributions are
+  dropped with one notice; on the desktop, what is not granted. A plugin whose `cox_init` fails is dropped with a
+  warning.
+- The assembly (`PluginAssembly`, `PluginParts`): discovery, the grant check with the archive's warnings ("plugin X
+  is disabled; run `cox plugin enable X`", "… needs approval; run …", "plugin X skipped: …", "plugin X failed to
+  load: …"), `EffectiveGrants.granted` wrapped as `GrantedLines`, the store's kv behind `PluginKv` (`StoreKv`, which
+  blocks on the plugin's worker), the WASI mounts, and `refuse_provider_hosts` (`providerHostInNet`): a plugin whose
+  `net` covers a provider host is not loaded. macOS and Linux get `hostPlugins()`; Windows and the JVM have no
+  `PluginParts`, so nothing loads there and `cox plugin` still says plugins are not available.
+- `cox_http` goes out through `KitTransport.withoutRedirects()`, which hands a redirect back as the reply.
+
+### Differences from the archive
+
+- A `PreToolUse` hook's `additionalContext` alone replaced the tool's whole input in the archive; here it leaves the
+  input alone.
+- The context a `UserPromptSubmit` hook adds is kept on the user message (`UserMessage.context`), so a resumed session
+  sends the model the same request; the archive held it for the one request only.
+- The user's hook commands always run under the session's sandbox; on a host that cannot wrap a command line (no
+  backend, or Landlock) the hook fails and the session fails open on it, as for the status line and stdio MCP servers.
+- `hooks.enabled = false` turns off the user's hook commands only; granted plugin hooks still run.
+- `prompt` hooks are not judged: the core has no side call to a model yet, so they continue.
+- An `http` hook still fails open: there is no web client that blocks private addresses yet.
+- A session's id is picked by the assembly before the session is built (`SessionSetup.id`), where the archive drew it
+  before building as well but outside the session type.
+- The kit's Ktor client always follows redirects, so `NoRedirectHttp` in `:provider` is cox's own client over the same
+  Ktor 3.6.0 and the engine the kit links in. A kit option would remove it.
+- No `[plugins.<id>]` config table exists yet, so `cox_init` gets an empty table.
+- The grant verdict is read twice for a granted plugin (once for the lines, once for the warning); the archive read it
+  once. It is one store row.
+
+### Left for later slices
+
+- The second K7d pull request: the plugin provider (`[[provider]]` with `api = "abi"`), the event tap that feeds
+  `SessionContext.fold` and drains plugin notices after each event, the advisor (`[plugins.decide]`), `cox_invoke_tool`
+  and `cox_model_call` through the session, and the UI render (status, panels, overlays, renderers, keys and
+  commands) in the terminal with the 20 ms render deadline as gas. Until then a notice a plugin queues outside
+  `cox_init` waits, and `cox_invoke_tool` and `cox_model_call` answer "not available in this cox".
+- Plugin `[[mcp]]` servers, `[[models]]`, `[[skills]]` and `[[agents]]`; external and cloud agents (K7e).
+- Hooks at compaction and in subagents, which wait for those features.
 
 ## Modules
 

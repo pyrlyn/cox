@@ -46,6 +46,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | `org.jetbrains.kotlin.plugin.serialization` (version follows the Kotlin plugin) | local | https://github.com/Kotlin/kotlinx.serialization | Generates the serializers of `@Serializable` types |
 | `ai.koog:prompt-executor-anthropic-client`, `ai.koog:prompt-executor-openai-client`, `ai.koog:http-client-ktor` 1.4.0 | local | https://github.com/JetBrains/koog | The provider sidecar's engine: requests, calls and stream parsing (`:provider-sidecar-jvm` only) |
 | `io.ktor:ktor-client-java` 3.3.3 | local | https://github.com/ktorio/ktor | The HTTP engine under Koog in the sidecar, at Koog's Ktor version |
+| `io.ktor:ktor-client-core` 3.6.0 | local | https://github.com/ktorio/ktor | `cox_http`'s client that never follows a redirect (`NoRedirectHttp` in `:provider`, native targets); the same Ktor the kit's `http-ktor` brings, on the engine it links in |
 | `io.github.oshai:kotlin-logging-jvm` 8.0.01 (compile only) | local | https://github.com/oshai/kotlin-logging | Named in Koog's HTTP client factory; Koog brings it at run time |
 | `org.jetbrains.kotlin.jvm` (version follows Kotlin), Gradle `application` | local | https://github.com/JetBrains/kotlin | The `cox.jvm-app` convention: the sidecar's JVM build and its runnable jar |
 | `kotlin-dsl` (bundled with Gradle) | local | https://github.com/gradle/gradle | Compiles the convention plugins in `build-logic/` |

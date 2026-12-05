@@ -15,6 +15,8 @@ public class ShellParts(
     public val runner: CommandRunner,
     public val paths: PathProbe,
     public val bash: BashHost,
+    /** Runs the user's hook commands on pipes; `null` runs none. */
+    public val pipes: PipedRunner? = null,
 )
 
 /**
@@ -48,4 +50,6 @@ public class HomeParts(
      * or instruction files at all, so a test machine never sees the user's real homes.
      */
     public val headers: HeaderReader? = null,
+    /** How plugins under the cox home and the project are found and run; `null` loads none. */
+    public val plugins: PluginParts? = null,
 )

@@ -4,6 +4,7 @@ import cox.protocol.ProviderError
 import cox.protocol.ProviderException
 import kotlinx.coroutines.runBlocking
 import loopback.LoopbackServer
+import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.test.Test
@@ -127,6 +128,27 @@ class KitTransportOverHttpTest {
                     assertEquals(ProviderError.Network, error.error)
                 }
             }
+        }
+
+    // `cox_http` checks a plugin's URL against its allow-list once: a redirect followed under it would reach a host
+    // nobody checked.
+    @Test
+    fun theTransportWithoutRedirectsHandsBackTheRedirectItself() =
+        runBlocking {
+            val requests = AtomicInt(0)
+            LoopbackServer {
+                if (requests.fetchAndAdd(1) == 0) {
+                    response("302 Found", "", "Location: /elsewhere")
+                } else {
+                    response("200 OK", "followed")
+                }
+            }.use { server ->
+                KitTransport.withoutRedirects().use { transport ->
+                    val reply = transport.exchange(call("${server.url}/start")) { it.status to it.headers["location"] }
+                    assertEquals(302 to "/elsewhere", reply)
+                }
+            }
+            assertEquals(1, requests.load())
         }
 
     private companion object {
