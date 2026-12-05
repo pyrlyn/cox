@@ -11,6 +11,7 @@ import cox.pluginhost.InstanceSetup
 import cox.pluginhost.KwaEngine
 import cox.pluginhost.PluginLimits
 import cox.pluginhost.ToolInvoker
+import cox.pluginhost.WasiMounts
 import cox.protocol.ToolResult
 import kotlinx.serialization.json.JsonElement
 import kotlin.time.measureTime
@@ -77,7 +78,14 @@ internal class LargeResultModule(
     private val instance =
         engine.instantiate(
             engine.compile(BYTES),
-            InstanceSetup("bench", limits.memoryBytes, CallBudget.gas(limits.callCap), false, functions, null),
+            InstanceSetup(
+                "bench",
+                limits.memoryBytes,
+                CallBudget.gas(limits.callCap),
+                WasiMounts(false),
+                functions,
+                null,
+            ),
         )
 
     /** One `cox_command` that invokes the tool and reads its reply; answers the last 8 bytes the guest read. */
