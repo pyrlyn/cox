@@ -556,7 +556,8 @@ grant question. Nothing in a fetched tree runs before its grant.
   no stdin, an output cap, a deadline that kills the tree; `git` runs with `GIT_TERMINAL_PROMPT=0`, `GIT_CEILING_DIRECTORIES`
   at `.staging`, `core.fsmonitor=false`, and the user's `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` removed).
   `ArchiveDownloader` is the archive's bytes: the command line's is `TransportArchives` over `:provider`'s
-  `HttpTransport` (the kit's HTTP client), a test's is a map. `Devices.fetch` carries both, so no test reaches the
+  `KitTransport.withoutRedirects()`, which follows up to ten redirects itself, each only to https (K7x, as the
+  archive's `https_redirects`), a test's is a map. `Devices.fetch` carries both, so no test reaches the
   network.
 - The record (`recordOf`, `sourceFromRecord`): the grant's source is `{kind: "url", url, sha256}` or `{kind: "git", url,
   rev, commit, path}`, the archive's JSON. `update` reads it back through the same checks as a new install, so a row that
@@ -574,9 +575,6 @@ grant question. Nothing in a fetched tree runs before its grant.
   no `tar` would write) and with the real `tar -czf`.
 - A download is capped at 64 MiB (`MAX_ARCHIVE_BYTES`), by its declared length and by what arrives; the archive had no
   cap. It is far past a manifest and a module and keeps a hostile server from filling memory before the hash is checked.
-- The kit's HTTP client follows redirects itself, so a redirect that steps down from https cannot be refused as the
-  archive's custom policy did. The pinned SHA-256 still decides what is installed; what a downgrade could leak is the
-  request, which names only `cox/<version>`.
 - `git` and `tar` run through the kit's bounded run (deadlines of 5 and 2 minutes, an 8 MiB output cap), not a bare
   `Command`; a missing program or a deadline is a refusal worded for the user.
 - `git` removes `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` from its environment, as `:tools`'s checkpoints do; the
@@ -585,7 +583,7 @@ grant question. Nothing in a fetched tree runs before its grant.
 
 ### Left for later slices
 
-- A size limit on what `tar` writes, and a redirect policy, need the kit's client and process runner to offer them.
+- A size limit on what `tar` writes needs the kit's process runner to offer it.
 - `cox plugin new` and publishing the plugin API and SDKs (P53's remaining cards) are not part of K7.
 
 ## Claude Code compatibility (K7c)

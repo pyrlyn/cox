@@ -18,8 +18,8 @@ kotlin {
         nativeMain.dependencies {
             // `api`: KitTransport takes the kit's client and factory.
             api(libs.pyrlyn.kit.http.ktor)
-            // `cox_http`'s client, which must not follow redirects; the kit's always does. The engine is the one
-            // the kit links in.
+            // The client for `cox_http` and plugin downloads, which must not follow redirects; the kit's always
+            // does. The engine is the one the kit links in. Its URL builder resolves a redirect's `Location`.
             implementation(libs.ktor.client.core)
         }
         nativeTest.dependencies {

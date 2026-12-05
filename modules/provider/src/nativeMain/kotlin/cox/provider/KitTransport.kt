@@ -97,7 +97,10 @@ public class KitTransport(
         public fun platform(factory: HttpClientFactory = KtorHttp.FACTORY): KitTransport =
             KitTransport(factory.create(SETTINGS))
 
-        /** The transport for `cox_http`, which must not follow redirects. */
+        /**
+         * The transport that hands a redirect back as the reply: `cox_http` checks a plugin's URL once, and a plugin
+         * download refuses a hop away from https (`redirectTarget`), so neither may be followed unseen.
+         */
         public fun withoutRedirects(): KitTransport = KitTransport(NoRedirectHttp(SETTINGS))
 
         /** A connection that could not be made or broke is [ProviderError.Network]; a stalled one is a timeout. */
