@@ -31,6 +31,10 @@ object ScreenLedger {
     private const val PLUGINS = "WASM plugins"
     private const val SUBAGENTS = "subagents"
 
+    // ratatui let the archive write the escape into the link's first cell; tessera writes OSC 8 around the run when
+    // it flushes, so the cells never hold it. `PluginWidgetsTest` checks the run and its target instead.
+    private const val OSC8_IN_A_CELL = "the archive kept OSC 8 inside a cell; waits for Ivan's call on Corrected"
+
     private fun k7(vararg paths: String) = paths.map { it to LedgerEntry.Deferred("K7", PLUGINS) }
 
     private fun k8(
@@ -136,6 +140,14 @@ object ScreenLedger {
                     "it/it__frames__composer_slash_palette.snap",
                     "unit/cox_tui__picker__tests__picker_sessions_snapshot_nests_children.snap",
                     "unit/cox_tui__picker__tests__picker_themes_snapshot.snap",
+                ) +
+                drawn(
+                    "PluginWidgetsTest",
+                    "unit/cox_tui__plugin_ui__tests__every_widget_kind_dark.snap",
+                    "unit/cox_tui__plugin_ui__tests__every_widget_kind_light.snap",
+                    "unit/cox_tui__plugin_ui__tests__every_widget_kind_no_color.snap",
+                    "unit/cox_tui__plugin_ui__tests__linked_span_without_osc8.snap",
+                    "unit/cox_tui__plugin_ui__tests__image_alt.snap",
                 )
         ).toMap()
 
@@ -212,17 +224,15 @@ object ScreenLedger {
                 "unit/cox_tui__modal__tests__project_plugin_grant_shows_its_repository.snap",
                 "unit/cox_tui__modal__tests__plugin_remove_confirm_snapshot.snap",
                 "unit/cox_tui__picker__tests__picker_plugin_lang_snapshot.snap",
-                "unit/cox_tui__plugin_ui__tests__every_widget_kind_dark.snap",
-                "unit/cox_tui__plugin_ui__tests__every_widget_kind_light.snap",
-                "unit/cox_tui__plugin_ui__tests__every_widget_kind_no_color.snap",
-                "unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap",
-                "unit/cox_tui__plugin_ui__tests__linked_span_without_osc8.snap",
-                "unit/cox_tui__plugin_ui__tests__image_alt.snap",
                 "unit/cox_tui__status__tests__plugin_segments_wide.snap",
                 "unit/cox_tui__status__tests__plugin_segments_drop_first_when_narrow.snap",
                 "unit/cox_tui__view__tests__plugin_panel_open_and_closed.snap",
                 "unit/cox_tui__view__tests__plugin_overlay_snapshot.snap",
             ) +
+                listOf(
+                    "unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap" to
+                        LedgerEntry.Deferred("K7", OSC8_IN_A_CELL),
+                ) +
                 k8(
                     "architect and editor modes",
                     "unit/cox_tui__commands__tests__mode_command_is_listed_in_help.snap",

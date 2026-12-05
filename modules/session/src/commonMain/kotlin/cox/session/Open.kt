@@ -73,6 +73,9 @@ public class SessionSpec(
 
     public companion object {
         public const val HEADLESS: String = "headless"
+
+        /** The terminal UI, the line-by-line `--plain` one included: plugins contribute to it as to a terminal. */
+        public const val TUI: String = "tui"
     }
 }
 
