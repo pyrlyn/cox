@@ -2,7 +2,12 @@ package cox.cli
 
 import cox.config.findGitRoot
 import cox.pluginapi.PluginManifest
+import cox.pluginhost.Fetched
+import cox.pluginhost.InstallSource
+import cox.pluginhost.SourceRefused
+import cox.pluginhost.Staging
 import cox.pluginhost.capabilityList
+import cox.pluginhost.fetchSource
 import cox.pluginhost.writeGrant
 import cox.protocol.Config
 import cox.protocol.GrantScope
@@ -49,6 +54,20 @@ internal class PluginCli(
         console.err("$question [y/N] ")
         return place.host.stdin()?.trim() in APPROVALS
     }
+
+    /**
+     * [source]'s package put in [staging] through the fetchers of this line: an archive downloaded and checked against
+     * its pinned hash, a git source cloned. A refusal is worded for the user, with whatever the server or `git` said
+     * sanitized.
+     */
+    suspend fun fetched(
+        staging: Staging,
+        source: InstallSource,
+    ): Fetched =
+        refusedAsError {
+            val fetchers = place.host.devices.fetch
+            fetchSource(staging, source, fetchers.commands, fetchers.archives)
+        }
 
     /** Runs [block] with the grant store, closing it after. */
     suspend fun <T> withStore(block: suspend (PluginStore) -> T): T {
@@ -121,6 +140,14 @@ internal class Decision(
     val source: JsonElement,
     val yes: Boolean,
 )
+
+/** [block], with a [SourceRefused] worded as the command's; it can quote a server or `git`, so it is sanitized. */
+internal inline fun <T> refusedAsError(block: () -> T): T =
+    try {
+        block()
+    } catch (refused: SourceRefused) {
+        throw PluginCommandException(sanitize(refused.message.orEmpty()), refused)
+    }
 
 /** A grant read that fails counts as no grant, never a wider one. */
 internal inline fun <T> storedOrNone(read: () -> T?): T? =

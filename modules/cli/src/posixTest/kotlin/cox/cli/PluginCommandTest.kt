@@ -172,18 +172,6 @@ class PluginCommandTest {
         }
 
     @Test
-    fun aUrlOrGitSourceIsRefusedBeforeAnythingIsFetched() =
-        withHome { root ->
-            val scratch = Scratch(root)
-            for (source in listOf("https://example.invalid/p.tar.gz", "git+https://example.invalid/p")) {
-                val ran = scratch.plugin("install", source, "--yes")
-                assertEquals(EXIT_FAILURE, ran.exit)
-                assertTrue(ran.err.single().startsWith("Error: cox plugin install takes a local package directory"))
-            }
-            assertFalse(SystemFileSystem.exists(Path(scratch.home, "plugins")))
-        }
-
-    @Test
     fun doctorRowsReportHealthyBrokenAndUngrantedPlugins() =
         withHome { root ->
             val scratch = Scratch(root)
