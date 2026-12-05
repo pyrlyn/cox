@@ -97,6 +97,9 @@ public class KitTransport(
         public fun platform(factory: HttpClientFactory = KtorHttp.FACTORY): KitTransport =
             KitTransport(factory.create(SETTINGS))
 
+        /** The transport for `cox_http`, which must not follow redirects. */
+        public fun withoutRedirects(): KitTransport = KitTransport(NoRedirectHttp(SETTINGS))
+
         /** A connection that could not be made or broke is [ProviderError.Network]; a stalled one is a timeout. */
         internal fun mapped(e: HttpException): ProviderError =
             when (e.kind) {

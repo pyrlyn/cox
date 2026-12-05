@@ -56,6 +56,7 @@ the `cox` executable.
 |---|---|---|---|
 | `ai.koog:prompt-executor-anthropic-client`, `ai.koog:prompt-executor-openai-client`, `ai.koog:http-client-ktor` (Apache-2.0) | 1.4.0 | `:provider-sidecar-jvm` | The creator's decision: Koog builds the vendor requests, makes the calls and parses the streams. Brings Ktor 3.3.3 client core, kotlin-logging 8, kotlin-reflect and Koog's own modules |
 | `io.ktor:ktor-client-java` (Apache-2.0) | 3.3.3 | `:provider-sidecar-jvm` | Koog ships no engine. The JDK's own HTTP client: no native code in the jar. Pinned to the Ktor Koog 1.4.0 was built against, since an engine must match its client core |
+| `io.ktor:ktor-client-core` (Apache-2.0) | 3.6.0 | `:provider` (native targets) | K7d: `cox_http` must not follow a redirect past the allow-list check, and the kit's `KtorHttp` always follows. The core the kit's `http-ktor` already brings, at its version, so nothing new is linked; the engine is the kit's |
 | `io.github.oshai:kotlin-logging-jvm` (Apache-2.0) | 8.0.01, compile only | `:provider-sidecar-jvm` | Named in the signature of Koog's HTTP client factory; Koog brings it at run time at this version |
 
 ## 3. Needed later
