@@ -30,9 +30,11 @@ sealed interface LedgerEntry {
 object ScreenLedger {
     private const val SUBAGENTS = "subagents"
 
-    // ratatui let the archive write the escape into the link's first cell; tessera writes OSC 8 around the run when
-    // it flushes, so the cells never hold it. `PluginWidgetsTest` checks the run and its target instead.
-    private const val OSC8_IN_A_CELL = "the archive kept OSC 8 inside a cell; waits for Ivan's call on Corrected"
+    /**
+     * Why the linked-span snapshot differs: ratatui let the archive write the escape into the link's first cell, while
+     * tessera writes OSC 8 around the run when it flushes, so the cells never hold it.
+     */
+    const val OSC8_AT_FLUSH = "tessera writes OSC 8 around the run when it flushes; decided by Ivan on 2026-12-05"
 
     private fun k8(
         reason: String,
@@ -51,6 +53,11 @@ object ScreenLedger {
         test: String,
         vararg paths: String,
     ) = paths.map { it to LedgerEntry.Corrected(test, BYTES_NOT_CELLS) }
+
+    private fun linkedAtFlush(test: String) =
+        listOf(
+            "unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap" to LedgerEntry.Corrected(test, OSC8_AT_FLUSH),
+        )
 
     private fun cells(vararg names: String) = names.map { "it/it__cells__$it.snap" }.toTypedArray()
 
@@ -228,20 +235,17 @@ object ScreenLedger {
                 corrected(
                     "PluginScreensTest.pluginSegmentsDropFirstWhenNarrow",
                     "unit/cox_tui__status__tests__plugin_segments_drop_first_when_narrow.snap",
-                )
+                ) +
+                linkedAtFlush("PluginWidgetsTest.aLinkedSpanLinksItsCellsWithOsc8")
         ).toMap()
 
     val deferred: Map<String, LedgerEntry.Deferred> =
         (
-            listOf(
-                "unit/cox_tui__plugin_ui__tests__linked_span_with_osc8.snap" to
-                    LedgerEntry.Deferred("K7", OSC8_IN_A_CELL),
+            k8(
+                "architect and editor modes",
+                "unit/cox_tui__commands__tests__mode_command_is_listed_in_help.snap",
+                "unit/cox_tui__status__tests__status_line_shows_architect_badge.snap",
             ) +
-                k8(
-                    "architect and editor modes",
-                    "unit/cox_tui__commands__tests__mode_command_is_listed_in_help.snap",
-                    "unit/cox_tui__status__tests__status_line_shows_architect_badge.snap",
-                ) +
                 k8(
                     SUBAGENTS,
                     "it/it__cells__cell_task_message_labels_the_speaker_and_direction.snap",

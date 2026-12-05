@@ -83,19 +83,20 @@ public class AgentParts(
     public val git: GitRead,
 )
 
+/** What the user is told about a session's plugins. */
+internal class PluginReport(
+    /** Why any plugin did not load, or loaded without some of its parts, in order. */
+    val warnings: List<String>,
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> = emptyList(),
+)
+
 /** The agents granted plugins declare, in plugin id order. */
 internal class PluginAgents(
     /** Each `[[external_agents]]` entry, resolved and wrapped. */
     val external: List<ExternalAgentCommand> = emptyList(),
     /** Each `[[cloud_agents]]` entry, as declared: nothing of the plugin runs for one. */
     val cloud: List<CloudAgentDecl> = emptyList(),
-)
-
-/** What loading produced besides tools, hooks and seams: the granted plugins' agents and the pending grant asks. */
-internal class PluginLoad(
-    val agents: PluginAgents = PluginAgents(),
-    /** The plugins that wait for the user's approval, which a surface may ask about. */
-    val asks: List<GrantAsk> = emptyList(),
 )
 
 /**
@@ -107,16 +108,10 @@ internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
     val hooks: List<Pair<String, Hook>>,
-    val warnings: List<String>,
+    val report: PluginReport,
     private val seams: LateSeams = LateSeams(),
-    private val produced: PluginLoad = PluginLoad(),
+    val agents: PluginAgents = PluginAgents(),
 ) : AutoCloseable {
-    /** The agents granted plugins declare, in plugin id order. */
-    val agents: PluginAgents get() = produced.agents
-
-    /** The plugins that wait for the user's approval, which a surface may ask about. */
-    val asks: List<GrantAsk> get() = produced.asks
-
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
 
@@ -203,9 +198,9 @@ internal class PluginAssembly(
     private val wrap: (program: String, args: List<String>) -> List<String>,
 ) {
     private val warnings = ArrayList<String>()
+    private val asks = ArrayList<GrantAsk>()
     private val external = ArrayList<ExternalAgentCommand>()
     private val cloud = ArrayList<CloudAgentDecl>()
-    private val asks = ArrayList<GrantAsk>()
     private val coxHome = places.home.toString()
     private val root = places.projectRoot
 
@@ -213,7 +208,7 @@ internal class PluginAssembly(
     suspend fun load(id: SessionId): SessionPlugins {
         val plugins = config.plugins
         if (!parts.loader.available || !plugins.enabled) {
-            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), warnings)
+            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), PluginReport(warnings))
         }
         val found = parts.discover(coxHome, root)
         warnings += found.notices
@@ -232,7 +227,7 @@ internal class PluginAssembly(
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, PluginLoad(PluginAgents(external, cloud), asks))
+        return SessionPlugins(live, tools, hooks, PluginReport(warnings, asks), seams, PluginAgents(external, cloud))
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.

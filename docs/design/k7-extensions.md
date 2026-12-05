@@ -11,22 +11,87 @@ it differs from the archive. It grows with each pull request of the milestone.
 
 | Slice | What | Pull request |
 |---|---|---|
-| K7a | This design, the kwa readiness check, the decisions below | this pull request |
+| K7a | This design, the kwa readiness check, the decisions below | [#156](https://github.com/pyrlyn/cox/pull/156) |
 | K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
 | K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents) and [#160](https://github.com/pyrlyn/cox/pull/160) (hooks and settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
-| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); [#170](https://github.com/pyrlyn/cox/pull/170) (the UI contributions in the terminal and plugin management) |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); [#171](https://github.com/pyrlyn/cox/pull/171) (`:cloud-agents`) |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
-| K7j | Jev, the first real plugin again (P21) | this pull request |
+| K7j | Jev, the first real plugin again (P21) | [#172](https://github.com/pyrlyn/cox/pull/172) |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
-| K7x | All of the above in one tree and the exit check | |
+| K7x | All of the above in one tree and the exit check ([below](#exit-check-k7x)) | this pull request |
 
 K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
 slices (K7k, K7h, K7g, K7d) follow K7b's numbers.
+
+## Exit check (K7x)
+
+K7x merges every K7 pull request into one tree: main (K7a, K7b, K7c, K7i and K7k), K7h, K7g, the four K7d pull
+requests, K7j, K7e (both parts), K7u and K7f. The exit check in [plan.md](../plan.md) is "archive example plugins
+and a Claude Code setup work unchanged"; the Kotlin example waits for kwa's exception handling and WasmGC, as decided
+on 2026-12-05. It was run on 2026-12-05 on macOS arm64, through real `cox` lines over a scratch home and a scratch
+repository (never the real `~/.cox` or `~/.claude`): `K7ExitCheckTest` and `K7ClaudeCodeSetupTest` in `:cli` run
+them in process, and the pull request carries the same lines run with the linked binary.
+
+| Part | What ran, as the archive's own tests and docs use it | Tests | Result |
+|---|---|---|---|
+| Rust example (`example`) | `plugin install --yes`, `enable --yes`, two headless `run -p` (the second `--resume`): its `PostToolUse` hook counts the failed `read` in its kv, `failed tool calls: 1` then `2` across the processes; `plugin list --json` shows its declared events, hooks, kv and UI | `K7ExitCheckTest`, `PluginSessionTest` | pass |
+| Go example (`example-go`, WASI) | the same lines and the same counts, under WASI | `K7ExitCheckTest`, `PluginSessionTest` | pass |
+| Surfaces example (`glance`) | install and grant; in the terminal its status segment, `/glance:glance` and the key `g`, each answered with the count, and the grant dialog's yes; on a headless run every UI part dropped with one notice | `K7ExitCheckTest`, `TuiPluginsRunTest` | pass on the terminal; the desktop is K10's |
+| Jev (`jev`) | the `risk` and `route` advisors over a stand-in for api.typesafe.ai, the host-added bearer, the plugin-priced usage row, the budget, 401, 529 and three failures, the `[providers.typesafe]` table; `cox doctor` names the plugin serving `typesafe` and its models | `JevRiskRunTest`, `JevRouteRunTest`, `JevFailureRunTest`, `K7ExitCheckTest` | pass |
+| Cursor (`cursor`) | install with the grant line `agent:cursor agent acp key=CURSOR_API_KEY`; the command resolved and wrapped by the sandbox, left out with a warning when `agent` is not on `PATH` | `K7ExitCheckTest`, `PluginAgentsSessionTest`, `ExternalAgentsTest`, `AcpAgentTest` | partial: nothing dispatches to `agent(preset: "cursor")` until K8, and the doctor has no `external agent` row |
+| Cursor Cloud (`cursor-cloud`) | install with the `cloud-agent:` grant line; the driver installed when `CURSOR_API_KEY` is set, a warning when not; the client over the archive's recorded run | `K7ExitCheckTest`, `PluginAgentsSessionTest`, `CloudAgentsTest`, `CloudClientTest` | partial: dispatch as a background task is K8's |
+| Claude Code setup | `~/.claude/CLAUDE.md`, the repository's `AGENTS.md` and `CLAUDE.md` in the system prompt; `~/.claude/settings.json`'s allow and hooks applied, the repository's allow and hook command ignored with the guard's warning and its deny applied; a `.claude/skills` skill in the index and loaded by `skill`; `Stop` and `PostToolUse` hooks fire | `K7ClaudeCodeSetupTest` | pass, with the gaps below |
+
+So the exit check passes for the example plugins, Jev and a Claude Code setup, and is partial for the two agent
+packages, whose dispatch is K8's.
+
+### Gaps
+
+- External and cloud agents are assembled, checked and installed on the session, but nothing dispatches to them:
+  `agent(preset: …)`, background tasks and their approvals are K8 (the archive's `external_agents_cursor.rs` and
+  `cloud_agents.rs`).
+- `cox doctor` has no `external agent <name>` row (archive T35.8, `doctor.rs::check_external_agent`), which the
+  Cursor guide shows.
+- A hook's matcher is compared with cox's own tool names, as the archive did, so Claude Code's `Write` or `Bash`
+  never match cox's `write` or `bash`; permission rules do map those names (`Permission.canonicalTool`). A setup's
+  hooks without a matcher, or with cox's names, fire. Whether matchers should take Claude's names too is Ivan's call.
+- File slash commands are listed in the terminal and not run, as in the archive (K7c); agent definitions are read
+  and wait for K8's subagent tool.
+- A plugin package's `[[skills]]` and `[[agents]]` are not merged into the session (the archive's
+  `granted_plugin_skill_is_loaded_by_the_skill_tool` and `granted_plugin_agent_is_dispatchable`); none of the six
+  fixtures has one.
+- The doctor lists a plugin's own `[[models]]` ids; the archive listed the catalog rows sourced from it, which
+  differ only when a row loses a conflict.
+- `linked_span_with_osc8` is corrected in the screen ledger (`OSC8_AT_FLUSH`), as Ivan decided on 2026-12-05.
+- Windows waits for kwa's `mingwX64` ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)); the Kotlin example for
+  [kwa#13](https://github.com/pyrlyn/kwa/issues/13) and [kwa#14](https://github.com/pyrlyn/kwa/issues/14).
+
+### What the merges joined
+
+- `Session.plugins` holds both K7j's grant asks and K7e's agents; the warnings and the asks travel together as
+  `PluginReport`, which keeps `SessionPlugins` within detekt's parameter limit. The plugin session tests keep K7e's
+  shared `machine` and `run` and K7j's surface, as a `Rig`.
+- K7u and K7f branched before most slices had pull requests; their older copies of the plugin-host build file, the
+  benchmark and the design notes gave way to this tree's, with their own additions kept.
+- K7u's downloader now runs over K7d's `KitTransport.withoutRedirects()` and follows up to ten redirects itself,
+  each only to https, as the archive's `https_redirects` did (`ArchiveRedirectsTest`; the relative `Location` is
+  resolved by Ktor's URL builder, `redirectTarget`).
+- K7h's `GrantedLines` is K7g's `EffectiveGrants` in the session's plugin assembly (`PluginAssembly.load`), and
+  `PluginKv`'s quotas are the store's `KV_VALUE_LIMIT` and `KV_PLUGIN_LIMIT`.
+- Migrations: K7g's `3.sqm` and K7e's `4.sqm`; no other slice adds one, so the numbers do not collide.
+- The doctor gained the archive's `provider <name>` rows for plugin-served sections and a granted plugin's models.
+
+### Gates
+
+`mise exec -- ./gradlew check ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph --console=plain`:
+`BUILD SUCCESSFUL` after the last change, every test passing, none skipped: 1893 on the JVM and 2494 natively
+(macosArm64), of them `:cli` 46 and 216 (the exit check's 7 and 1 among them). `mise run fixtures:check` and
+`mise run scripts:test` (112 tests) pass. Linux runs in CI; Windows has no plugins until kwa builds there.
 
 ## kwa readiness (K7a)
 
@@ -352,8 +417,9 @@ loop runs 1,612,000 instructions per millisecond, and a host function round trip
   K7h; the tests fill the kv through the seam.
 - The test modules are WebAssembly bytes in Kotlin, with their WAT in the KDoc, rather than outputs of the fixture
   script: kwa reads no text format, and they are small enough to review.
-- kwa's shared `nativeMain` metadata still does not compile, so the kwa-backed code lives in `src/kwaMain` and is
-  added to both `macosArm64Main` and `linuxX64Main`.
+- kwa's shared `nativeMain` metadata still does not compile (its `HostFileSystem.kt` uses the platform-width
+  `mode_t` in shared code, [kwa#18](https://github.com/pyrlyn/kwa/issues/18)), so the kwa-backed code lives in
+  `src/kwaMain` and is added to both `macosArm64Main` and `linuxX64Main`.
 
 ### Left for later slices
 
@@ -457,7 +523,8 @@ what extism defines.
 ### Left for later slices
 
 - K7g: the grants behind `GrantedLines` and the store behind `PluginKv`. The kv limits are written twice, in
-  `PluginKv` and in the store, until K7x joins them.
+  `PluginKv` and in the store, until K7x joins them (done: `PluginKv`'s are the store's `KV_VALUE_LIMIT` and
+  `KV_PLUGIN_LIMIT`).
 - K7d: the seams above, the event tap that feeds `SessionContext`, a session `HttpTransport` that does not follow
   redirects (the kit's Ktor client follows them for a GET today), and the deadlines.
 - The archive's tests that run a tool through the real permission engine and archive come with K7d.
@@ -556,7 +623,8 @@ grant question. Nothing in a fetched tree runs before its grant.
   no stdin, an output cap, a deadline that kills the tree; `git` runs with `GIT_TERMINAL_PROMPT=0`, `GIT_CEILING_DIRECTORIES`
   at `.staging`, `core.fsmonitor=false`, and the user's `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` removed).
   `ArchiveDownloader` is the archive's bytes: the command line's is `TransportArchives` over `:provider`'s
-  `HttpTransport` (the kit's HTTP client), a test's is a map. `Devices.fetch` carries both, so no test reaches the
+  `KitTransport.withoutRedirects()`, which follows up to ten redirects itself, each only to https (K7x, as the
+  archive's `https_redirects`), a test's is a map. `Devices.fetch` carries both, so no test reaches the
   network.
 - The record (`recordOf`, `sourceFromRecord`): the grant's source is `{kind: "url", url, sha256}` or `{kind: "git", url,
   rev, commit, path}`, the archive's JSON. `update` reads it back through the same checks as a new install, so a row that
@@ -574,9 +642,6 @@ grant question. Nothing in a fetched tree runs before its grant.
   no `tar` would write) and with the real `tar -czf`.
 - A download is capped at 64 MiB (`MAX_ARCHIVE_BYTES`), by its declared length and by what arrives; the archive had no
   cap. It is far past a manifest and a module and keeps a hostile server from filling memory before the hash is checked.
-- The kit's HTTP client follows redirects itself, so a redirect that steps down from https cannot be refused as the
-  archive's custom policy did. The pinned SHA-256 still decides what is installed; what a downgrade could leak is the
-  request, which names only `cox/<version>`.
 - `git` and `tar` run through the kit's bounded run (deadlines of 5 and 2 minutes, an 8 MiB output cap), not a bare
   `Command`; a missing program or a deadline is a refusal worded for the user.
 - `git` removes `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` from its environment, as `:tools`'s checkpoints do; the
@@ -585,7 +650,7 @@ grant question. Nothing in a fetched tree runs before its grant.
 
 ### Left for later slices
 
-- A size limit on what `tar` writes, and a redirect policy, need the kit's client and process runner to offer them.
+- A size limit on what `tar` writes needs the kit's process runner to offer it.
 - `cox plugin new` and publishing the plugin API and SDKs (P53's remaining cards) are not part of K7.
 
 ## Claude Code compatibility (K7c)
@@ -800,9 +865,16 @@ assembly, at `1e4aa23`.
 
 - The archive wrote the OSC 8 escape into a link's first cell, so `linked_span_with_osc8` shows it there with that cell
   underlined. tessera writes OSC 8 around the run when it flushes. `PluginWidgetsTest` checks the run and its target
-  instead, and the snapshot stays deferred until Ivan decides whether it counts as corrected.
+  instead. Ivan decided on 2026-12-05 that this counts as corrected (`OSC8_AT_FLUSH`).
 
 ### Left for later slices
+
+- The UI contributions: status segments, the panel and the overlay, leader keys, plugin slash commands, item renderers
+  and `Effects.redraw`, with the render deadline (20 ms) as gas. They need the TUI's `Msg.Plugin`/`Cmd.Plugin` loop
+  and a session service that calls `cox_render`, `cox_command`, `cox_key` and `cox_render_item`. Six ledger snapshots
+  wait on it: two status segments, the panel and the overlay, and two item renders.
+- The `/plugin` modals (new, widened and project grants, remove) and the `/plugin new` language picker: five snapshots
+  that come with plugin management in the TUI.
 
 Both came in the fourth part, below.
 
@@ -854,7 +926,64 @@ Both came in the fourth part, below.
 - End to end, the `surfaces` fixture covers the status segment, `/glance:glance` and the leader key. No fixture
   declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
   `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
-- `linked_span_with_osc8` stays deferred for Ivan's decision.
+
+## Jev, the first real plugin again (K7j)
+
+Jev runs in cox as it did in the archive at `1e4aa23`: the committed `fixtures/plugins/jev` package installs from the
+command line, is granted, serves the `typesafe` section and answers the `risk` and `route` points through a call-out
+on that section. The fixture was not rebuilt: its `plugin.toml` matches the archive's, and `plugin_fixtures.py` pins
+the same commit.
+
+### Ported
+
+- The `risk` decision point (`advise.rs` and the `risk` part of `monotone.rs`): `Advise.risk` asks once per tool
+  batch, after every `PreToolUse` hook and before the engine judges any call. A call is an item only when raising it to
+  destructive would turn the engine's allow into an ask or a denial, so a read-only call, a call already asked, or
+  `bypass` never waits on a plugin. The question's state is the task (the last request, redacted), `cwd`,
+  `workspace_roots` and `sandbox`; each item is the tool, subject, input and classifier risk, never a tool's output.
+  Advice only raises: a confident severity score rounds onto read-only (0) to destructive (3) and the higher risk
+  wins. The core holds `risk_ms` itself; a late or timed-out answer leaves the classifier's risk with the notice
+  `plugin <id> gave no risk advice within <ms> ms; the classifier's risk stands`. An applied note is kept, sanitized
+  and cut to 200 characters; an unapplied one is dropped. Unit tests: `RiskAdviceTest` in `:core`.
+- The message for a section a plugin used to serve: `tiers.code = "typesafe"` without the jev plugin fails with
+  ``provider `typesafe` is provided by plugin jev, not loaded; build `plugins/jev` and run `cox plugin install
+  <dir>` `` (`SessionError.PluginNotLoaded`). A `cheap`, `code` or `think` tier naming `typesafe` when no plugin serves
+  it opens on the default tier instead, with the notice `Jev moved to a plugin: …` (`MovedSections`).
+- Plugin `[[models]]` prices: a section a plugin serves is priced by the catalog with the plugins' rows layered in
+  (`LivePlugins.modelRows`), so a Jev call costs $0.042 per million input tokens and counts against the session's
+  budget.
+- End to end, offline (`plugins_jev.rs`): `JevRiskRunTest`, `JevFailureRunTest` and `JevRouteRunTest` in `:cli` install
+  the fixture into a scratch home, point `[providers.typesafe] base_url` at the kit's loopback server and run a
+  scripted session. They check the bearer the host adds (the key is never in the body or the rollout), the body
+  (`jev-1.13.0`, the items, `<i>.severity` as a score), the usage row (`Plugin("jev")`, `Plugin("typesafe")`,
+  `jev-1.13.0`, $0.042), the budget stop after one over-budget call, a 401 (one notice, no retry, fail open), a 529
+  (three requests), three failures in a row turning `cox_decide` off, the `[providers.typesafe]` key, timeout and
+  retries overriding the plugin's, a high answer that asks and is denied headless, a low answer that leaves the call
+  alone, a late answer's notice, one request per tool batch, `route` moving a turn to `cheap` at 0.9 and not at 0.7,
+  `think` ignored, and `cox plugin list --json` naming the provider and both models.
+
+### Differences from the archive
+
+- The high-risk case raises a scripted `write` in `auto` mode under `--approve on-failure`; the archive raised a
+  `git push` under the sandbox. Both check the same thing: an allowed call becomes an ask, and headless denies it.
+- A Jev run in the tests runs on the wall clock (`Scratch.cox(realTime = true)`): the plugin answers on its own worker
+  thread, which the test dispatcher's virtual time would overtake at once.
+- The archive's notice that `[providers.typesafe]` is ignored without the plugin is not ported: the Kotlin default
+  config always carries that table.
+- The catalog's warnings about a plugin row that would change a built-in one are not shown in the session. The
+  built-in rows (`data/models`) and `data/config/default.toml` were vendored from an archive checkout other than
+  `1e4aa23` and still carry `jev-latest` and the `typesafe` table, which the archive dropped when Jev became a plugin
+  (T33.40.15), so every Jev session would warn. `models_data.py --archive` over `1e4aa23` drops the rows, and also
+  moves two DeepSeek prices; that is left for Ivan to decide.
+
+### Left for later slices
+
+- `cox doctor` has no rows for a section a plugin serves, the catalog's plugin prices, or a plugin's models.
+- `approve_hint`, `compact`, `rank` and `salience` are still not asked.
+- The `route` point's `cheap` offer still reads the built-in prices, so a model only a plugin prices is never offered
+  as `cheap`.
+- The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
+- The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
 
 Both came in the fourth part, below.
 

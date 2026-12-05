@@ -51,7 +51,7 @@ kotlin {
         }
         // The engine binding is compiled into each platform source set from one directory rather than written in
         // posixMain: a shared source set would pull kwa's shared native metadata, which kwa's own build cannot compile
-        // at 0e1977c (HostFileSystem.kt uses a platform-width number there).
+        // at 0e1977c (HostFileSystem.kt uses a platform-width number there, pyrlyn/kwa#18).
         listOf("macosArm64Main", "linuxX64Main").forEach { platform ->
             named(platform) {
                 kotlin.srcDir("src/kwaMain/kotlin")

@@ -156,7 +156,11 @@ public class Opened internal constructor(
     public val pluginRedraws: Redraws? get() = held.plugins?.live?.redraws
 
     /** The plugins that did not load for want of the user's approval, in discovery order. */
-    public val grantAsks: List<GrantAsk> get() = held.plugins?.asks.orEmpty()
+    public val grantAsks: List<GrantAsk> get() =
+        held.plugins
+            ?.report
+            ?.asks
+            .orEmpty()
 
     /** [other]'s rollout, for a sibling's read-only view; empty when the store cannot read it. */
     public suspend fun rolloutOf(other: SessionId): List<Event> =
@@ -359,7 +363,7 @@ private class Joined(
     val agents: Pair<List<ExternalAgent>, List<String>>,
 ) {
     /** Why a plugin, a provider row or an external agent a plugin declared was skipped. */
-    val warnings: List<String> get() = plugins?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second
+    val warnings: List<String> get() = plugins?.report?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second
 }
 
 /** The session's own parts an agent driver records against: its id, the cloud runs table, the key lookup. */

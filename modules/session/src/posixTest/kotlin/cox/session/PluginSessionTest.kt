@@ -57,7 +57,7 @@ class PluginSessionTest {
         withHome { home ->
             install(home, "example", fixture("example"))
 
-            val (opened, _) = run(home, READ_MISSING, terms = Terms(surface = SessionSpec.TUI))
+            val (opened, _) = run(home, READ_MISSING, rig = Rig(surface = SessionSpec.TUI))
 
             assertEquals(emptyList(), opened.warnings)
             assertEquals("1", kv(home, "example", "failures"))
@@ -169,7 +169,7 @@ class PluginSessionTest {
             val config = Config().let { it.copy(hooks = it.hooks.copy(events = mapOf("PreToolUse" to listOf(hook)))) }
             val sandboxed = config.copy(sandbox = config.sandbox.copy(mode = SandboxMode.WORKSPACE_WRITE))
 
-            val (_, events) = run(home, READ_MISSING, sandboxed, machine(shell = true))
+            val (_, events) = run(home, READ_MISSING, sandboxed, Rig(machine(shell = true)))
 
             val notices = events.filterIsInstance<Event.Notice>().map { it.text }
             assertEquals(listOf(false to "blocked by hook: not here"), results(events), "$notices")
@@ -241,7 +241,7 @@ class PluginAgentsSessionTest {
         withHome { home ->
             install(home, "cursor", fixture("cursor"))
 
-            val (opened, _) = run(home, TEXT, machine = machine(shell = false))
+            val (opened, _) = run(home, TEXT, rig = Rig(machine(shell = false)))
 
             val skipped = "plugin cursor: external agent cursor skipped: cannot run under the sandbox: "
             assertEquals(listOf(skipped + "no sandbox backend on this host"), opened.warnings)
@@ -255,7 +255,7 @@ class PluginAgentsSessionTest {
             // The user's own choice to run unsandboxed is the one way an agent's CLI starts bare.
             val bare = Config().let { it.copy(sandbox = it.sandbox.copy(mode = SandboxMode.DANGER_FULL_ACCESS)) }
 
-            val (opened, _) = run(home, TEXT, bare, machine(shell = false))
+            val (opened, _) = run(home, TEXT, bare, Rig(machine(shell = false)))
 
             val leftOut = "external agent cursor (plugin cursor) left out: `agent` is not on PATH"
             assertEquals(listOf(leftOut), opened.warnings)
@@ -279,7 +279,7 @@ class PluginAgentsSessionTest {
             install(home, "cursor-cloud", fixture("cursor-cloud"))
             val key = Credentials({ if (it == "CURSOR_API_KEY") "test-cursor-key" else null }, { null })
 
-            val (opened, _) = run(home, TEXT, terms = Terms(credentials = key))
+            val (opened, _) = run(home, TEXT, rig = Rig(credentials = key))
 
             assertEquals(emptyList(), opened.warnings)
             val agent = opened.session.externalAgents.single()
@@ -303,28 +303,28 @@ private fun machine(
         Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = plugins))
     }
 
-// What a session is opened as: the surface it draws on and the keys it can read.
-private class Terms(
-    val surface: String = SessionSpec.HEADLESS,
+/** How [run] opens its session, past the config: the machine, the keys it sees and the surface it runs on. */
+private class Rig(
+    val machine: Machine = machine(),
     val credentials: Credentials = Credentials.NONE,
+    val surface: String = SessionSpec.HEADLESS,
 )
 
 private suspend fun run(
     home: Path,
     scenario: String,
     config: Config = Config(),
-    machine: Machine = machine(),
-    terms: Terms = Terms(),
+    rig: Rig = Rig(),
 ): Pair<Opened, List<Event>> =
     coroutineScope {
         val spec =
             SessionSpec(
                 config = config,
                 places = Places(work(home), home),
-                surface = terms.surface,
+                surface = rig.surface,
                 standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
             )
-        val opened = openSession(spec, machine, terms.credentials, this)
+        val opened = openSession(spec, rig.machine, rig.credentials, this)
         val seen = ArrayList<Event>()
         launch { for (event in opened.session.events) seen += event }
         opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
