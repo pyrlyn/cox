@@ -1,5 +1,8 @@
 package cox.protocol
 
+import cox.pluginapi.Advice
+import cox.pluginapi.Answer
+import cox.pluginapi.DecidePoint
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -107,6 +110,18 @@ class EventWireTest {
         val result = CoxJson.decodeFromString(ToolResult.serializer(), old)
         assertNull(result.structured)
         assertEquals(ToolResult(ok = true, visible = "[ ] 1: a", bytes = 8, durationMs = 0), result)
+    }
+
+    /** The archive's rollout line: `Answer` is tagged `kind`, as on the plugin wire, whatever the event's own tag. */
+    @Test
+    fun anAdvisedEventIsWrittenAsTheArchiveWroteIt() {
+        val line =
+            """{"type":"advised","point":"route","plugin":"jev",""" +
+                """"advice":{"answer":{"kind":"choice","order":[0]},"confidence":0.9,"note":null},"applied":true}"""
+        val event = Event.Advised(DecidePoint.Route, "jev", Advice(Answer.Choice(listOf(0u)), 0.9), applied = true)
+
+        assertEquals(line, encodeEvent(event))
+        assertEquals(event, decodeEvent(line))
     }
 
     @Test

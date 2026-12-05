@@ -7,7 +7,8 @@ depend on. It maps the archive's 37 crates as [plan.md](../plan.md#32-rust-crate
 ## The rule
 
 - A module's main code may depend only on the modules its row allows. Test code is not restricted.
-- `:protocol` depends on nothing. `:core` reaches the outside world only through interfaces declared in
+- `:protocol` depends only on `:plugin-api`, the pure plugin contract, whose decision-point types cross the core's
+  boundary as the archive's `cox-protocol` re-exported them. `:core` reaches the outside world only through interfaces declared in
   `:protocol`; if `:core` is about to open a socket, a file or a process, the code is in the wrong module.
 - `:cli` wires everything together, so nothing may depend on it.
 - The allowed graph has no cycles.
@@ -23,9 +24,9 @@ names are working names and may change in that milestone's design doc.
 
 | Module | May depend on | Why it exists | Milestone |
 |---|---|---|---|
-| `:protocol` | - | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
+| `:protocol` | `:plugin-api` | `Submission`, `Event`, `Content`, errors, and the `Provider`, `Tool`, `Hook` and `Store` interfaces: every type that crosses a module boundary | K1 |
 | `:tokens` | `:protocol` | The byte-count estimate of a request. Below `:core` and the providers because both size a request and neither may depend on the other | K1 |
-| `:core` | `:protocol`, `:tokens`, `:models`, `:glob` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
+| `:core` | `:protocol`, `:tokens`, `:models`, `:glob`, `:sanitize` | The agent loop as a pure state machine: turns, context assembly, permission engine, routing, compaction, token estimates. No I/O | K1 |
 | `:models` | `:protocol` | The model catalog: context windows, prices, capabilities. Pure data | K2 |
 | `:config` | `:protocol` | The one config owner: layering default < user < project < env < flags, with provenance | K5 |
 | `:sanitize` | - | Terminal-safe text; a trust guard every surface needs without the rest of the TUI | K3 |
@@ -57,7 +58,7 @@ names are working names and may change in that milestone's design doc.
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
 | `:voice` | - | Local push-to-talk transcription (whisper.cpp through cinterop) | K10 |
-| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
+| `:session` | `:protocol`, `:core`, `:config`, `:models`, `:tokens`, `:provider`, `:provider-sidecar`, `:provider-anthropic`, `:provider-openai`, `:provider-gemini`, `:tools`, `:sandbox`, `:syntax`, `:store`, `:memory`, `:mcp`, `:ext`, `:plugin-api`, `:plugin-host`, `:target`, `:cloud-agents` | Session assembly as a library: provider, tools, MCP, skills, hooks, plugins, lineage, and the presence records every session keeps (archive `cox-ext`'s, here because the session assembly is where each session is wired, and `:ext` comes with K7). It picks the parser `read` and the shell classifier run on, so it names `:syntax` | K5 |
 | `:app` | `:protocol`, `:core`, `:session`, `:config`, `:store`, `:ext`, `:search`, `:render`, `:tools` | The UI-agnostic app core every surface shares: `Timeline` fold, `Controller`, `Workspace`, `Inbox`, `Completer` | K5 |
 | `:tui` | `:protocol`, `:app`, `:session`, `:render`, `:sanitize`, `:i18n`, `:search` | The terminal UI on tessera; the only module that depends on tessera | K6 |
 | `:acp` | `:protocol`, `:app`, `:core`, `:session`, `:sanitize`, `:tools`, `:patch`, `:jsonrpc` | Agent Client Protocol server for Zed and JetBrains, and the fold of an external ACP agent's updates. `:core` for the session it drives, `:sanitize` because every agent-written string passes it, `:patch` for the unified diff an agent's whole-file edit becomes, `:tools` for splitting the editor's text into lines as every tool does | K5 |

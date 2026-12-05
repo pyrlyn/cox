@@ -10,7 +10,8 @@ import kotlinx.serialization.json.JsonElement
 /** A session seam refused or failed with [error]; the host function answers the plugin with its `AbiError`. */
 public class CoreFailure(
     public val error: CoreError,
-) : Exception(error.describe())
+    cause: Throwable? = null,
+) : Exception(error.describe(), cause)
 
 /**
  * The per-plugin key-value store behind `cox_kv_get`, `cox_kv_put` and `cox_kv_delete`: the kv half of the
@@ -79,6 +80,18 @@ public interface ModelCaller {
     public suspend fun call(
         pluginId: String,
         tier: Tier,
+        request: Request,
+    ): List<ProviderEvent>
+
+    /**
+     * Runs [request] on [section], one of plugin [pluginId]'s own provider sections, for [model]: a decision's
+     * call-out, gated and ledgered like a cheap-tier call. A section no plugin serves is [CoreFailure] with
+     * [CoreError.Denied].
+     */
+    public suspend fun callOwn(
+        pluginId: String,
+        section: String,
+        model: String,
         request: Request,
     ): List<ProviderEvent>
 }

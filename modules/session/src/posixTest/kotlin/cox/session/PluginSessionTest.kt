@@ -11,9 +11,13 @@ import cox.protocol.Config
 import cox.protocol.Event
 import cox.protocol.GrantScope
 import cox.protocol.HookConfig
+import cox.protocol.Level
 import cox.protocol.SandboxMode
 import cox.protocol.Submission
 import cox.provider.Credentials
+import cox.provider.HttpTransport
+import cox.provider.testkit.FakeReply
+import cox.provider.testkit.FakeTransport
 import cox.provider.testkit.Scenario
 import cox.provider.testkit.Scripted
 import cox.store.SqliteStore
@@ -24,8 +28,11 @@ import fs.createDirAll
 import fs.joinPath
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.toKString
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -35,6 +42,7 @@ import platform.posix.getenv
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Granted plugins and the user's hook commands in a real session over a scratch home: the committed fixture plugins
@@ -42,9 +50,16 @@ import kotlin.test.assertTrue
  */
 class PluginSessionTest {
     // Only the parts these tests need: nothing reads the real homes, and the provider is scripted.
-    private fun machine(shell: Boolean = false): Machine =
+    private fun machine(
+        shell: Boolean = false,
+        http: HttpTransport? = null,
+    ): Machine =
         hostMachine().let {
-            Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = hostPlugins()))
+            val plugins =
+                hostPlugins().let { p ->
+                    PluginParts(p.discover, p.module, p.mounts, p.loader, http ?: p.http)
+                }
+            Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = plugins))
         }
 
     private suspend fun run(
@@ -123,6 +138,51 @@ class PluginSessionTest {
         }
 
     @Test
+    fun theExamplePluginCountsTurnsFromTheEventTap() =
+        withHome { home ->
+            install(home, "example", fixture("example"))
+
+            coroutineScope {
+                val spec =
+                    SessionSpec(Config(), Places(work(home), home), standIns = StandIns(Scripted(Scenario.parse(TEXT))))
+                val opened = openSession(spec, machine(), NO_KEY, this)
+                opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
+                // The tap hands the batch to the plugin off the turn's path, so the count lands a moment later.
+                val turns = eventually { kv(home, "example", "turns") }
+                opened.close()
+
+                assertEquals("1", turns)
+            }
+        }
+
+    @Test
+    fun aSectionThePluginServesAnswersAMainTurnWithTheKeyAddedByTheHost() =
+        withHome { home ->
+            install(home, "jev", fixture("jev"))
+            val wire = FakeTransport(FakeReply.body(JEV_REPLY))
+            val config = Config().let { it.copy(tiers = it.tiers.copy(code = it.tiers.code.copy(provider = TYPESAFE))) }
+            val key = Credentials({ if (it == "TYPESAFE_API_KEY") TEST_KEY else null }, { null })
+
+            coroutineScope {
+                val spec = SessionSpec(config, Places(work(home), home))
+                val opened = openSession(spec, machine(http = wire), key, this)
+                val seen = ArrayList<Event>()
+                launch { for (event in opened.session.events) seen += event }
+                opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
+                // Queued by the guest inside the call, emitted after the next event.
+                val warned = eventually { seen.filterIsInstance<Event.Notice>().find { "decision model" in it.text } }
+                opened.close()
+
+                assertEquals(emptyList(), opened.warnings)
+                val call = wire.calls.single()
+                assertEquals("https://api.typesafe.ai/v1/systemone", call.url)
+                assertEquals("Bearer $TEST_KEY", call.headers.single { it.name == "authorization" }.value)
+                assertEquals(JEV_REPLY, seen.filterIsInstance<Event.TextDelta>().joinToString("") { it.text })
+                assertEquals(Level.WARN, warned?.level)
+            }
+        }
+
+    @Test
     fun aUsersHookCommandBlocksACallUnderTheSandbox() =
         withHome { home ->
             val hook = HookConfig(command = "echo not here >&2; exit 2")
@@ -140,6 +200,12 @@ class PluginSessionTest {
 
         const val READ_MISSING =
             """{"turn":[{"tool_calls":[{"name":"read","input":{"path":"missing.txt"}}]},{"text":"ok"}]}"""
+
+        const val TEXT = """{"turn":[{"text":"ok"}]}"""
+
+        const val TYPESAFE = "typesafe"
+        const val TEST_KEY = "test-typesafe-key"
+        const val JEV_REPLY = """{"model":"jev-latest","answer":"ok"}"""
 
         const val CALL_ECHO = """{"turn":[{"tool_calls":[{"name":"wasm__demo__echo","input":{}}]},{"text":"ok"}]}"""
 
@@ -218,6 +284,19 @@ private suspend fun install(
         store.close()
     }
 }
+
+// Polls [read] until it answers, for what a plugin does off the session's own path. The wait is real time, as the
+// plugin's pump runs outside the test's virtual clock; [read] runs on the test's own thread.
+private suspend fun <T : Any> eventually(read: suspend () -> T?): T? {
+    repeat(POLLS) {
+        read()?.let { return it }
+        withContext(Dispatchers.Default) { delay(POLL) }
+    }
+    return read()
+}
+
+private const val POLLS = 500
+private val POLL = 20.milliseconds
 
 private fun work(home: Path): String {
     val dir = Path(home, "work")

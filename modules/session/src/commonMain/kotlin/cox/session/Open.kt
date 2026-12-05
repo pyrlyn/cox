@@ -182,8 +182,7 @@ public suspend fun openSession(
         shell?.let {
             effectiveApproval(backend(machine.host, spec.config.sandbox.linuxBackend), spec.config.permissions.approval)
         }
-    val config = settled(spec, approval)
-    val provider = spec.standIns.provider ?: providerFor(config, machine.http, credentials, spec.standIns.sidecar)
+    val settled = settled(spec, approval)
     val places = spec.places
     val store = SqliteStore.open(places.home)
     var lock: SessionLock? = null
@@ -193,34 +192,39 @@ public suspend fun openSession(
     try {
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
-        if (mcp != null && config.mcp.enabled) servers = McpServers(config, places, machine, mcp).connect(store)
+        if (mcp != null && settled.mcp.enabled) servers = McpServers(settled, places, machine, mcp).connect(store)
         val memory = memoryHome(places.home, places.cwd)
-        val extensions = readExtensions(places, config, machine.home.headers)
+        val extensions = readExtensions(places, settled, machine.home.headers)
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
         // Picked ahead: a plugin's `cox_init` runs for the session before its tools join it.
         val id = spec.resume ?: SessionId.new()
         plugins =
             machine.home.plugins?.let {
-                PluginAssembly(it, config, places, store.plugins(), pluginSurface(spec.surface)).load(id)
+                PluginAssembly(it, settled, places, store.plugins(), pluginSurface(spec.surface)).load(id)
             }
+        // After the plugins started: a section one of them serves can be the session's provider.
+        val served = plugins?.let { pluginProviders(settled, it.live, credentials) }
+        val config = served?.config ?: settled
+        val provider = sessionProvider(spec, config, served, machine, credentials)
         val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
-        val joined = Joined(id, sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty()))
+        val joined = Joined(id, sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty()), plugins, served)
         val parts = SessionParts(provider, tools, store, approval, machine, presence)
         val session = start(spec, config, parts, extensions.stable, joined)
         val claimed = lock ?: claim(store, session.id, spec.surface)
         firstNotices(session, plugins?.live, approval, runsCommands = shell != null, config)
-        val warnings = extensions.notices + servers?.notices.orEmpty() + plugins?.warnings.orEmpty()
+        plugins?.bind(session, detached)
+        val warnings = extensions.notices + servers?.notices.orEmpty() + joined.warnings
         presence?.begin(session.id)
-        val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins?.live)
+        val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins)
         return Opened(session, config, warnings, extensions, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
         if (!opened) {
             withContext(NonCancellable) {
                 servers?.clients?.forEach { it.close() }
-                plugins?.live?.close()
+                plugins?.close()
                 lock?.release()
                 store.close()
             }
@@ -250,7 +254,7 @@ internal class Held(
     val lock: SessionLock,
     val mcp: List<McpClient>,
     val presence: PresenceWriter?,
-    val plugins: LivePlugins?,
+    val plugins: SessionPlugins?,
 )
 
 private class SessionParts(
@@ -261,6 +265,18 @@ private class SessionParts(
     val machine: Machine,
     val presence: PresenceWriter?,
 )
+
+// A stand-in first, then a section a plugin serves, then the configured client.
+private fun sessionProvider(
+    spec: SessionSpec,
+    config: Config,
+    served: PluginProviders?,
+    machine: Machine,
+    credentials: Credentials,
+): Provider =
+    spec.standIns.provider
+        ?: served?.served?.get(config.tiers.code.provider)
+        ?: providerFor(config, machine.http, credentials, spec.standIns.sidecar)
 
 private fun presenceWriter(
     parts: PresenceParts,
@@ -297,6 +313,9 @@ private suspend fun start(
             stable = stable,
             hook = joined.hook,
             id = joined.id,
+            advisors = joined.plugins?.advisors().orEmpty(),
+            tap = joined.plugins?.tap,
+            pluginProviders = joined.served?.served.orEmpty(),
         )
     return when (val origin = spec.origin) {
         is Origin.Resume -> Session.resume(setup, origin.id)
@@ -305,11 +324,17 @@ private suspend fun start(
     }
 }
 
-// What the session takes from the parts built before it: its id, and its hooks as one chain.
+// What the session takes from the parts built before it: its id, its hooks as one chain, and the started plugins
+// with the provider sections they serve.
 private class Joined(
     val id: SessionId,
     val hook: Hook?,
-)
+    val plugins: SessionPlugins?,
+    val served: PluginProviders?,
+) {
+    /** Why a plugin or a provider row a plugin declared was skipped. */
+    val warnings: List<String> get() = plugins?.warnings.orEmpty() + served?.warnings.orEmpty()
+}
 
 /**
  * The session's hooks: the user's `[[hooks.<Event>]]` and Claude Code's `settings.json` hooks first, run as shell

@@ -1,7 +1,10 @@
 package cox.session
 
+import cox.core.Session
+import cox.core.notice
 import cox.pluginapi.PluginManifest
 import cox.pluginapi.Surface
+import cox.pluginhost.CoreFailure
 import cox.pluginhost.Discovered
 import cox.pluginhost.DiscoveredPlugin
 import cox.pluginhost.EffectiveGrants
@@ -10,21 +13,38 @@ import cox.pluginhost.GrantVerdict
 import cox.pluginhost.GrantedLines
 import cox.pluginhost.HostServices
 import cox.pluginhost.LivePlugins
+import cox.pluginhost.ModelCaller
 import cox.pluginhost.PackageState
 import cox.pluginhost.PluginError
 import cox.pluginhost.PluginLoader
 import cox.pluginhost.PluginSource
+import cox.pluginhost.PluginTap
 import cox.pluginhost.StoreKv
+import cox.pluginhost.ToolInvoker
 import cox.pluginhost.WasiMounts
+import cox.pluginhost.advisors
 import cox.pluginhost.providerHostInNet
+import cox.pluginhost.tap
 import cox.pluginhost.verdictFor
+import cox.protocol.Advisor
 import cox.protocol.Config
+import cox.protocol.CoreError
+import cox.protocol.CoreException
 import cox.protocol.Hook
+import cox.protocol.Level
 import cox.protocol.PluginStore
+import cox.protocol.ProviderEvent
+import cox.protocol.Request
 import cox.protocol.SessionId
+import cox.protocol.Tier
 import cox.protocol.Tool
 import cox.protocol.ToolException
+import cox.protocol.ToolResult
 import cox.provider.HttpTransport
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -46,13 +66,83 @@ public class PluginParts(
     public val http: HttpTransport? = null,
 )
 
-/** A session's started plugins, what they add to it, and why any of them did not load, in order. */
+/**
+ * A session's started plugins, what they add to it, and why any of them did not load, in order. It also holds the
+ * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
+ * `cox_model_call`.
+ */
 internal class SessionPlugins(
     val live: LivePlugins,
     val tools: List<Tool>,
     val hooks: List<Pair<String, Hook>>,
     val warnings: List<String>,
-)
+    private val seams: LateSeams = LateSeams(),
+) : AutoCloseable {
+    // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
+    private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
+
+    // Plugin UI is not drawn yet, so a redraw has nothing to mark.
+    val tap: PluginTap = live.tap(redraw = {}, notices = { queued.trySend(it) })
+
+    /** Each plugin granted a decision point, by id; a call-out goes through the session once it is bound. */
+    fun advisors(): Map<String, Advisor> = live.advisors(seams)
+
+    /** Points the plugins at [session], now built, and starts the tap; its notices are emitted from [detached]. */
+    fun bind(
+        session: Session,
+        detached: CoroutineScope,
+    ) {
+        seams.session = session
+        detached.launch {
+            for (batch in queued) batch.forEach { (level, text) -> session.notice(level, text) }
+        }
+        tap.start()
+    }
+
+    override fun close() {
+        tap.close()
+        queued.close()
+        live.close()
+    }
+}
+
+/**
+ * `cox_invoke_tool` and `cox_model_call` for plugins that start before their session exists: until [session] is set
+ * every call is refused, and after it each one runs on the session's own permission path, budget and ledger.
+ */
+internal class LateSeams :
+    ToolInvoker,
+    ModelCaller {
+    var session: Session? = null
+
+    override suspend fun invoke(
+        pluginId: String,
+        name: String,
+        input: JsonElement,
+    ): ToolResult = through { it.plugins.invokeTool(pluginId, name, input) }
+
+    override suspend fun call(
+        pluginId: String,
+        tier: Tier,
+        request: Request,
+    ): List<ProviderEvent> = through { it.plugins.modelCall(pluginId, tier, request) }
+
+    override suspend fun callOwn(
+        pluginId: String,
+        section: String,
+        model: String,
+        request: Request,
+    ): List<ProviderEvent> = through { it.plugins.callOwn(pluginId, section, model, request) }
+
+    private suspend fun <T> through(call: suspend (Session) -> T): T {
+        val session = session ?: throw CoreFailure(CoreError.Denied("the session is not running yet"))
+        return try {
+            call(session)
+        } catch (failure: CoreException) {
+            throw CoreFailure(failure.error, failure)
+        }
+    }
+}
 
 /**
  * The plugin side of session assembly (the archive's `load_plugins_for_surface` and `plugin_tools`): discovers the
@@ -74,19 +164,23 @@ internal class PluginAssembly(
 
     /** Loads and starts the plugins for session [id]. */
     suspend fun load(id: SessionId): SessionPlugins {
-        if (!parts.loader.available) return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), warnings)
+        val plugins = config.plugins
+        if (!parts.loader.available || !plugins.enabled) {
+            return SessionPlugins(LivePlugins(surface), emptyList(), emptyList(), warnings)
+        }
         val found = parts.discover(coxHome, root)
         warnings += found.notices
         val effective = EffectiveGrants.granted(found, store, root)
-        val services = HostServices(kv = StoreKv(store), http = parts.http)
+        val seams = LateSeams()
+        val services = HostServices(kv = StoreKv(store), tools = seams, models = seams, http = parts.http)
         val live = LivePlugins(surface, grants = GrantedLines { effective.lines(it) }, services = services)
         for (plugin in found.plugins) {
             loadable(plugin)?.let { load(live, plugin, it) }
         }
-        warnings += live.start(id, places.cwd)
+        warnings += live.start(id, places.cwd) { plugins.entries[it] }
         val (tools, dropped) = live.tools()
         warnings += dropped
-        return SessionPlugins(live, tools, live.hooks(config.hooks.timeoutS.seconds), warnings)
+        return SessionPlugins(live, tools, live.hooks(config.hooks.timeoutS.seconds), warnings, seams)
     }
 
     private fun load(

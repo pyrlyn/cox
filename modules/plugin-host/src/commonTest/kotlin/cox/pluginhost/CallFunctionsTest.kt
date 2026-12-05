@@ -33,6 +33,13 @@ class CallFunctionsTest {
             failure?.let { throw CoreFailure(it) }
             return listOf(ProviderEvent.TextDelta("ok"))
         }
+
+        override suspend fun callOwn(
+            pluginId: String,
+            section: String,
+            model: String,
+            request: Request,
+        ): List<ProviderEvent> = error("cox_model_call never reaches a plugin's own section")
     }
 
     /** Records every call, so a refusal can prove nothing reached it, and answers [result]. */

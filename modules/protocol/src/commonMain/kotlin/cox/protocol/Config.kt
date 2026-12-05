@@ -3,6 +3,7 @@ package cox.protocol
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.json.JsonElement
 
 // The configuration the core loop reads. These types are the contract; loading, layering and validation belong to
 // the config module, which fills them from files, the environment and flags. Every default below is the value of
@@ -35,6 +36,8 @@ public data class Config(
     public val context: ContextConfig = ContextConfig(),
     /** The user's hook commands and how long one may run. */
     public val hooks: HooksConfig = HooksConfig(),
+    /** `[plugins]`: whether plugins load, each plugin's own table and who answers the decision points. */
+    public val plugins: PluginsConfig = PluginsConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
@@ -97,6 +100,66 @@ public enum class HookKind {
 
     @SerialName("http")
     HTTP,
+}
+
+/** `[plugins]`. Only a plugin granted for its exact package loads, whatever this says. */
+@Serializable
+public data class PluginsConfig(
+    /** `false` loads no plugin at all. */
+    public val enabled: Boolean = true,
+    /** `[plugins.decide]`: which plugin answers each decision point. */
+    public val decide: DecideConfig = DecideConfig(),
+    /**
+     * Every `[plugins.<id>]` table by plugin id, handed unchanged to that plugin's `cox_init`; the plugin checks its
+     * own table. The id is the TOML key, so the config module fills it.
+     */
+    @Transient
+    public val entries: Map<String, JsonElement> = emptyMap(),
+)
+
+/**
+ * `[plugins.decide]`: one plugin per decision point. A point with no plugin is off, so nothing leaves the machine for
+ * it. Each budget is in milliseconds; a later answer is ignored.
+ */
+@Serializable
+public data class DecideConfig(
+    /** The plugin that answers `route`: a main turn's tier, only down. */
+    public val route: String? = null,
+    /** Advice with a confidence below this, or none, is not followed. */
+    public val minConfidence: Double = DEFAULT_MIN_CONFIDENCE,
+    public val routeMs: Long = DEFAULT_ROUTE_MS,
+    /**
+     * `route` offers `cheap` only when a turn on it is predicted to cost at most `1 - route_margin` of the same turn
+     * on `code`: a switch gives up the code tier's warm cache.
+     */
+    public val routeMargin: Double = DEFAULT_ROUTE_MARGIN,
+    /** The plugin that answers `risk`: a tool call's risk, only up. */
+    public val risk: String? = null,
+    public val riskMs: Long = DEFAULT_RISK_MS,
+    /** The plugin that answers `approve_hint`: a caution note, never "looks safe". */
+    public val approveHint: String? = null,
+    public val approveHintMs: Long = DEFAULT_APPROVE_HINT_MS,
+    /** The plugin that answers `compact`: compact now, only earlier. */
+    public val compact: String? = null,
+    public val compactMs: Long = DEFAULT_COMPACT_MS,
+    /** The plugin that answers `rank`: reorder or filter `tool_search` hits, never add. */
+    public val rank: String? = null,
+    public val rankMs: Long = DEFAULT_RANK_MS,
+    /** The plugin that answers `salience`: a score per extracted memory item. */
+    public val salience: String? = null,
+    public val salienceMs: Long = DEFAULT_SALIENCE_MS,
+) {
+    public companion object {
+        /** A tier choice is a high-stakes answer. */
+        public const val DEFAULT_MIN_CONFIDENCE: Double = 0.6
+        public const val DEFAULT_ROUTE_MS: Long = 300
+        public const val DEFAULT_ROUTE_MARGIN: Double = 0.15
+        public const val DEFAULT_RISK_MS: Long = 200
+        public const val DEFAULT_APPROVE_HINT_MS: Long = 200
+        public const val DEFAULT_COMPACT_MS: Long = 500
+        public const val DEFAULT_RANK_MS: Long = 300
+        public const val DEFAULT_SALIENCE_MS: Long = 300
+    }
 }
 
 /** The part of `[context]` a session reads when it opens. */

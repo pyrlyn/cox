@@ -11,6 +11,9 @@ kotlin {
         commonMain.dependencies {
             api(libs.kotlinx.serialization.json)
             api(libs.kotlinx.coroutines.core)
+            // The decision points' question and answer cross the core's boundary inside `Event.Advised` and the
+            // `Advisor` seam, as the archive's `cox-protocol` re-exported `cox-plugin-api` for them.
+            api(project(":plugin-api"))
             implementation(libs.kotlincrypto.hash.sha2)
         }
         commonTest {

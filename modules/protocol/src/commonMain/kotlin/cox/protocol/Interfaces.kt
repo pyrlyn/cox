@@ -1,7 +1,10 @@
 package cox.protocol
 
+import cox.pluginapi.Advice
+import cox.pluginapi.Question
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonElement
+import kotlin.time.Duration
 
 // The seams of the core loop. The loop reaches a model, a tool, a database and a hook runner only through these,
 // so every one of them can be a test double and the loop itself never opens a socket, a file or a process.
@@ -217,6 +220,42 @@ public class ProviderException(
     public val error: ProviderError,
     cause: Throwable? = null,
 ) : Exception(error.describe(), cause)
+
+/** A session failure in flight, for a caller outside the loop: a plugin's tool or model call. */
+public class CoreException(
+    public val error: CoreError,
+    cause: Throwable? = null,
+) : Exception(error.describe(), cause)
+
+/**
+ * One source of decision-point advice: the plugin `[plugins.decide]` names for a point. The core asks, applies the
+ * point's one-way rule itself and keeps the decision; an advisor only answers.
+ */
+public interface Advisor {
+    /** The plugin id `[plugins.decide]` names it by. */
+    public val id: String
+
+    /**
+     * Advice for [question] within [budget], or silence (`null`): a point not granted, a failure, a late or
+     * ill-fitting answer. Never throws; the core falls back to its static pick on silence.
+     */
+    public suspend fun advise(
+        question: Question,
+        budget: Duration,
+    ): Advice?
+}
+
+/**
+ * Where a session offers each event it records, with its rollout sequence number, once it is in the rollout (the
+ * archive's `EventTap`). Called while the session's event log is locked, so it must queue and return, never wait
+ * and never emit.
+ */
+public fun interface EventTap {
+    public fun offer(
+        seq: Long,
+        event: Event,
+    )
+}
 
 /** A tool failure in flight. */
 public class ToolException(

@@ -1,5 +1,8 @@
 package cox.protocol
 
+import cox.pluginapi.Advice
+import cox.pluginapi.Answer
+import cox.pluginapi.DecidePoint
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,6 +75,7 @@ internal fun allEvents(): List<Event> =
         Event.ModeChanged(Mode.ARCHITECT, PermissionMode.PLAN),
         Event.TitleSet("Fix the ledger", false),
         Event.TitleSet("Mine", true),
+        Event.Advised(DecidePoint.Route, "jev", Advice(Answer.Choice(listOf(0u)), 0.9), applied = true),
         Event.Notice(Level.WARN, "hook skipped"),
         Event.TurnDone(TurnId.new(), StopReason.EndTurn),
         Event.Error(CoreError.Interrupted, false),

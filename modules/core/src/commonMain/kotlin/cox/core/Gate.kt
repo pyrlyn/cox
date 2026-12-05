@@ -34,6 +34,8 @@ internal sealed interface Gated {
 internal class Gate(
     private val live: Live,
     private val interrupt: Deferred<Unit>,
+    // Who asked for the calls when it is not the model: a plugin's `cox_invoke_tool`, named on the approval.
+    private val origin: String? = null,
 ) {
     suspend fun pass(
         tool: Tool,
@@ -94,7 +96,7 @@ internal class Gate(
     ): Decision {
         val answer = CompletableDeferred<Decision>()
         live.dial { waiting[call.id] = answer }
-        live.emit(Event.ApprovalRequired(call, why, Source(live.id)))
+        live.emit(Event.ApprovalRequired(call, why, Source(live.id, agent = origin)))
         val decision =
             try {
                 select<Decision> {
