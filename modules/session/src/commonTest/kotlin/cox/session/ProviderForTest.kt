@@ -87,9 +87,14 @@ class ProviderForTest {
     }
 
     @Test
-    fun typesafeHasNoClientInThisBuild() {
+    fun typesafeWithoutItsPluginNamesThePluginAndHowToInstallIt() {
         val e = assertFailsWith<SessionException> { providerFor(Config().onCode(Providers.TYPESAFE), http, A_KEY) }
-        assertIs<SessionError.NotBuilt>(e.error)
+        assertEquals(SessionError.PluginNotLoaded("typesafe", "jev"), e.error)
+        assertEquals(
+            "provider `typesafe` is provided by plugin jev, not loaded; build `plugins/jev` and run " +
+                "`cox plugin install <dir>`",
+            e.message,
+        )
     }
 
     @Test

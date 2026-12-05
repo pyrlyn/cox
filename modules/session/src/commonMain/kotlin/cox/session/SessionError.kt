@@ -23,11 +23,16 @@ public sealed interface SessionError {
             get() = "unknown api `$api` for provider `$owner` (want \"chat\" or \"responses\")"
     }
 
-    /** A provider section whose client is not part of this build yet. */
-    public data class NotBuilt(
-        public val name: String,
+    /**
+     * A section that was built in and now belongs to [plugin], which is not loaded: absent, not granted, or on a host
+     * without plugins. The session's assembly moves such a tier to the default one first, so this is what is left.
+     */
+    public data class PluginNotLoaded(
+        public val section: String,
+        public val plugin: String,
     ) : SessionError {
-        override val message: String get() = "provider `$name` is not available in this build yet"
+        override val message: String
+            get() = "provider `$section` is provided by plugin $plugin, not loaded; ${installPointer(plugin)}"
     }
 
     /** Another process drives session [id]: one writer per rollout. */

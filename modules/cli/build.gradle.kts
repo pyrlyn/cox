@@ -72,6 +72,10 @@ kotlin {
         kotlin.srcDir(embeddedFixtures("fixtures/scenarios", "cox.cli", "ScenarioFixtures"))
         // The archive's `cox --plain` transcript, which the plain surface's test drives the same turn to.
         kotlin.srcDir(embeddedFixtures("fixtures/plain", "cox.cli", "PlainFixtures"))
+        dependencies {
+            // Jev's end-to-end test answers its `cox_http` calls from a server on 127.0.0.1, as the archive's wiremock.
+            implementation(libs.pyrlyn.kit.loopback)
+        }
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.kotlinx.coroutines.test)
