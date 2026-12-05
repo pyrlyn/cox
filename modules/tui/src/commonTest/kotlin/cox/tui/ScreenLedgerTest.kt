@@ -33,16 +33,16 @@ class ScreenLedgerTest {
             ScreenLedger.deferred.values
                 .groupingBy { it.milestone }
                 .eachCount()
-        assertEquals(mapOf("K7" to 17, "K8" to 9, "K10" to 1), byMilestone)
+        assertEquals(mapOf("K7" to 12, "K8" to 9, "K10" to 1), byMilestone)
         assertEquals(107, fixtures.size)
     }
 
     /** The K6x counts: a corrected snapshot counts as placed, and each says why it differs. */
     @Test
     fun theExitCheckPlacesEveryScreen() {
-        assertEquals(43, ScreenLedger.drawn.size)
+        assertEquals(48, ScreenLedger.drawn.size)
         assertEquals(37, ScreenLedger.corrected.size)
-        assertEquals(27, ScreenLedger.deferred.size)
+        assertEquals(22, ScreenLedger.deferred.size)
         assertEquals(fixtures.size, placements().size)
         assertTrue(ScreenLedger.corrected.values.all { it.reason == ScreenLedger.BYTES_NOT_CELLS })
     }
