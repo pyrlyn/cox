@@ -35,18 +35,21 @@ internal class ToolBatch(
     private val live: Live,
     private val turn: TurnId,
     private val interrupt: Deferred<Unit>,
+    // Who asked for the calls when it is not the model; the approval names it.
+    private val origin: String? = null,
 ) {
     private val checkpoints = Checkpoints(live)
     private val setup = live.setup
     private val tools = setup.tools.associateBy { it.spec.name }
     private val hooks = ToolHooks(live)
 
-    suspend fun run(requested: List<Requested>) {
+    /** Runs [requested] and answers each call's result, in the order asked. */
+    suspend fun run(requested: List<Requested>): List<Pair<CallId, ToolResult>> {
         val calls = requested.map(::rated)
         announce(requested, calls)
         val results = HashMap<CallId, ToolResult>()
         val cleared = ArrayList<Cleared>()
-        val gate = Gate(live, interrupt)
+        val gate = Gate(live, interrupt, origin)
         for (asked in calls) {
             val tool = tools[asked.name]
             val call = tool?.let { hooks.pre(it, asked) }
@@ -72,6 +75,7 @@ internal class ToolBatch(
         done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, result)) }
         // Tool results are text the user will search for.
         live.index(done.joinToString("\n") { it.second.visible })
+        return done
     }
 
     // What a call is to the permission decision. An unknown tool has nothing to judge and fails on its own.
