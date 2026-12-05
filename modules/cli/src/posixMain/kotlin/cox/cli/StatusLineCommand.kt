@@ -8,29 +8,17 @@ import cox.sandbox.Backend
 import cox.sandbox.Sandbox
 import cox.sandbox.SandboxScope
 import cox.sanitize.sanitize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import cox.session.KitPipedRunner
+import cox.session.PipedCommand
+import cox.session.PipedRunner
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import process.ChildOutput
-import process.Command
-import process.PipedChild
-import process.ProcessException
-import process.envVars
-import process.spawnPipes
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 // The user's status command (`[tui.status_line]`): the archive's `status_line.rs`. The command is the user's own (a
 // project config cannot set it), but what it prints is untrusted, so the line is sanitized; it runs read-only and
@@ -38,7 +26,6 @@ import kotlin.time.TimeSource
 
 private const val POSIX_SHELL = "/bin/sh"
 private const val DEFAULT_TIMEOUT_MS = 2000
-private const val CHUNK = 1024
 
 /** The most stdout kept from one run; the row shows only the first line. */
 internal const val STATUS_LINE_STDOUT_CAP: Int = 4 * 1024
@@ -154,22 +141,21 @@ internal suspend fun runStatusLine(
     run: StatusLineRun,
     input: JsonObject,
     columns: Int,
+    runner: PipedRunner = KitPipedRunner,
 ): String? {
-    val spawn = Command(run.argv.first(), run.argv.drop(1)).currentDir(run.cwd)
     // A key of this process must not follow the status command: API keys above all.
-    envVars().map { it.first }.filter { it !in CHILD_ENV_ALLOWLIST }.forEach { spawn.envRemove(it) }
-    CHILD_ENV_ALLOWLIST.forEach { key ->
-        val value = run.environment[key]
-        if (value == null) spawn.envRemove(key) else spawn.env(key, value)
-    }
-    spawn.env("COLUMNS", columns.toString())
-    val child =
-        try {
-            withContext(Dispatchers.IO) { spawn.spawnPipes() }
-        } catch (_: ProcessException) {
-            null
-        }
-    val out = child?.use { talk(it, input.toString().encodeToByteArray(), run.timeout) }
+    val env = CHILD_ENV_ALLOWLIST.mapNotNull { key -> run.environment[key]?.let { key to it } }.toMap()
+    val command =
+        PipedCommand(
+            run.argv,
+            run.cwd,
+            env + ("COLUMNS" to columns.toString()),
+            input.toString().encodeToByteArray(),
+            run.timeout,
+            STATUS_LINE_STDOUT_CAP,
+            stderrCap = 0,
+        )
+    val out = runner.run(command)?.takeIf { it.code == 0 && !it.timedOut }?.stdout
     return out?.let {
         sanitize(it.decodeToString())
             .lineSequence()
@@ -178,55 +164,4 @@ internal suspend fun runStatusLine(
             .trim()
             .takeIf(String::isNotEmpty)
     }
-}
-
-/** The capped stdout of a child that ended well within [timeout], or `null`. */
-private suspend fun talk(
-    child: PipedChild,
-    input: ByteArray,
-    timeout: Duration,
-): ByteArray? =
-    coroutineScope {
-        val started = TimeSource.Monotonic.markNow()
-        // Ends the child at the deadline, or as soon as this run is cancelled; a killed child never succeeds.
-        val deadline =
-            launch {
-                try {
-                    delay(timeout)
-                } finally {
-                    child.kill()
-                }
-            }
-        launch(Dispatchers.IO) {
-            try {
-                child.stdin.write(input)
-                child.stdin.close()
-            } catch (_: ProcessException) {
-                // A script that never reads its stdin closes the pipe: not an error.
-            }
-        }
-        launch(Dispatchers.IO) { drain(child.stderr, 0) }
-        val out = async(Dispatchers.IO) { drain(child.stdout, STATUS_LINE_STDOUT_CAP) }.await()
-        val left = (timeout - started.elapsedNow()).coerceAtLeast(1.milliseconds)
-        val status = withContext(Dispatchers.IO) { runCatching { child.waitFor(left) }.getOrNull() }
-        deadline.cancel()
-        out.takeIf { status?.success == true }
-    }
-
-/** Everything [output] writes until it ends, keeping the first [cap] bytes; reading on keeps the child unblocked. */
-private fun drain(
-    output: ChildOutput,
-    cap: Int,
-): ByteArray {
-    val kept = ByteArray(cap)
-    var size = 0
-    val chunk = ByteArray(CHUNK)
-    while (true) {
-        val read = output.read(chunk)
-        if (read < 0) break
-        val take = minOf(read, cap - size)
-        chunk.copyInto(kept, size, 0, take)
-        size += take
-    }
-    return kept.copyOf(size)
 }

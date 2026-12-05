@@ -18,7 +18,7 @@ public actual fun hostMachine(): Machine =
         parser = TreeSitterParser,
         host = PosixHostProbe,
         files = FilesOn(PosixConfinedFiles, Dispatchers.IO),
-        shell = ShellParts(PosixCommandRunner, PosixPathProbe, posixBashHost()),
+        shell = ShellParts(PosixCommandRunner, PosixPathProbe, posixBashHost(), KitPipedRunner),
         home =
             HomeParts(
                 checkpoints = { home, files -> GitCheckpointer(home, files) },

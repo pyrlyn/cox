@@ -32,6 +32,8 @@ kotlin {
         nativeMain.dependencies {
             // The presence records are replaced whole through the kit, as every other file cox rewrites.
             implementation(libs.pyrlyn.kit.fs)
+            // The status line and the user's hook commands run on pipes.
+            implementation(libs.pyrlyn.kit.process)
         }
         commonTest.dependencies {
             implementation(project(":provider-testkit"))
@@ -41,3 +43,4 @@ kotlin {
         }
     }
 }
+

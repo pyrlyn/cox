@@ -15,6 +15,8 @@ public class ShellParts(
     public val runner: CommandRunner,
     public val paths: PathProbe,
     public val bash: BashHost,
+    /** Runs the user's hook commands on pipes; `null` runs none. */
+    public val pipes: PipedRunner? = null,
 )
 
 /**
