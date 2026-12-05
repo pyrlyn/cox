@@ -17,7 +17,19 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":plugin-api"))
+                // The grant and plugin-data store the lifecycle reads and writes.
+                api(project(":protocol"))
+                // Capability lines and package files sort in the archive's UTF-8 byte order.
+                implementation(project(":glob"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlincrypto.hash.sha2)
+            }
+        }
+        named("nativeMain") {
+            dependencies {
+                // Discovery, the package digest and the install layout read and write the plugin directories.
+                implementation(libs.pyrlyn.kit.fs)
+                implementation(libs.kotlinx.io.core)
             }
         }
         // The engine binding is compiled into each platform source set from one directory rather than written in
@@ -31,10 +43,16 @@ kotlin {
                 }
             }
         }
+        // The tests of the binding itself see kwa's types the same way.
+        listOf("macosArm64Test", "linuxX64Test").forEach { platform ->
+            named(platform) { kotlin.srcDir("src/kwaTest/kotlin") }
+        }
         named("posixTest") {
             dependencies {
                 // The plugin binaries are read from fixtures/plugins.
                 implementation(libs.kotlinx.io.core)
+                // The mounts are checked against the real path guard, as a session confines them.
+                implementation(project(":sandbox"))
             }
         }
     }
