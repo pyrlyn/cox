@@ -150,14 +150,17 @@ object ScreenLedger {
                     "PluginScreensTest",
                     "unit/cox_tui__item_render__tests__plugin_rendered.snap",
                     "unit/cox_tui__item_render__tests__fallback_after_timeout.snap",
+                    "unit/cox_tui__status__tests__plugin_segments_wide.snap",
+                    "unit/cox_tui__view__tests__plugin_panel_open_and_closed.snap",
+                    "unit/cox_tui__view__tests__plugin_overlay_snapshot.snap",
+                ) +
+                drawn(
+                    "PluginModalScreensTest",
                     "unit/cox_tui__modal__tests__new_plugin_grant_snapshot.snap",
                     "unit/cox_tui__modal__tests__widened_plugin_grant_shows_the_diff.snap",
                     "unit/cox_tui__modal__tests__project_plugin_grant_shows_its_repository.snap",
                     "unit/cox_tui__modal__tests__plugin_remove_confirm_snapshot.snap",
                     "unit/cox_tui__picker__tests__picker_plugin_lang_snapshot.snap",
-                    "unit/cox_tui__status__tests__plugin_segments_wide.snap",
-                    "unit/cox_tui__view__tests__plugin_panel_open_and_closed.snap",
-                    "unit/cox_tui__view__tests__plugin_overlay_snapshot.snap",
                 )
         ).toMap()
 

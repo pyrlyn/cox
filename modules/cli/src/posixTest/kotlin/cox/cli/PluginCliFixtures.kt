@@ -1,8 +1,5 @@
 package cox.cli
 
-import fs.joinPath
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.toKString
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -12,17 +9,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import platform.posix.getenv
 import kotlin.test.assertEquals
 
 // What the `cox plugin` tests share: a package on disk, a line run, and the parts of `list --json` they read.
-
-/** The committed fixture plugin [id], built from the archive's sources, as the build hands its folder in. */
-@OptIn(ExperimentalForeignApi::class)
-internal fun pluginFixture(id: String): String =
-    joinPath(getenv(FIXTURES)?.toKString() ?: error("$FIXTURES is not set"), id).toString()
-
-private const val FIXTURES = "COX_PLUGIN_FIXTURES"
 
 internal fun manifest(id: String) =
     "api = 1\nid = \"$id\"\nversion = \"0.1.0\"\nname = \"Demo\"\nwasm = \"plugin.wasm\"\n"

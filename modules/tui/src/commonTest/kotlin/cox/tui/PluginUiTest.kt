@@ -48,7 +48,8 @@ internal class CountingBus {
         for (cmd in cmds) {
             val render = (cmd as? Cmd.Plugin)?.request as? PluginRequest.Render ?: continue
             calls++
-            serve(state, plugin(state, PluginMsg.Rendered(render.plugin, render.input.slot, text("${render.plugin} #$calls"))))
+            val answer = PluginMsg.Rendered(render.plugin, render.input.slot, text("${render.plugin} #$calls"))
+            serve(state, plugin(state, answer))
         }
     }
 }
@@ -135,7 +136,8 @@ class PluginUiTest {
 
         val panel = plugin(state, PluginMsg.Command("acme", CommandOut.TogglePanel))
         assertEquals("acme", state.pluginPanel)
-        assertEquals(listOf(PluginRequest.Render("acme", RenderIn(Slot.Panel, WIDE.toUShort(), PANEL_ROWS.toUShort()))), requests(panel))
+        val rows = RenderIn(Slot.Panel, WIDE.toUShort(), PANEL_ROWS.toUShort())
+        assertEquals(listOf(PluginRequest.Render("acme", rows)), requests(panel))
 
         val overlay = plugin(state, PluginMsg.Command("acme", CommandOut.OpenOverlay))
         assertEquals(Modal.Plugin("acme"), state.modal)
