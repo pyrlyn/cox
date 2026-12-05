@@ -20,7 +20,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
-| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | PR_URL |
+| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | |
 | K7x | All of the above in one tree and the exit check | |
