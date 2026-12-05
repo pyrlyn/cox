@@ -1,18 +1,23 @@
 package cox.cli
 
 import cox.pluginhost.DiscoveredPlugin
+import cox.pluginhost.Fetched
 import cox.pluginhost.GrantVerdict
+import cox.pluginhost.InstallSource
 import cox.pluginhost.LINK_DIGEST
 import cox.pluginhost.PackageState
 import cox.pluginhost.PackageUnreadable
 import cox.pluginhost.PluginSource
+import cox.pluginhost.Staging
 import cox.pluginhost.activateVersion
 import cox.pluginhost.checkGrant
 import cox.pluginhost.discover
 import cox.pluginhost.grantScope
 import cox.pluginhost.linkPackage
 import cox.pluginhost.loadManifest
+import cox.pluginhost.parseInstallSource
 import cox.pluginhost.pluginDir
+import cox.pluginhost.recordOf
 import cox.pluginhost.shortDigest
 import cox.pluginhost.stagePackage
 import cox.protocol.GrantScope
@@ -26,37 +31,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 private const val NO_ROOT = "no repository root to scope the grant to"
-
-/**
- * `cox plugin install <dir> [--yes]`: validates and digests [source] through the same `loadManifest` discovery uses,
- * copies it into `versions/<digest12>/`, makes it current, then asks for its capabilities, recording the directory so
- * `update` can re-read it. Nothing in it runs. A URL or git source is K7u's and is refused here.
- */
-internal suspend fun PluginCli.install(
-    source: String,
-    yes: Boolean,
-): Int {
-    if ("://" in source || source.startsWith("git+")) {
-        throw PluginCommandException(
-            "cox plugin install takes a local package directory; URL and git sources are not built yet",
-        )
-    }
-    val dir = resolved("install", source)
-    val loaded = loadedOrRefused("install", dir, expectId = null)
-    val manifest = loaded.manifest
-    val digest12 = shortDigest(loaded.digest)
-    val target = pluginDir(home, manifest.id)
-    val dest = stagePackage(dir, target, loaded.digest)
-    activateVersion(target, digest12)
-    out("installed ${manifest.id} v${sanitize(manifest.version)} (digest $digest12) into $dest")
-    val recorded = sourceOf("path", dir, "digest" to loaded.digest)
-    withStore { store ->
-        val lines = ArrayList<String>()
-        decide(lines, store, Decision(manifest, GrantScope.User, loaded.digest, recorded, yes))
-        lines.forEach(::out)
-    }
-    return EXIT_OK
-}
 
 /**
  * `cox plugin link <dir> [--yes]`: uses a built package in place, copying nothing, and runs the same approval as
@@ -183,7 +157,7 @@ internal fun defaultSource(plugin: DiscoveredPlugin): JsonElement =
         else -> sourceOf("path", plugin.dir)
     }
 
-private fun PluginCli.resolved(
+internal fun PluginCli.resolved(
     verb: String,
     source: String,
 ): String =
