@@ -24,13 +24,15 @@ public sealed interface Cell {
         override val done: Boolean get() = true
     }
 
-    /** A reply, streaming until [finished]. */
+    /** A reply, streaming until [finished]; a plugin may draw it once it is ([render]). */
     public data class Assistant(
         public val item: ItemId,
         override val text: String,
         public val finished: Boolean = false,
+        public val render: ItemRender = ItemRender.Builtin,
     ) : Cell {
-        override val done: Boolean get() = finished
+        // A render on its way holds the cell in view, so it never reaches the scrollback drawn the wrong way.
+        override val done: Boolean get() = finished && render !is ItemRender.Pending
     }
 
     /** A thought, drawn as one count line until `Ctrl+T` shows it whole. */
@@ -44,7 +46,7 @@ public sealed interface Cell {
 
     /**
      * A tool call's card. [started] is the tick it was requested at, so elapsed time is ticks; [user] marks a
-     * composer `!` line rather than a call the model asked for.
+     * composer `!` line rather than a call the model asked for; a plugin may draw its body once it ends ([render]).
      */
     public data class Tool(
         public val call: ToolCall,
@@ -52,8 +54,9 @@ public sealed interface Cell {
         public val result: ToolResult? = null,
         public val started: Long = 0,
         public val user: Boolean = false,
+        public val render: ItemRender = ItemRender.Builtin,
     ) : Cell {
-        override val done: Boolean get() = result != null
+        override val done: Boolean get() = result != null && render !is ItemRender.Pending
         override val text: String get() = output
     }
 

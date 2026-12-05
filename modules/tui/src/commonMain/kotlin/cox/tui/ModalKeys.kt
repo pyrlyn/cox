@@ -20,6 +20,10 @@ internal fun modalKey(
         is Modal.Agents -> agentsKey(state, open, key)
         is Modal.Transcript -> transcriptKey(state, open, key)
         is Modal.EditTheme -> themeEditorKey(state, open, key)
+        // A full-screen plugin overlay has no keys of its own but `Esc`.
+        is Modal.Plugin -> emptyList<Cmd>().also { if (key.code != KeyCode.Named.Esc) state.modal = open }
+        is Modal.PluginGrant -> grantKey(state, open.dialog, key)
+        is Modal.PluginRemove -> removeKey(state, open, key)
     }
 
 private fun closes(key: Key): Boolean = key.code == KeyCode.Named.Esc || key.char == "?"
@@ -101,6 +105,13 @@ private fun chosen(
 
         // The theme picker answers its own keys (themeKey) and never gets here.
         PickerKind.Themes -> {}
+
+        // The second step of `/plugin new` without `--lang`.
+        PickerKind.PluginLang -> {
+            val (name, with) = state.pendingPluginNew ?: return emptyList()
+            state.pendingPluginNew = null
+            return listOf(Cmd.PluginMgmt(PluginMgmtRequest.New(name, row, with)))
+        }
     }
     return emptyList()
 }

@@ -1,5 +1,6 @@
 package cox.tui
 
+import cox.pluginapi.CommandDecl
 import cox.protocol.CallId
 import cox.protocol.Mode
 import cox.protocol.PermissionMode
@@ -49,8 +50,9 @@ public class State(
     /** Commands read from markdown files when the session opened; a built-in of the same name wins. */
     public var fileCommands: List<cox.protocol.CommandRow> = emptyList()
 
-    /** The `/` palette's names, the built-in commands first, then the [fileCommands]. */
-    public val commands: List<String> get() = SlashCommands.rows(fileCommands).map { it.name }
+    /** The `/` palette's names, the built-in commands first, then the [fileCommands], then the [pluginCommands]. */
+    public val commands: List<String>
+        get() = SlashCommands.rows(fileCommands).map { it.name } + pluginCommands.map { it.name }
 
     /** Branches `Tab` offers after `git checkout` and the other subcommands that take one; the runtime lists them. */
     public var gitBranches: List<String> = emptyList()
@@ -179,6 +181,27 @@ public class State(
 
     /** The pointer shape last asked for through OSC 22, so a move onto the same shape asks for nothing. */
     public var pointer: Pointer = Pointer.Default
+
+    /** Every plugin slot declared so far and its last good render, in the order they were declared. */
+    public val pluginSlots: MutableList<PluginSlot> = mutableListOf()
+
+    /** The plugin whose panel is shown above the composer; at most one is. */
+    public var pluginPanel: String? = null
+
+    /** The plugin leader was just pressed: the next key, a plugin's or not, goes to the plugins and nowhere else. */
+    public var pluginLeader: Boolean = false
+
+    /** Plugin render targets for finished cells, as `(plugin, target)`, in declare order. */
+    public val pluginRenderers: MutableList<Pair<String, String>> = mutableListOf()
+
+    /** The plugins' commands, named `<id>:<name>`, after the built-in and file commands in the palette. */
+    public var pluginCommands: List<CommandDecl> = emptyList()
+
+    /** Plugin grant dialogs behind the open one: there is one modal slot. */
+    public val pendingGrants: ArrayDeque<PluginGrantDialog> = ArrayDeque()
+
+    /** `/plugin new <name> [--with ...]` waiting for the language picker, as `(name, with)`. */
+    internal var pendingPluginNew: Pair<String, List<String>>? = null
 
     /** What the cell renderers need for a [width]-column render. */
     public fun look(width: Int): Look =

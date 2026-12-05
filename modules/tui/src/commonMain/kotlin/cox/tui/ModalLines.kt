@@ -18,6 +18,8 @@ public fun modalLines(
         is Modal.Question -> questionLines(state, open)
         is Modal.Choose -> pickerLines(state, open.picker)
         is Modal.EditTheme -> open.editor.lines(state.glyphs, state.theme)
+        is Modal.PluginGrant -> grantLines(open.dialog, state.glyphs, state.theme)
+        is Modal.PluginRemove -> removeLines(open, state.theme)
         else -> emptyList()
     }
 
