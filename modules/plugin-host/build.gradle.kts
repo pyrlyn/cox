@@ -18,13 +18,24 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":plugin-api"))
-                // `api`: the host-function seams speak the session's types (events, tool results, requests).
+                // `api`: the host-function seams speak the session's types (events, tool results, requests), and the
+                // lifecycle reads and writes the grant and plugin-data store.
                 api(project(":protocol"))
                 // `api`: `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack.
                 api(project(":provider"))
                 // Plugin text leaving the host is cleaned and scrubbed as the archive's `clean` did.
                 implementation(project(":sanitize"))
+                // Capability lines and package files sort in the archive's UTF-8 byte order.
+                implementation(project(":glob"))
                 implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlincrypto.hash.sha2)
+            }
+        }
+        named("nativeMain") {
+            dependencies {
+                // Discovery, the package digest and the install layout read and write the plugin directories.
+                implementation(libs.pyrlyn.kit.fs)
+                implementation(libs.kotlinx.io.core)
             }
         }
         commonTest {
@@ -44,10 +55,16 @@ kotlin {
                 }
             }
         }
+        // The tests of the binding itself see kwa's types the same way.
+        listOf("macosArm64Test", "linuxX64Test").forEach { platform ->
+            named(platform) { kotlin.srcDir("src/kwaTest/kotlin") }
+        }
         named("posixTest") {
             dependencies {
                 // The plugin binaries are read from fixtures/plugins.
                 implementation(libs.kotlinx.io.core)
+                // The mounts are checked against the real path guard, as a session confines them.
+                implementation(project(":sandbox"))
             }
         }
     }

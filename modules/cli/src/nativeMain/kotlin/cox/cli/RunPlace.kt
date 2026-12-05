@@ -70,7 +70,12 @@ internal class RunPlace(
     /** MCP as this line reaches it: tokens in the keyring, and [login] where a person can open a URL. */
     fun mcpHost(login: Prompt? = null): McpHost {
         val devices = host.devices
-        return McpHost(devices.mcp(host.environment), KeyringSecrets(devices.keyring), devices.opener, login)
+        return McpHost(
+            devices.mcp.platform(host.environment),
+            KeyringSecrets(devices.mcp.keyring),
+            devices.mcp.opener,
+            login,
+        )
     }
 }
 

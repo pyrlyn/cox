@@ -18,6 +18,10 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalNativeApi::class)
 private val UI_ROWS = if (Platform.osFamily == OsFamily.WINDOWS) emptyList() else listOf("keybindings")
 
+// Plugins do not run on Windows until kwa builds there, and the doctor says so; elsewhere none are discovered here.
+@OptIn(ExperimentalNativeApi::class)
+private val PLUGIN_ROWS = if (Platform.osFamily == OsFamily.WINDOWS) listOf("plugins") else emptyList()
+
 private fun Ran.rows(): List<Map<String, String>> =
     (Json.parseToJsonElement(out.joinToString("\n")) as JsonArray).map { row ->
         (row as JsonObject).mapValues { it.value.jsonPrimitive.content }
@@ -44,7 +48,7 @@ class DoctorCommandTest {
                     "git",
                     "terminal",
                     "voice",
-                ) + UI_ROWS + listOf("mcp sandbox", "mcp auth web"),
+                ) + UI_ROWS + listOf("mcp sandbox") + PLUGIN_ROWS + listOf("mcp auth web"),
                 rows.map { it.getValue("check") },
             )
             val byCheck = rows.associateBy { it.getValue("check") }

@@ -14,8 +14,10 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -37,6 +39,20 @@ class PluginHostTest {
                 input
             }
     }
+
+    /** Ported from `stop_flags_is_stopped_without_closing_the_worker`: `stop` marks liveness and closes nothing. */
+    @Test
+    fun stopFlagsIsStoppedAndTheWorkerStillServes() =
+        runBlocking<Unit> {
+            PluginHost("t", FakeInstance(setOf("echo")), 1.seconds).use { host ->
+                assertFalse(host.isStopped())
+                host.stop()
+                host.stop()
+                assertTrue(host.isStopped())
+
+                assertContentEquals(input, host.call(Lane.CONTROL, "echo", input, 1.seconds))
+            }
+        }
 
     @Test
     fun controlCallsAreServedBeforeEvents() =

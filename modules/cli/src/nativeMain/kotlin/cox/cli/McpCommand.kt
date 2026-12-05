@@ -127,7 +127,8 @@ private suspend fun serve(
         val names = selected(matches.value("tools"), matches.flag("allow_write"))
         val tools = servedTools(hostMachine(), store, places, detached, names)
         val server = ToolServer(tools, neverGate(config, places), servedCx(config, places, store), IMPLEMENTATION)
-        place.host.devices.serve(server)
+        place.host.devices.mcp
+            .serve(server)
     } finally {
         detached.cancel()
         store.close()

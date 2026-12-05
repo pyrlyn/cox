@@ -20,10 +20,13 @@ import kwa.module.ValueType
 import kwa.validation.ModuleValidationException
 import kwa.validation.validateModule
 import kwa.wasi.HostClock
+import kwa.wasi.HostFileSystem
 import kwa.wasi.HostRandom
 import kwa.wasi.MEMORY_EXPORT
+import kwa.wasi.Preopen
 import kwa.wasi.Wasi
 import kwa.wasi.WasiConfig
+import kwa.wasi.WasiException
 
 // macOS and Linux run plugins on kwa.
 internal actual fun platformEngine(): PluginEngine? = KwaEngine()
@@ -34,8 +37,10 @@ internal actual fun platformEngine(): PluginEngine? = KwaEngine()
  * kwa's WASI only when the manifest asks for it. Any other import fails the load, as it failed extism's link.
  */
 internal class KwaEngine(
-    /** What a WASI guest sees: no arguments, no environment and no directories, as extism gave it (P16). */
-    private val wasiConfig: () -> WasiConfig = { WasiConfig(clock = HostClock, random = HostRandom) },
+    /** What a WASI guest sees: no arguments and no environment, as extism gave it (P16), and its granted mounts. */
+    private val wasiConfig: (List<Preopen>) -> WasiConfig = { preopens ->
+        WasiConfig(clock = HostClock, random = HostRandom, preopens = preopens)
+    },
 ) : PluginEngine {
     override fun load(
         wasm: ByteArray,
@@ -62,7 +67,7 @@ internal class KwaEngine(
         val kernel = ExtismKernel(room = { setup.memoryBytes - guest.bytes() }, log = setup.log)
         val call = CurrentCall(setup.pluginId)
         val resolver = Imports(module, store, kernel, setup.hostFunctions, call).resolver()
-        val wasi = if (setup.wasi) Wasi(wasiConfig()) else null
+        val wasi = if (setup.wasi.wasi) Wasi(wasiConfig(preopens(setup.wasi.mounts))) else null
         val instance =
             try {
                 store.instantiate(module, wasi?.imports(store, resolver) ?: resolver)
@@ -113,6 +118,18 @@ internal class KwaEngine(
 }
 
 private fun ModuleInstance.function(name: String): FunctionInstance? = export(name) as? FunctionInstance
+
+/** The granted mounts as kwa preopens, a read-only one behind [ReadOnlyFileSystem]; a missing one fails the load. */
+internal fun preopens(mounts: List<Mount>): List<Preopen> =
+    mounts.map { mount ->
+        val host =
+            try {
+                HostFileSystem(mount.host)
+            } catch (bad: WasiException) {
+                throw PluginError.Load("cannot mount ${mount.host}: ${bad.message}", bad)
+            }
+        Preopen(mount.guest, if (mount.readOnly) ReadOnlyFileSystem(host) else host)
+    }
 
 /** The guest's exported memory, once there is an instance: what it holds counts against the cap with the kernel's. */
 internal class GuestMemory {
