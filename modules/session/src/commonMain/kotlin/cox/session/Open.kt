@@ -154,7 +154,11 @@ public class Opened internal constructor(
     public val pluginRedraws: Redraws? get() = held.plugins?.live?.redraws
 
     /** The plugins that did not load for want of the user's approval, in discovery order. */
-    public val grantAsks: List<GrantAsk> get() = held.plugins?.report?.asks.orEmpty()
+    public val grantAsks: List<GrantAsk> get() =
+        held.plugins
+            ?.report
+            ?.asks
+            .orEmpty()
 
     /** [other]'s rollout, for a sibling's read-only view; empty when the store cannot read it. */
     public suspend fun rolloutOf(other: SessionId): List<Event> =
