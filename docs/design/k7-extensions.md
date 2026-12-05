@@ -18,7 +18,11 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
+<<<<<<< HEAD
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
+=======
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | this pull request (the hook seam, hooks, tools and loading); the provider, event tap, advisor and UI render follow in a second |
+>>>>>>> 8c9c3ddf4bba8d880565d658267f49f136865733
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | |
