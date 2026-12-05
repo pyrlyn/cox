@@ -8,6 +8,7 @@ import cox.protocol.CoreError
 import cox.protocol.CoreException
 import cox.protocol.Event
 import cox.protocol.EventTap
+import cox.protocol.ExternalAgent
 import cox.protocol.Hook
 import cox.protocol.HookEvent
 import cox.protocol.HunkReverter
@@ -83,6 +84,11 @@ public data class SessionSetup(
      * them gets it as [provider] instead.
      */
     public val pluginProviders: Map<String, Provider> = emptyMap(),
+    /**
+     * The external agents granted plugins declared, one driver each, in plugin id order: what a subagent dispatch
+     * runs by name (K8). The core starts none of them itself.
+     */
+    public val externalAgents: List<ExternalAgent> = emptyList(),
     /** Measures how long a thought and a tool call took. */
     public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     public val clock: Clock = Clock.System,
@@ -106,6 +112,9 @@ public class Session private constructor(
 
     /** The session's id. */
     public val id: SessionId get() = live.id
+
+    /** The external agents this session may dispatch to by name, as [SessionSetup.externalAgents] gave them. */
+    public val externalAgents: List<ExternalAgent> get() = live.setup.externalAgents
 
     /**
      * The events of the session, in order. The stream is bounded: a turn waits when nobody reads it, so read it

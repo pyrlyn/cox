@@ -34,6 +34,10 @@ kotlin {
             api(project(":ext"))
             // Granted plugins add hooks and tools to the session; the machine carries the plugin parts, so it is API.
             api(project(":plugin-host"))
+            // An external agent is a child on pipes, and `AgentProcess` is a `Pipe` its ACP driver speaks JSON-RPC on.
+            api(project(":jsonrpc"))
+            // An external agent's stderr and error text are agent-written strings, made terminal-safe before shown.
+            implementation(project(":sanitize"))
         }
         nativeMain.dependencies {
             // The presence records are replaced whole through the kit, as every other file cox rewrites.
