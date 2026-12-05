@@ -2,6 +2,7 @@ package cox.session
 
 import cox.core.Session
 import cox.core.notice
+import cox.pluginapi.CloudAgentDecl
 import cox.pluginapi.PluginManifest
 import cox.pluginapi.Surface
 import cox.pluginhost.CoreFailure
@@ -71,10 +72,19 @@ public class PluginParts(
     public val agents: AgentParts? = null,
 )
 
-/** How external agents are checked on disk and started on this machine. */
+/** How external agents are checked on disk and started on this machine, and how cloud agents read the repository. */
 public class AgentParts(
     public val files: ProgramFiles,
     public val spawner: AgentSpawner,
+    public val git: GitRead,
+)
+
+/** The agents granted plugins declare, in plugin id order. */
+internal class PluginAgents(
+    /** Each `[[external_agents]]` entry, resolved and wrapped. */
+    val external: List<ExternalAgentCommand> = emptyList(),
+    /** Each `[[cloud_agents]]` entry, as declared: nothing of the plugin runs for one. */
+    val cloud: List<CloudAgentDecl> = emptyList(),
 )
 
 /**
@@ -88,8 +98,7 @@ internal class SessionPlugins(
     val hooks: List<Pair<String, Hook>>,
     val warnings: List<String>,
     private val seams: LateSeams = LateSeams(),
-    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
-    val externalAgents: List<ExternalAgentCommand> = emptyList(),
+    val agents: PluginAgents = PluginAgents(),
 ) : AutoCloseable {
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
@@ -174,7 +183,8 @@ internal class PluginAssembly(
     private val wrap: (program: String, args: List<String>) -> List<String>,
 ) {
     private val warnings = ArrayList<String>()
-    private val agents = ArrayList<ExternalAgentCommand>()
+    private val external = ArrayList<ExternalAgentCommand>()
+    private val cloud = ArrayList<CloudAgentDecl>()
     private val coxHome = places.home.toString()
     private val root = places.projectRoot
 
@@ -192,13 +202,16 @@ internal class PluginAssembly(
         val live = LivePlugins(surface, grants = GrantedLines { effective.lines(it) }, services = services)
         for (plugin in found.plugins) {
             val manifest = loadable(plugin) ?: continue
-            if (load(live, plugin, manifest)) agents += externalAgents(plugin, manifest)
+            if (load(live, plugin, manifest)) {
+                external += externalAgents(plugin, manifest)
+                cloud += manifest.cloudAgents
+            }
         }
         warnings += live.start(id, places.cwd) { plugins.entries[it] }
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, agents)
+        return SessionPlugins(live, tools, hooks, warnings, seams, PluginAgents(external, cloud))
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.

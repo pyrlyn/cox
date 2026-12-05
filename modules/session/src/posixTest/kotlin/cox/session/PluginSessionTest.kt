@@ -247,6 +247,31 @@ class PluginAgentsSessionTest {
             assertEquals(listOf(leftOut), opened.warnings)
             assertEquals(emptyList(), opened.session.externalAgents)
         }
+
+    @Test
+    fun aPluginsCloudAgentWithoutItsKeyIsLeftOutWithAWarning() =
+        withHome { home ->
+            install(home, "cursor-cloud", fixture("cursor-cloud"))
+
+            val (opened, _) = run(home, TEXT)
+
+            assertEquals(listOf("cloud agent cursor-cloud left out: CURSOR_API_KEY is not set"), opened.warnings)
+            assertEquals(emptyList(), opened.session.externalAgents)
+        }
+
+    @Test
+    fun aPluginsCloudAgentWithItsKeyIsABackgroundOnlyAgent() =
+        withHome { home ->
+            install(home, "cursor-cloud", fixture("cursor-cloud"))
+            val key = Credentials({ if (it == "CURSOR_API_KEY") "test-cursor-key" else null }, { null })
+
+            val (opened, _) = run(home, TEXT, credentials = key)
+
+            assertEquals(emptyList(), opened.warnings)
+            val agent = opened.session.externalAgents.single()
+            assertEquals("cursor-cloud", agent.name)
+            assertTrue(agent.backgroundOnly)
+        }
 }
 
 private const val TEXT = """{"turn":[{"text":"ok"}]}"""
@@ -269,6 +294,7 @@ private suspend fun run(
     scenario: String,
     config: Config = Config(),
     machine: Machine = machine(),
+    credentials: Credentials = Credentials.NONE,
 ): Pair<Opened, List<Event>> =
     coroutineScope {
         val spec =
@@ -277,7 +303,7 @@ private suspend fun run(
                 places = Places(work(home), home),
                 standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
             )
-        val opened = openSession(spec, machine, Credentials.NONE, this)
+        val opened = openSession(spec, machine, credentials, this)
         val seen = ArrayList<Event>()
         launch { for (event in opened.session.events) seen += event }
         opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))

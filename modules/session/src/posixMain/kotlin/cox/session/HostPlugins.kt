@@ -42,5 +42,5 @@ internal fun hostPlugins(): PluginParts =
         },
         loader = PluginLoader(),
         http = KitTransport.withoutRedirects(),
-        agents = AgentParts(HostProgramFiles, KitAgentSpawner),
+        agents = AgentParts(HostProgramFiles, KitAgentSpawner, HostGit),
     )
