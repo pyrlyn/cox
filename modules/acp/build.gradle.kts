@@ -20,6 +20,8 @@ kotlin {
             implementation(project(":patch"))
             // The editor's text is split into lines the way every cox tool splits it.
             implementation(project(":tools"))
+            // A plugin's `acp` external agent starts the way `:session` starts every agent, and plugs in as its client.
+            implementation(project(":session"))
             implementation(libs.kotlinx.io.core)
         }
         commonTest {

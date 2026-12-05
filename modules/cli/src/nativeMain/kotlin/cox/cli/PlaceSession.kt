@@ -1,5 +1,6 @@
 package cox.cli
 
+import cox.acp.AcpAgentDrivers
 import cox.protocol.Config
 import cox.provider.Credentials
 import cox.session.Opened
@@ -35,6 +36,7 @@ internal suspend fun RunPlace.open(
                     provider = double(environment, host.cwd),
                     asks = asks,
                     sidecar = processSidecar(environment, home),
+                    acpAgents = AcpAgentDrivers,
                 ),
         )
     // Provider keys still come from the environment only; the keyring holds MCP tokens so far.

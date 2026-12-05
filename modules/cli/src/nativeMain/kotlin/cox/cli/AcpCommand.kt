@@ -1,5 +1,6 @@
 package cox.cli
 
+import cox.acp.AcpAgentDrivers
 import cox.acp.AcpServer
 import cox.acp.FactoryException
 import cox.acp.FactoryRequest
@@ -75,6 +76,7 @@ private class AcpFactory(
                         provider = double(environment, place.host.cwd),
                         tools = clientTools(request.link, request.clientFs, request.clientTerminal),
                         sidecar = processSidecar(environment, place.home),
+                        acpAgents = AcpAgentDrivers,
                     ),
             )
         // Provider keys come from the environment only, as in `cox run`; the keyring holds MCP tokens so far.
