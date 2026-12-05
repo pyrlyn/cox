@@ -154,6 +154,19 @@ WIRE_COPIES: tuple[tuple[Path, Path, tuple[str, ...]], ...] = (
     (Path("fixtures/lmstudio"), Path("fixtures/lmstudio"), ("models.json",)),
     # What an external ACP agent reports for one prompt, and the event stream the archive's fold made of it.
     (Path("crates/cox-acp/tests/fixtures"), Path("fixtures/acp"), ("acp_updates.jsonl",)),
+    # Cursor's Cloud Agents answers as the archive's client was tested against: `:cloud-agents` reads the same ones.
+    (
+        Path("crates/cox-cursor-cloud/tests/fixtures"),
+        Path("fixtures/cloud-agents"),
+        ("create_agent_response.json", "get_run_finished.json", "stream_events.json", "usage.json"),
+    ),
+    # One whole recorded run, create to usage, that the archive's offline end-to-end test served: the session's
+    # cloud driver is held to it.
+    (
+        Path("crates/cox/tests/fixtures/cursor-cloud"),
+        Path("fixtures/cloud-agents-run"),
+        ("create_agent.json", "stream.sse", "usage.json"),
+    ),
     # The golden event stream the archive's cell snapshots replay: `:tui` replays it to draw the same cells.
     (Path("fixtures/events"), Path("fixtures/tui-events"), ("transcript.jsonl",)),
     # `cox --plain` on a scripted turn under a terminal, as the screen reader hears it: `:cli` drives the same turn.
