@@ -16,18 +16,24 @@ import cox.provider.KitTransport
  * no browser opens; the binary's `main` wires the real ones.
  */
 internal class Devices(
-    /** Where MCP tokens live. */
-    val keyring: Keyring = DisabledKeyring("the keyring is off in this process"),
-    /** How MCP servers are started and reached, given the environment of the line. */
-    val mcp: (Map<String, String>) -> McpPlatform = ::childPlatform,
-    /** Opens a login URL a person asked for. */
-    val opener: Opener = Opener { false },
-    /** Serves `cox mcp` until the client hangs up; the binary serves on its own stdin and stdout. */
-    val serve: suspend (ToolServer) -> Unit = { it.serveStdio() },
+    /** What `cox mcp` and the MCP client reach. */
+    val mcp: McpDevices = McpDevices(),
     /** Starts `--on`'s launcher; the binary's starts the real ssh, docker, limactl or colima. */
     val targets: TargetRunner = NO_TARGETS,
     /** The terminal `doctor` asks and the plain surface reads. */
     val terminal: TerminalDevices = TerminalDevices(),
+)
+
+/** The MCP side of [Devices]: the client's tokens, servers and login browser, and the server's streams. */
+internal class McpDevices(
+    /** Where MCP tokens live. */
+    val keyring: Keyring = DisabledKeyring("the keyring is off in this process"),
+    /** How MCP servers are started and reached, given the environment of the line. */
+    val platform: (Map<String, String>) -> McpPlatform = ::childPlatform,
+    /** Opens a login URL a person asked for. */
+    val opener: Opener = Opener { false },
+    /** Serves `cox mcp` until the client hangs up; the binary serves on its own stdin and stdout. */
+    val serve: suspend (ToolServer) -> Unit = { it.serveStdio() },
 )
 
 /** cox as an MCP client and server names itself with the build's version. */
