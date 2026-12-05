@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     id("cox.module")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // The readiness benchmark (K7b): an executable of the test code, so it reaches the fixtures and the harness, linked
@@ -17,8 +18,13 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":plugin-api"))
-                // The grant and plugin-data store the lifecycle reads and writes.
+                // `api`: the host-function seams speak the session's types (events, tool results, requests), and the
+                // lifecycle reads and writes the grant and plugin-data store.
                 api(project(":protocol"))
+                // `api`: `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack.
+                api(project(":provider"))
+                // Plugin text leaving the host is cleaned and scrubbed as the archive's `clean` did.
+                implementation(project(":sanitize"))
                 // Capability lines and package files sort in the archive's UTF-8 byte order.
                 implementation(project(":glob"))
                 implementation(libs.kotlinx.coroutines.core)
@@ -32,6 +38,12 @@ kotlin {
                 // Install from git or an archive runs `git` and `tar` as bounded children.
                 implementation(libs.pyrlyn.kit.process)
                 implementation(libs.kotlinx.io.core)
+            }
+        }
+        commonTest {
+            dependencies {
+                // The scripted transport `cox_http` is tested over.
+                implementation(project(":provider-testkit"))
             }
         }
         // The engine binding is compiled into each platform source set from one directory rather than written in
