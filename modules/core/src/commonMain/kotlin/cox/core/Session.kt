@@ -5,6 +5,9 @@ import cox.protocol.Checkpointer
 import cox.protocol.Config
 import cox.protocol.CoreError
 import cox.protocol.Event
+import cox.protocol.Hook
+import cox.protocol.HookEvent
+import cox.protocol.HookOutcome
 import cox.protocol.HunkReverter
 import cox.protocol.Level
 import cox.protocol.Message
@@ -24,6 +27,8 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -55,6 +60,11 @@ public data class SessionSetup(
     public val tier: Tier = Tier.CODE,
     /** The instruction files and skills index the instructions block carries. */
     public val stable: Stable = Stable(),
+    /**
+     * The session's hooks: the user's shell hooks and plugin hooks as one chain; `null` runs none. The core asks it
+     * at each trigger point and never starts a process itself.
+     */
+    public val hook: Hook? = null,
     /** Measures how long a thought and a tool call took. */
     public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     public val clock: Clock = Clock.System,
@@ -146,6 +156,7 @@ public class Session private constructor(
             interrupt()
             // The running turn, if there is one, ends on the interrupt; no other can start any more.
             turns.withLock { }
+            HookSite(live).fire(HookEvent.SESSION_END)
             live.setup.tools.forEach { it.shutdown() }
             live.close()
         }
@@ -161,8 +172,20 @@ public class Session private constructor(
         turns.withLock {
             // A fresh signal: an interrupt that came between turns stopped nothing and must not stop this one.
             val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
-            if (signal != null) Turn(live, signal).run(input)
+            if (signal != null) {
+                sessionStart()
+                Turn(live, signal).run(input)
+            }
         }
+    }
+
+    // The first turn is the first moment the session is used, so `SessionStart` fires then, once; what a hook adds
+    // rides in every later request's volatile block.
+    private suspend fun sessionStart() {
+        val source = live.dial { startup.also { startup = null } } ?: return
+        val outcome = HookSite(live).fireIfWanted(HookEvent.SESSION_START, buildJsonObject { put("source", source) })
+        val context = (outcome as? HookOutcome.Modify)?.let { HookSite.promptRewrite("", it.input).second }
+        if (context != null) live.dial { startupContext = "$context\n" }
     }
 
     // Files and history must not move under a running turn; holding the turn lock also keeps one from starting.
@@ -219,6 +242,8 @@ public class Session private constructor(
         private const val TIERS_KEY = "tiers"
         private const val TRUNCATED = "last rollout line was truncated and dropped"
         private const val PATH_SEPARATOR = '/'
+        private const val STARTUP = "startup"
+        private const val RESUME = "resume"
 
         /**
          * A new session: its row in the store, then its first event. A permission rule that does not parse
@@ -229,6 +254,7 @@ public class Session private constructor(
             val id = SessionId.new()
             setup.store.sessionCreate(row(setup, id, parent = null))
             val session = Session(Live(id, setup, History(), permission))
+            session.live.dial { startup = STARTUP }
             session.live.emit(started(setup, id))
             session.live.emit(Event.StateChanged(setup.config.permissions.mode), Reach.ROLLOUT)
             return session
@@ -280,7 +306,9 @@ public class Session private constructor(
             val permission = permission(setup)
             val rollout = setup.store.rolloutRead(id)
             if (rollout.events.isEmpty()) throw StoreException(StoreError.NotFound)
-            return reopened(Live(id, setup, History.of(rollout.events), permission), rollout.truncated)
+            val live = Live(id, setup, History.of(rollout.events), permission)
+            live.dial { startup = RESUME }
+            return reopened(live, rollout.truncated)
         }
 
         // The mode a session opens in is recorded every time it opens, so a later resume never falls back to a

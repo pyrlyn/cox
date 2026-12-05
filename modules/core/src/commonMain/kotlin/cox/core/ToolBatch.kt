@@ -5,6 +5,8 @@ import cox.protocol.ArchiveRef
 import cox.protocol.CallId
 import cox.protocol.Concurrency
 import cox.protocol.Event
+import cox.protocol.HookEvent
+import cox.protocol.HookOutcome
 import cox.protocol.ItemId
 import cox.protocol.ItemKind
 import cox.protocol.Risk
@@ -25,6 +27,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * The tool calls of one answer. Every call is announced, then each goes through the gate in turn, then the ones
@@ -39,6 +44,7 @@ internal class ToolBatch(
     private val checkpoints = Checkpoints(live)
     private val setup = live.setup
     private val tools = setup.tools.associateBy { it.spec.name }
+    private val hooks = HookSite(live)
 
     suspend fun run(requested: List<Requested>) {
         val calls = requested.map(::rated)
@@ -46,14 +52,23 @@ internal class ToolBatch(
         val results = HashMap<CallId, ToolResult>()
         val cleared = ArrayList<Cleared>()
         val gate = Gate(live, interrupt)
-        for (call in calls) {
-            val tool = tools[call.name]
-            if (tool == null) {
-                results[call.id] = failed("unknown tool ${call.name}")
-            } else {
-                when (val gated = gate.pass(tool, call)) {
-                    is Gated.Run -> cleared += Cleared(tool, gated.call)
-                    is Gated.Refused -> results[call.id] = failed("permission denied: ${gated.reason}")
+        for (asked in calls) {
+            val tool = tools[asked.name]
+            val call = tool?.let { hooked(it, asked) }
+            when {
+                tool == null -> {
+                    results[asked.id] = failed("unknown tool ${asked.name}")
+                }
+
+                call is Hooked.Blocked -> {
+                    results[asked.id] = failed("blocked by hook: ${call.reason}")
+                }
+
+                call is Hooked.Judge -> {
+                    when (val gated = gate.pass(tool, call.call)) {
+                        is Gated.Run -> cleared += Cleared(tool, gated.call)
+                        is Gated.Refused -> results[asked.id] = failed("permission denied: ${gated.reason}")
+                    }
                 }
             }
         }
@@ -62,6 +77,75 @@ internal class ToolBatch(
         done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, result)) }
         // Tool results are text the user will search for.
         live.index(done.joinToString("\n") { it.second.visible })
+    }
+
+    // `PreToolUse` runs before the permission engine, so a rewritten input is what the rules judge.
+    private suspend fun hooked(
+        tool: Tool,
+        call: ToolCall,
+    ): Hooked {
+        val asked =
+            buildJsonObject {
+                put(TOOL_NAME, call.name)
+                put(TOOL_INPUT, call.input)
+            }
+        return when (val outcome = hooks.fire(HookEvent.PRE_TOOL_USE, asked)) {
+            is HookOutcome.Block -> {
+                Hooked.Blocked(outcome.reason)
+            }
+
+            is HookOutcome.Modify -> {
+                Hooked.Judge(HookSite.toolInput(outcome.input)?.let { rerated(tool, call, it) } ?: call)
+            }
+
+            else -> {
+                Hooked.Judge(call)
+            }
+        }
+    }
+
+    // A new input is a new call as far as the rules go: risk, subject and segments change with it.
+    private fun rerated(
+        tool: Tool,
+        call: ToolCall,
+        input: JsonElement,
+    ): ToolCall =
+        call.copy(
+            input = input,
+            risk = tool.risk(input),
+            subject = tool.subject(input),
+            segments = tool.segments(input),
+        )
+
+    // Informational: the verdict is not applied.
+    private suspend fun posted(
+        call: ToolCall,
+        output: ToolOutput,
+    ) {
+        val event = if (output.isError) HookEvent.POST_TOOL_USE_FAILURE else HookEvent.POST_TOOL_USE
+        val done =
+            buildJsonObject {
+                put(TOOL_NAME, call.name)
+                put(TOOL_INPUT, call.input)
+                put(
+                    "tool_response",
+                    buildJsonObject {
+                        put("text", output.text)
+                        put("is_error", output.isError)
+                    },
+                )
+            }
+        hooks.fire(event, done)
+    }
+
+    private sealed interface Hooked {
+        class Judge(
+            val call: ToolCall,
+        ) : Hooked
+
+        class Blocked(
+            val reason: String,
+        ) : Hooked
     }
 
     // What a call is to the permission decision. An unknown tool has nothing to judge and fails on its own.
@@ -137,6 +221,7 @@ internal class ToolBatch(
         val output =
             interruptible(interrupt) { invoke(one.tool, call, cx) } ?: errorOutput(ToolError.Cancelled.describe())
         checkpoints.after(turn, call.id, pending)
+        posted(call, output)
         // The whole output is archived before anything else reads it, so no later step can lose a byte of it.
         val bytes = output.text.encodeToByteArray()
         val archived =
@@ -205,5 +290,7 @@ internal class ToolBatch(
 
     private companion object {
         const val NOT_ARCHIVED = "tool output could not be archived"
+        const val TOOL_NAME = "tool_name"
+        const val TOOL_INPUT = "tool_input"
     }
 }
