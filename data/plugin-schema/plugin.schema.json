@@ -1,0 +1,1008 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PluginManifest",
+  "description": "A whole `plugin.toml`. Unknown keys are an error at every level: the\nmanifest is ours, and a misspelt capability must not silently grant less\n(or be read later as more) than the author meant.",
+  "type": "object",
+  "properties": {
+    "api": {
+      "description": "ABI major the package was built against.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "surfaces": {
+      "description": "Where the plugin loads (PL§15.5). Absent means every surface, so a\nmanifest written before surfaces existed keeps loading everywhere;\nan empty list is an error, not \"nowhere\".",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "$ref": "#/$defs/Surface"
+      },
+      "default": null
+    },
+    "id": {
+      "description": "Package id, `^[a-z][a-z0-9-]{1,23}$`.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Package version as the author writes it.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Human-readable name shown at approval.",
+      "type": "string"
+    },
+    "description": {
+      "description": "One-line description shown at approval.",
+      "type": "string",
+      "default": ""
+    },
+    "wasm": {
+      "description": "The module to load, relative to the package directory. Absent only\nfor a data-only package — `[[mcp]]` servers, `[[language_servers]]`,\n`[[debug_adapters]]`, `[[agents]]` files and/or `[[skills]]` folders\n(PL§13/§14, T33.38, T45.3, T33.46, Kerf T4.2): `validate` then\nrequires `capabilities` to be its default and `provider`/`models`/\n`external_agents` to be empty, since every other capability class\nneeds a wasm export to back it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "wasi": {
+      "description": "True for wasip1 guests; no preopens unless `capabilities.fs` grants them.",
+      "type": "boolean",
+      "default": false
+    },
+    "limits": {
+      "description": "Resource requests; the host clamps them to its maxima.",
+      "$ref": "#/$defs/Limits",
+      "default": {
+        "memory_mib": null,
+        "call_ms": null
+      }
+    },
+    "capabilities": {
+      "description": "Everything the plugin asks for; each entry is one approval line.",
+      "$ref": "#/$defs/Capabilities",
+      "default": {
+        "events": [],
+        "hooks": [],
+        "tools": [],
+        "invoke": [],
+        "context": false,
+        "kv": false,
+        "model": null,
+        "net": [],
+        "fs": {
+          "read": [],
+          "write": []
+        },
+        "decide": [],
+        "ui": {
+          "status": false,
+          "panel": false,
+          "overlay": false,
+          "commands": false,
+          "keys": false,
+          "render": []
+        },
+        "terminal": {
+          "keys": false
+        },
+        "desktop": {
+          "inspector": false,
+          "toolbar": false,
+          "palette": false,
+          "notify": false,
+          "canvas": false
+        },
+        "ide": {
+          "buffer": null,
+          "lsp": false,
+          "dap": false,
+          "index": false,
+          "terminal": false,
+          "git": null
+        }
+      }
+    },
+    "provider": {
+      "description": "`[[provider]]` sections (PL§7a).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProviderDecl"
+      },
+      "default": []
+    },
+    "models": {
+      "description": "`[[models]]` catalog rows (PL§7b).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ModelDecl"
+      },
+      "default": []
+    },
+    "mcp": {
+      "description": "`[[mcp]]` server declarations (PL§7c).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/McpDecl"
+      },
+      "default": []
+    },
+    "language_servers": {
+      "description": "`[[language_servers]]` entries: a language server process the plugin\ndeclares and the host spawns (Kerf T4.2, PL§7e). Same \"no bypass\"\nrule as `[[mcp]]`: the guest never starts a process.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/LanguageServerDecl"
+      },
+      "default": []
+    },
+    "debug_adapters": {
+      "description": "`[[debug_adapters]]` entries: a Debug Adapter Protocol process the\nplugin declares and the host spawns (Kerf T4.2, PL§7e).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/DebugAdapterDecl"
+      },
+      "default": []
+    },
+    "external_agents": {
+      "description": "`[[external_agents]]` entries: a plugin-brought external agent CLI\ndriven over ACP or `stream-json` (P35, EA§1 in\n`docs/design/external-agents.md`).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExternalAgentDecl"
+      },
+      "default": []
+    },
+    "cloud_agents": {
+      "description": "`[[cloud_agents]]` entries: a background task run as a hosted cloud\nagent (P56, `docs/design/v0.3-cursor-cloud.md`). The host drives it;\nno wasm export backs it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CloudAgentDecl"
+      },
+      "default": []
+    },
+    "agents": {
+      "description": "`[[agents]]` subagent definition files the package ships (T45.3);\neach is one approval line, and a local definition of the same name\nwins over it.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AgentDecl"
+      },
+      "default": []
+    },
+    "skills": {
+      "description": "`[[skills]]` Agent Skills folders the package ships (T33.46); each\nis one approval line, and a local skill of the same name wins over\nit.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SkillDecl"
+      },
+      "default": []
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "api",
+    "id",
+    "version",
+    "name"
+  ],
+  "$defs": {
+    "Surface": {
+      "description": "A place a plugin can run: who drives the session (PL§15.1).",
+      "oneOf": [
+        {
+          "description": "The TUI and `cox --plain`.",
+          "type": "string",
+          "const": "terminal"
+        },
+        {
+          "description": "The macOS app, local or over `cox app-server`.",
+          "type": "string",
+          "const": "desktop"
+        },
+        {
+          "description": "`cox run -p`.",
+          "type": "string",
+          "const": "headless"
+        },
+        {
+          "description": "`cox acp`.",
+          "type": "string",
+          "const": "acp"
+        }
+      ]
+    },
+    "Limits": {
+      "description": "`[limits]`. Absent means \"the host default\".",
+      "type": "object",
+      "properties": {
+        "memory_mib": {
+          "description": "Linear memory in MiB.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "call_ms": {
+          "description": "Default per-call budget in milliseconds.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Capabilities": {
+      "description": "`[capabilities]`: the unit of approval.",
+      "type": "object",
+      "properties": {
+        "events": {
+          "description": "`Event` serde tags the plugin subscribes to.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "hooks": {
+          "description": "`HookEvent` names the plugin handles.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "tools": {
+          "description": "Tools it exports; each becomes `wasm__<id>__<tool>`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "invoke": {
+          "description": "Tools it may call; each call still passes the permission engine.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "context": {
+          "description": "The event-folded context snapshot.",
+          "type": "boolean",
+          "default": false
+        },
+        "kv": {
+          "description": "The per-plugin key-value store.",
+          "type": "boolean",
+          "default": false
+        },
+        "model": {
+          "description": "Tier ceiling for `cox_model_call`; absent means no model access.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelTier"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "net": {
+          "description": "Host patterns `cox_http` may reach.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "fs": {
+          "description": "WASI preopens.",
+          "$ref": "#/$defs/FsCaps",
+          "default": {
+            "read": [],
+            "write": []
+          }
+        },
+        "decide": {
+          "description": "Decision points (PL§6b) the plugin can answer.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "ui": {
+          "description": "Contributions both surfaces draw (PL§8, PL§15.2); `ui.keys` is the\npre-surface spelling of [`TerminalCaps::keys`].",
+          "$ref": "#/$defs/UiCaps",
+          "default": {
+            "status": false,
+            "panel": false,
+            "overlay": false,
+            "commands": false,
+            "keys": false,
+            "render": []
+          }
+        },
+        "terminal": {
+          "description": "Terminal-only contributions (PL§15.3).",
+          "$ref": "#/$defs/TerminalCaps",
+          "default": {
+            "keys": false
+          }
+        },
+        "desktop": {
+          "description": "Desktop-only contributions (PL§15.4).",
+          "$ref": "#/$defs/DesktopCaps",
+          "default": {
+            "inspector": false,
+            "toolbar": false,
+            "palette": false,
+            "notify": false,
+            "canvas": false
+          }
+        },
+        "ide": {
+          "description": "IDE permission classes (Kerf T4.1): the buffer, LSP, DAP, index,\nterminal-panel and git gates. Nested so a cox-only manifest stays\nvalid: an absent table is every field false.",
+          "$ref": "#/$defs/IdeCaps",
+          "default": {
+            "buffer": null,
+            "lsp": false,
+            "dap": false,
+            "index": false,
+            "terminal": false,
+            "git": null
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "ModelTier": {
+      "description": "The highest tier a plugin may ask the router for. `think` is not a\nvariant, so no manifest can request it (D5).",
+      "oneOf": [
+        {
+          "description": "The low-cost tier.",
+          "type": "string",
+          "const": "cheap"
+        },
+        {
+          "description": "The coding tier; must be named explicitly.",
+          "type": "string",
+          "const": "code"
+        }
+      ]
+    },
+    "FsCaps": {
+      "description": "`capabilities.fs`: roots are `$WORKSPACE`, `$PLUGIN_DATA` or inside them.",
+      "type": "object",
+      "properties": {
+        "read": {
+          "description": "Read-only preopens.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "write": {
+          "description": "Read-write preopens.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+    "UiCaps": {
+      "description": "`capabilities.ui`.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "description": "Status-line segments.",
+          "type": "boolean",
+          "default": false
+        },
+        "panel": {
+          "description": "A bottom panel.",
+          "type": "boolean",
+          "default": false
+        },
+        "overlay": {
+          "description": "An overlay.",
+          "type": "boolean",
+          "default": false
+        },
+        "commands": {
+          "description": "Slash commands.",
+          "type": "boolean",
+          "default": false
+        },
+        "keys": {
+          "description": "Alias of [`TerminalCaps::keys`]; read it through\n[`Capabilities::terminal_keys`].",
+          "type": "boolean",
+          "default": false
+        },
+        "render": {
+          "description": "Render targets: `tool:<name>` or `item:assistant_message`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+    "TerminalCaps": {
+      "description": "`capabilities.terminal`: what only a terminal has (PL§15.3).",
+      "type": "object",
+      "properties": {
+        "keys": {
+          "description": "Keys under the plugin leader.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "DesktopCaps": {
+      "description": "`capabilities.desktop`: what only the app has (PL§15.4).",
+      "type": "object",
+      "properties": {
+        "inspector": {
+          "description": "An inspector tab.",
+          "type": "boolean",
+          "default": false
+        },
+        "toolbar": {
+          "description": "Toolbar items.",
+          "type": "boolean",
+          "default": false
+        },
+        "palette": {
+          "description": "Command-palette actions.",
+          "type": "boolean",
+          "default": false
+        },
+        "notify": {
+          "description": "Actionable notifications.",
+          "type": "boolean",
+          "default": false
+        },
+        "canvas": {
+          "description": "The canvas pane of static HTML frames (`docs/design/plugin-canvas.md`).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "IdeCaps": {
+      "description": "`capabilities.ide`: the IDE permission classes Kerf adds to cox's model\n(T4.1). Each flag is a class, not a process: a plugin that holds `lsp` or\n`dap` is a *client* of servers the **host** spawned from a declared\ncommand (T4.2 owns those tables). None of these lets a WASM guest spawn a\nprocess — PL§10's no-bypass rule still holds.\n\nEmpty vs absent: both mean \"no class requested\", matching every other\n`#[serde(default)]` flag in [`Capabilities`]. `buffer` and `git` are\nlevels rather than flags (T380) because their write half is the dangerous\none: a plugin that only reads must not hold the right to change.",
+      "type": "object",
+      "properties": {
+        "buffer": {
+          "description": "Open text buffers through the host's buffer API: `\"read\"` or\n`\"edit\"` (edit implies read). Not a filesystem grant (`fs` is) and not\na shell.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BufferAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "lsp": {
+          "description": "Language-server client against servers the host spawned. Not a\nprocess spawn and not a language server of its own.",
+          "type": "boolean",
+          "default": false
+        },
+        "dap": {
+          "description": "Debug-adapter client against adapters the host spawned. Not a\nprocess spawn and not a debugger launch.",
+          "type": "boolean",
+          "default": false
+        },
+        "index": {
+          "description": "Symbol and reference queries against the host's semantic index. Does\nnot replace the core's own index (Kerf's semantic layer stays the\nsource of truth).",
+          "type": "boolean",
+          "default": false
+        },
+        "terminal": {
+          "description": "Terminal-panel I/O through the host's terminal. Distinct from\n[`TerminalCaps`] (terminal-only UI contributions) and from a shell.",
+          "type": "boolean",
+          "default": false
+        },
+        "git": {
+          "description": "The repository through the host's git facade: `\"read\"` (status, diff,\nlog) or `\"write\"` (stage and commit only; implies read). Checkout,\nbranch, reset and push are not grantable, because they change the\nworking tree or the remote under the user. The guest never runs `git`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "BufferAccess": {
+      "description": "`capabilities.ide.buffer`: how far a plugin may touch open buffers.",
+      "oneOf": [
+        {
+          "description": "Read buffer text.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "Read, and apply edits through the host's undoable edit path.",
+          "type": "string",
+          "const": "edit"
+        }
+      ]
+    },
+    "GitAccess": {
+      "description": "`capabilities.ide.git`: how far a plugin may touch the repository.",
+      "oneOf": [
+        {
+          "description": "Status, diff and log.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "Read, plus stage and commit.",
+          "type": "string",
+          "const": "write"
+        }
+      ]
+    },
+    "ProviderDecl": {
+      "description": "A `[[provider]]` section (PL§7a).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Section name, as a tier's `provider` refers to it.",
+          "type": "string"
+        },
+        "api": {
+          "description": "Which wire drives it.",
+          "$ref": "#/$defs/ProviderApi"
+        },
+        "base_url": {
+          "description": "Endpoint; for `plugin`, the only host its `cox_http` may reach.",
+          "type": "string"
+        },
+        "api_key_env": {
+          "description": "Env var the host resolves the key from; the key never enters wasm.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "auth": {
+          "description": "How the host attaches the key.",
+          "$ref": "#/$defs/ProviderAuth",
+          "default": "bearer"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "api",
+        "base_url"
+      ]
+    },
+    "ProviderApi": {
+      "description": "The wire a provider section speaks.",
+      "oneOf": [
+        {
+          "description": "OpenAI Chat Completions, driven by cox's own client.",
+          "type": "string",
+          "const": "chat"
+        },
+        {
+          "description": "OpenAI Responses, driven by cox's own client.",
+          "type": "string",
+          "const": "responses"
+        },
+        {
+          "description": "The plugin's `cox_provider_stream` export.",
+          "type": "string",
+          "const": "plugin"
+        }
+      ]
+    },
+    "ProviderAuth": {
+      "description": "The auth header the host adds.",
+      "oneOf": [
+        {
+          "description": "`Authorization: Bearer <key>`.",
+          "type": "string",
+          "const": "bearer"
+        },
+        {
+          "description": "`x-api-key: <key>`.",
+          "type": "string",
+          "const": "x-api-key"
+        },
+        {
+          "description": "No key.",
+          "type": "string",
+          "const": "none"
+        }
+      ]
+    },
+    "ModelDecl": {
+      "description": "A `[[models]]` row: a fill-only catalog layer (PL§7b).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Model id as sent on the wire.",
+          "type": "string"
+        },
+        "provider": {
+          "description": "The provider section serving it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "context_window": {
+          "description": "Context window in tokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "max_output": {
+          "description": "Max output tokens.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "price": {
+          "description": "USD per million tokens.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PriceDecl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "PriceDecl": {
+      "description": "A `[[models]]` price, USD per million tokens.",
+      "type": "object",
+      "properties": {
+        "input": {
+          "description": "Input tokens.",
+          "type": "number",
+          "format": "double"
+        },
+        "output": {
+          "description": "Output tokens.",
+          "type": "number",
+          "format": "double"
+        },
+        "cache_read": {
+          "description": "Cache-read tokens.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "cache_write": {
+          "description": "Cache-write tokens.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "output"
+      ]
+    },
+    "McpDecl": {
+      "description": "A `[[mcp]]` server (PL§7c): a stdio `command` or an HTTP `url`.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Server name; tools appear as `mcp__<id>-<name>__<tool>`.",
+          "type": "string"
+        },
+        "command": {
+          "description": "Program inside the package or on PATH.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "args": {
+          "description": "Arguments for `command`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "url": {
+          "description": "Streamable-HTTP endpoint.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "LanguageServerDecl": {
+      "description": "A `[[language_servers]]` entry (Kerf T4.2, PL§7e): a language server the\nplugin declares and the **host** spawns, never a wasm export — the same\n\"no bypass\" rule as `[[mcp]]` and `[[external_agents]]`. The command is a\nprogram inside the package (covered by the digest) or on PATH (shown\nverbatim at approval); the host wraps it under the session sandbox and\ncaps its stdout/stderr buffers.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Server name; unique in the package, joined as `<id>-<name>`.",
+          "type": "string"
+        },
+        "languages": {
+          "description": "Language ids it serves (`\"rust\"`, `\"python\"`), matched against the\nbuffer language. `languages` and `globs` may not both be empty: such\na server could never start (T380).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "globs": {
+          "description": "Glob patterns it serves, matched against workspace-relative paths.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "command": {
+          "description": "Program inside the package or on PATH. Non-empty.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Arguments for `command`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "env": {
+          "description": "Environment the host sets on the child. Keys are env var names and\nvalues are literals; the host starts from an empty environment plus\nthese (as `cox-mcp` clears its child's env). Secrets stay out: a key\nis named through `key_env` on a decl that has one, never written here.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "config": {
+          "description": "Optional server configuration the host passes on initialize (LSP\n`initializationOptions` / a settings blob). Opaque to the host.",
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "command"
+      ]
+    },
+    "DebugAdapterDecl": {
+      "description": "A `[[debug_adapters]]` entry (Kerf T4.2, PL§7e): a Debug Adapter Protocol\nprocess the plugin declares and the host spawns. Same shape and spawn\nrule as [`LanguageServerDecl`]; `languages` is the buffer languages it\ndebugs.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Adapter name; unique in the package, joined as `<id>-<name>`.",
+          "type": "string"
+        },
+        "languages": {
+          "description": "Language ids it debugs (`\"rust\"`, `\"python\"`). Non-empty (T380).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "command": {
+          "description": "Program inside the package or on PATH. Non-empty.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Arguments for `command`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "env": {
+          "description": "Environment the host sets on the child; see [`LanguageServerDecl::env`].",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "config": {
+          "description": "Optional adapter configuration the host passes at launch. Opaque.",
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "command"
+      ]
+    },
+    "ExternalAgentDecl": {
+      "description": "A `[[external_agents]]` entry (EA§1): a host-spawned external agent CLI,\nnever a WASM export — a guest cannot open a process (EA§2).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The `agent(preset: \"<name>\")` dispatch name (EA§1, EA§3).",
+          "type": "string"
+        },
+        "command": {
+          "description": "Program inside the package or on PATH.",
+          "type": "string"
+        },
+        "args": {
+          "description": "Arguments for `command`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        },
+        "mode": {
+          "description": "Which headless protocol the process speaks.",
+          "$ref": "#/$defs/AgentMode"
+        },
+        "key_env": {
+          "description": "Env var the host resolves the key from with `resolve_key` (D12/A49);\na name, never a value — the key never enters wasm and is never\nhand-typed into the manifest.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "command",
+        "mode",
+        "key_env"
+      ]
+    },
+    "AgentMode": {
+      "description": "The headless protocol an `[[external_agents]]` entry speaks.",
+      "oneOf": [
+        {
+          "description": "Agent Client Protocol over stdio (EA§4): cox is the client.",
+          "type": "string",
+          "const": "acp"
+        },
+        {
+          "description": "The line-oriented `stream-json` protocol (EA§5): a pure host-side\nline mapper onto `cox_protocol::Event`/`Item`.",
+          "type": "string",
+          "const": "stream-json"
+        }
+      ]
+    },
+    "CloudAgentDecl": {
+      "description": "A `[[cloud_agents]]` entry (P56): a background task run as a hosted\ncloud agent. There is deliberately no URL field: the host for a backend\nis fixed in cox, so a plugin cannot point the user's key at another\nserver.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The `agent(preset: \"<name>\")` dispatch name.",
+          "type": "string"
+        },
+        "backend": {
+          "description": "Which hosted service runs it.",
+          "$ref": "#/$defs/CloudBackend"
+        },
+        "key_env": {
+          "description": "Env var the host resolves the key from; a name, never a value.",
+          "type": "string",
+          "default": "CURSOR_API_KEY"
+        },
+        "model": {
+          "description": "The backend's model id; the backend's own default when absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "description": {
+          "description": "One-line description shown at approval.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "backend"
+      ]
+    },
+    "CloudBackend": {
+      "description": "The hosted services a `[[cloud_agents]]` entry can name. Closed: each\nvariant fixes a host (`CloudBackend::host`), so adding one is a reviewed\ncode change rather than a manifest string.",
+      "oneOf": [
+        {
+          "description": "Cursor Cloud Agents (`api.cursor.com`).",
+          "type": "string",
+          "const": "cursor"
+        }
+      ]
+    },
+    "AgentDecl": {
+      "description": "An `[[agents]]` entry (T45.3): a subagent definition (`.md` with\nfrontmatter, the same format as `.cox/agents/*.md`) inside the package.\nData, not code: the host reads it only for a granted plugin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The `agent(preset: \"<name>\")` dispatch name.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The definition file, relative to the package directory, ending in\n`.md`; no `..` component.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "file"
+      ]
+    },
+    "SkillDecl": {
+      "description": "A `[[skills]]` entry (T33.46): a folder inside the package holding a\n`SKILL.md`, the same format as `.cox/skills/<name>/SKILL.md`. Data, not\ncode: the host reads it only for a granted plugin.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The skill's name in the index and the `skill` tool: 1–64 lowercase\nletters, digits and `-`, as its `SKILL.md` frontmatter says.",
+          "type": "string"
+        },
+        "dir": {
+          "description": "The folder, relative to the package directory, whose last component\nis `name`; no `..` component.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "dir"
+      ]
+    }
+  }
+}
