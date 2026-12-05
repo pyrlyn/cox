@@ -11,7 +11,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 
 | Slice | What | Pull request |
 |---|---|---|
-| K7a | This design, the kwa readiness check, the decisions below | this pull request |
+| K7a | This design, the kwa readiness check, the decisions below | [#156](https://github.com/pyrlyn/cox/pull/156) |
 | K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
 | K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents) and [#160](https://github.com/pyrlyn/cox/pull/160) (hooks and settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
@@ -21,12 +21,78 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); [#170](https://github.com/pyrlyn/cox/pull/170) (the UI contributions in the terminal and plugin management) |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); [#171](https://github.com/pyrlyn/cox/pull/171) (`:cloud-agents`) |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
-| K7j | Jev, the first real plugin again (P21) | this pull request |
+| K7j | Jev, the first real plugin again (P21) | [#172](https://github.com/pyrlyn/cox/pull/172) |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
-| K7x | All of the above in one tree and the exit check | |
+| K7x | All of the above in one tree and the exit check ([below](#exit-check-k7x)) | this pull request |
 
 K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
 slices (K7k, K7h, K7g, K7d) follow K7b's numbers.
+
+## Exit check (K7x)
+
+K7x merges every K7 pull request into one tree: main (K7a, K7b, K7c, K7i and K7k), K7h, K7g, the four K7d pull
+requests, K7j, K7e (both parts), K7u and K7f. The exit check in [plan.md](../plan.md) is "archive example plugins
+and a Claude Code setup work unchanged"; the Kotlin example waits for kwa's exception handling and WasmGC, as decided
+on 2026-12-05. It was run on 2026-12-05 on macOS arm64, through real `cox` lines over a scratch home and a scratch
+repository (never the real `~/.cox` or `~/.claude`): `K7ExitCheckTest` and `K7ClaudeCodeSetupTest` in `:cli` run
+them in process, and the pull request carries the same lines run with the linked binary.
+
+| Part | What ran, as the archive's own tests and docs use it | Tests | Result |
+|---|---|---|---|
+| Rust example (`example`) | `plugin install --yes`, `enable --yes`, two headless `run -p` (the second `--resume`): its `PostToolUse` hook counts the failed `read` in its kv, `failed tool calls: 1` then `2` across the processes; `plugin list --json` shows its declared events, hooks, kv and UI | `K7ExitCheckTest`, `PluginSessionTest` | pass |
+| Go example (`example-go`, WASI) | the same lines and the same counts, under WASI | `K7ExitCheckTest`, `PluginSessionTest` | pass |
+| Surfaces example (`glance`) | install and grant; in the terminal its status segment, `/glance:glance` and the key `g`, each answered with the count, and the grant dialog's yes; on a headless run every UI part dropped with one notice | `K7ExitCheckTest`, `TuiPluginsRunTest` | pass on the terminal; the desktop is K10's |
+| Jev (`jev`) | the `risk` and `route` advisors over a stand-in for api.typesafe.ai, the host-added bearer, the plugin-priced usage row, the budget, 401, 529 and three failures, the `[providers.typesafe]` table; `cox doctor` names the plugin serving `typesafe` and its models | `JevRiskRunTest`, `JevRouteRunTest`, `JevFailureRunTest`, `K7ExitCheckTest` | pass |
+| Cursor (`cursor`) | install with the grant line `agent:cursor agent acp key=CURSOR_API_KEY`; the command resolved and wrapped by the sandbox, left out with a warning when `agent` is not on `PATH` | `K7ExitCheckTest`, `PluginAgentsSessionTest`, `ExternalAgentsTest`, `AcpAgentTest` | partial: nothing dispatches to `agent(preset: "cursor")` until K8, and the doctor has no `external agent` row |
+| Cursor Cloud (`cursor-cloud`) | install with the `cloud-agent:` grant line; the driver installed when `CURSOR_API_KEY` is set, a warning when not; the client over the archive's recorded run | `K7ExitCheckTest`, `PluginAgentsSessionTest`, `CloudAgentsTest`, `CloudClientTest` | partial: dispatch as a background task is K8's |
+| Claude Code setup | `~/.claude/CLAUDE.md`, the repository's `AGENTS.md` and `CLAUDE.md` in the system prompt; `~/.claude/settings.json`'s allow and hooks applied, the repository's allow and hook command ignored with the guard's warning and its deny applied; a `.claude/skills` skill in the index and loaded by `skill`; `Stop` and `PostToolUse` hooks fire | `K7ClaudeCodeSetupTest` | pass, with the gaps below |
+
+So the exit check passes for the example plugins, Jev and a Claude Code setup, and is partial for the two agent
+packages, whose dispatch is K8's.
+
+### Gaps
+
+- External and cloud agents are assembled, checked and installed on the session, but nothing dispatches to them:
+  `agent(preset: …)`, background tasks and their approvals are K8 (the archive's `external_agents_cursor.rs` and
+  `cloud_agents.rs`).
+- `cox doctor` has no `external agent <name>` row (archive T35.8, `doctor.rs::check_external_agent`), which the
+  Cursor guide shows.
+- A hook's matcher is compared with cox's own tool names, as the archive did, so Claude Code's `Write` or `Bash`
+  never match cox's `write` or `bash`; permission rules do map those names (`Permission.canonicalTool`). A setup's
+  hooks without a matcher, or with cox's names, fire. Whether matchers should take Claude's names too is Ivan's call.
+- File slash commands are listed in the terminal and not run, as in the archive (K7c); agent definitions are read
+  and wait for K8's subagent tool.
+- A plugin package's `[[skills]]` and `[[agents]]` are not merged into the session (the archive's
+  `granted_plugin_skill_is_loaded_by_the_skill_tool` and `granted_plugin_agent_is_dispatchable`); none of the six
+  fixtures has one.
+- The doctor lists a plugin's own `[[models]]` ids; the archive listed the catalog rows sourced from it, which
+  differ only when a row loses a conflict.
+- `linked_span_with_osc8` stays deferred in the screen ledger: Ivan decides whether OSC 8 around the run counts as
+  corrected.
+- Windows waits for kwa's `mingwX64` ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)); the Kotlin example for
+  [kwa#13](https://github.com/pyrlyn/kwa/issues/13) and [kwa#14](https://github.com/pyrlyn/kwa/issues/14).
+
+### What the merges joined
+
+- `Session.plugins` holds both K7j's grant asks and K7e's agents; the warnings and the asks travel together as
+  `PluginReport`, which keeps `SessionPlugins` within detekt's parameter limit. The plugin session tests keep K7e's
+  shared `machine` and `run` and K7j's surface, as a `Rig`.
+- K7u and K7f branched before most slices had pull requests; their older copies of the plugin-host build file, the
+  benchmark and the design notes gave way to this tree's, with their own additions kept.
+- K7u's downloader now runs over K7d's `KitTransport.withoutRedirects()` and follows up to ten redirects itself,
+  each only to https, as the archive's `https_redirects` did (`ArchiveRedirectsTest`; the relative `Location` is
+  resolved by Ktor's URL builder, `redirectTarget`).
+- K7h's `GrantedLines` is K7g's `EffectiveGrants` in the session's plugin assembly (`PluginAssembly.load`), and
+  `PluginKv`'s quotas are the store's `KV_VALUE_LIMIT` and `KV_PLUGIN_LIMIT`.
+- Migrations: K7g's `3.sqm` and K7e's `4.sqm`; no other slice adds one, so the numbers do not collide.
+- The doctor gained the archive's `provider <name>` rows for plugin-served sections and a granted plugin's models.
+
+### Gates
+
+`mise exec -- ./gradlew check ktlint detekt checkToolchainPins checkSourcesTracked checkModuleGraph --console=plain`:
+`BUILD SUCCESSFUL` after the last change, every test passing, none skipped: 1893 on the JVM and 2494 natively
+(macosArm64), of them `:cli` 46 and 216 (the exit check's 7 and 1 among them). `mise run fixtures:check` and
+`mise run scripts:test` (112 tests) pass. Linux runs in CI; Windows has no plugins until kwa builds there.
 
 ## kwa readiness (K7a)
 
