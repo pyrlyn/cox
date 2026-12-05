@@ -49,42 +49,6 @@ import kotlin.time.Duration.Companion.milliseconds
  * run on kwa, and a hook command runs under the host's own sandbox.
  */
 class PluginSessionTest {
-    // Only the parts these tests need: nothing reads the real homes, and the provider is scripted.
-    private fun machine(
-        shell: Boolean = false,
-        http: HttpTransport? = null,
-    ): Machine =
-        hostMachine().let {
-            val plugins =
-                hostPlugins().let { p ->
-                    PluginParts(p.discover, p.module, p.mounts, p.loader, http ?: p.http)
-                }
-            Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = plugins))
-        }
-
-    private suspend fun run(
-        home: Path,
-        scenario: String,
-        config: Config = Config(),
-        machine: Machine = machine(),
-        surface: String = SessionSpec.HEADLESS,
-    ): Pair<Opened, List<Event>> =
-        coroutineScope {
-            val spec =
-                SessionSpec(
-                    config = config,
-                    places = Places(work(home), home),
-                    surface = surface,
-                    standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
-                )
-            val opened = openSession(spec, machine, NO_KEY, this)
-            val seen = ArrayList<Event>()
-            launch { for (event in opened.session.events) seen += event }
-            opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
-            opened.close()
-            opened to seen
-        }
-
     private fun results(events: List<Event>): List<Pair<Boolean, String>> =
         events.filterIsInstance<Event.ToolCallDone>().map { it.result.ok to it.result.visible }
 
@@ -161,7 +125,7 @@ class PluginSessionTest {
             coroutineScope {
                 val spec =
                     SessionSpec(Config(), Places(work(home), home), standIns = StandIns(Scripted(Scenario.parse(TEXT))))
-                val opened = openSession(spec, machine(), NO_KEY, this)
+                val opened = openSession(spec, machine(), Credentials.NONE, this)
                 opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
                 // The tap hands the batch to the plugin off the turn's path, so the count lands a moment later.
                 val turns = eventually { kv(home, "example", "turns") }
@@ -212,12 +176,9 @@ class PluginSessionTest {
         }
 
     private companion object {
-        val NO_KEY = Credentials({ null }, { null })
-
         const val READ_MISSING =
             """{"turn":[{"tool_calls":[{"name":"read","input":{"path":"missing.txt"}}]},{"text":"ok"}]}"""
 
-        const val TEXT = """{"turn":[{"text":"ok"}]}"""
 
         const val TYPESAFE = "typesafe"
         const val TEST_KEY = "test-typesafe-key"
@@ -273,6 +234,74 @@ class PluginSessionTest {
                 "227269736b223a22726561645f6f6e6c79227d5d7d2268616c66776179227b2274657874223a22646f6e65227d"
     }
 }
+
+/** A granted plugin's external agents in a real session over a scratch home, with nothing on `PATH`. */
+class PluginAgentsSessionTest {
+    @Test
+    fun aPluginsExternalAgentNeverRunsBareWhereNoSandboxCanWrapIt() =
+        withHome { home ->
+            install(home, "cursor", fixture("cursor"))
+
+            val (opened, _) = run(home, TEXT, machine = machine(shell = false))
+
+            val skipped = "plugin cursor: external agent cursor skipped: cannot run under the sandbox: "
+            assertEquals(listOf(skipped + "no sandbox backend on this host"), opened.warnings)
+            assertEquals(emptyList(), opened.session.externalAgents)
+        }
+
+    @Test
+    fun aPluginsExternalAgentWhoseCliIsMissingIsLeftOutWithAWarning() =
+        withHome { home ->
+            install(home, "cursor", fixture("cursor"))
+            // The user's own choice to run unsandboxed is the one way an agent's CLI starts bare.
+            val bare = Config().let { it.copy(sandbox = it.sandbox.copy(mode = SandboxMode.DANGER_FULL_ACCESS)) }
+
+            val (opened, _) = run(home, TEXT, bare, machine(shell = false))
+
+            val leftOut = "external agent cursor (plugin cursor) left out: `agent` is not on PATH"
+            assertEquals(listOf(leftOut), opened.warnings)
+            assertEquals(emptyList(), opened.session.externalAgents)
+        }
+}
+
+
+private const val TEXT = """{"turn":[{"text":"ok"}]}"""
+
+// Only the parts these tests need: nothing reads the real homes, and the provider is scripted.
+private fun machine(
+    shell: Boolean = false,
+    http: HttpTransport? = null,
+): Machine =
+    hostMachine().let {
+        val plugins =
+            hostPlugins().let { p ->
+                PluginParts(p.discover, p.module, p.mounts, p.loader, http ?: p.http, p.agents)
+            }
+        Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = plugins))
+    }
+
+private suspend fun run(
+    home: Path,
+    scenario: String,
+    config: Config = Config(),
+    machine: Machine = machine(),
+    surface: String = SessionSpec.HEADLESS,
+): Pair<Opened, List<Event>> =
+    coroutineScope {
+        val spec =
+            SessionSpec(
+                config = config,
+                places = Places(work(home), home),
+                surface = surface,
+                standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
+            )
+        val opened = openSession(spec, machine, Credentials.NONE, this)
+        val seen = ArrayList<Event>()
+        launch { for (event in opened.session.events) seen += event }
+        opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
+        opened.close()
+        opened to seen
+    }
 
 private const val FIXTURES = "COX_PLUGIN_FIXTURES"
 

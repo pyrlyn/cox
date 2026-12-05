@@ -19,7 +19,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
-| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
+| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); `:cloud-agents` follows in a second |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
@@ -803,13 +803,6 @@ assembly, at `1e4aa23`.
 
 ### Left for later slices
 
-- The UI contributions: status segments, the panel and the overlay, leader keys, plugin slash commands, item renderers
-  and `Effects.redraw`, with the render deadline (20 ms) as gas. They need the TUI's `Msg.Plugin`/`Cmd.Plugin` loop
-  and a session service that calls `cox_render`, `cox_command`, `cox_key` and `cox_render_item`. Six ledger snapshots
-  wait on it: two status segments, the panel and the overlay, and two item renders.
-- The `/plugin` modals (new, widened and project grants, remove) and the `/plugin new` language picker: five snapshots
-  that come with plugin management in the TUI.
-
 Both came in the fourth part, below.
 
 ## The UI contributions in the terminal and plugin management (K7d, fourth part)
@@ -861,6 +854,58 @@ Both came in the fourth part, below.
   declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
   `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
 - `linked_span_with_osc8` stays deferred for Ivan's decision.
+
+## External agents from plugins (K7e)
+
+The first K7e pull request ports P35 at `1e4aa23`: `external_agent.rs` of `cox-plugin` (the command, the package
+program, the `PATH` check), the stream-json mapper of `cox-core`, the drivers of `cox-session`'s
+`external_agents.rs` and the per-turn ACP driver it built on `cox-acp`'s client.
+
+### Ported
+
+- `ExternalAgentCommand` in `:plugin-host`: a granted plugin's `[[external_agents]]` entry resolved once, when the
+  plugin loads. A `command` with a `/` must be a regular, executable file inside the package (no link, no `..`); a
+  bare name is looked up on `PATH` for each session. The argv is wrapped once by the session's sandbox with network
+  on, so a plugin-shipped program never runs bare: a host with no backend, and Landlock, which confines in a hook an
+  argv cannot carry, skip the entry with a warning naming the plugin. Danger-full-access, the user's own choice, runs
+  it as it is.
+- `ExternalAgent` in `:protocol`, the driver seam: `turn` streams events into the caller's turn and returns usage, and
+  a failure is `CoreError.ExternalAgent`, which is never retried as a provider error is. `SessionSetup.externalAgents`
+  and `Session.externalAgents` hold the drivers.
+- `externalDrivers` in `:session`: one driver per entry whose CLI is on `PATH` and whose key is set, through
+  `Credentials.find(key_env, name)` as a provider key is; one warning for each entry left out. The child gets the
+  `CHILD_ENV_ALLOWLIST` of cox's environment and the entry's key only, so cox's own provider keys stay behind.
+- `StreamJsonMapper` in `:core` and the stream-json driver: the CLI runs once per turn with the prompt as its last
+  argument, each line becomes events (the init line a notice, assistant text an item, each tool call an item with
+  its sanitized output, the result line the turn's end), and an unrecognised line is a warning cut to 200 code
+  points. A run that ends without its `result` line is the agent's error with its stderr tail.
+- The ACP driver (`AcpAgentDrivers` in `:acp`, handed to the session as `StandIns.acpAgents` by `cox run`, `cox acp`
+  and the terminal UI): `initialize`, `session/new` and one `session/prompt` per turn, the agent's message chunks
+  becoming the turn's answer. A `session/request_permission` is judged by the session's own permission engine; only
+  an allow selects `allow_once`.
+- However a turn ends, cancelled included, the agent's process is closed, which kills its process group.
+  `pipedChild` takes a working directory and `ChildPipe` keeps a 2 KiB stderr tail for these errors; `PipeLines`, the
+  line reader `LineTransport` used inside, is shared with the stream-json driver.
+
+### Differences from the archive
+
+- Nothing dispatches to a driver yet. The archive ran an external agent as an `agent(preset: "<name>")` subagent or
+  background task; cox has neither until K8, so the drivers are assembled, checked and installed on the session, and
+  K8's dispatch calls `turn` or `taskTurn`.
+- The ACP client offers no file system methods and no terminal: the agent works with its own tools inside its
+  sandboxed process. The archive's client served `fs/*` and `terminal/*` from cox's tools.
+- A permission the engine would ask about is refused: a turn of an external agent has no route to the user yet.
+- `:acp` depends on `:session`, where `AgentLaunch` starts every agent one way, so the client is injected as a stand-in
+  rather than `:session` naming `:acp`.
+- An `acp` entry on a surface with no ACP client is left out with a warning; every cox surface passes one today.
+
+### Left for later slices
+
+- Dispatch through `agent(preset: …)`, background tasks and the approval of a task's turns (K8).
+- `[external_agents.<name>]` entries in the config (archive T52.2), the `cox doctor` row for each external agent
+  (T35.8) and external agents as run targets (T68.7).
+- The full ACP client with `fs/*` and `terminal/*`, and the top-level ACP agent session of the desktop clients (K10).
+- Cursor Cloud Agents and `:cloud-agents`: the second K7e pull request.
 
 ## Modules
 
