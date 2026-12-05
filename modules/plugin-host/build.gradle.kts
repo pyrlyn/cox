@@ -6,6 +6,7 @@ import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     id("cox.module")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 // The readiness benchmark (K7b): an executable of the test code, so it reaches the fixtures and the harness, linked
@@ -17,7 +18,19 @@ kotlin {
         commonMain {
             dependencies {
                 api(project(":plugin-api"))
+                // `api`: the host-function seams speak the session's types (events, tool results, requests).
+                api(project(":protocol"))
+                // `api`: `cox_http` goes out through the session's `HttpTransport`, so cox has one HTTP stack.
+                api(project(":provider"))
+                // Plugin text leaving the host is cleaned and scrubbed as the archive's `clean` did.
+                implementation(project(":sanitize"))
                 implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+        commonTest {
+            dependencies {
+                // The scripted transport `cox_http` is tested over.
+                implementation(project(":provider-testkit"))
             }
         }
         // The engine binding is compiled into each platform source set from one directory rather than written in
