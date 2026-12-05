@@ -116,7 +116,8 @@ public class PluginUi internal constructor(
         val live = byId[plugin]?.takeUnless { it.host.isStopped() } ?: return null
         return try {
             live.host.call(Lane.CONTROL, export, input, deadline)
-        } catch (failed: PluginError) {
+        } catch (_: PluginError) {
+            // A miss: the surface keeps its last good render, and the UI never waits on a plugin.
             null
         }
     }

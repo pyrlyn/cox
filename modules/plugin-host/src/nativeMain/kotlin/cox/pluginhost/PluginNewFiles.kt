@@ -23,7 +23,7 @@ public fun writeScaffold(
             target.parent?.let(::createDirAll)
             createNew(target, file.content.encodeToByteArray())
         } catch (failed: FsException) {
-            throw PluginNewException("$target: ${failed.message}")
+            throw PluginNewException("$target: ${failed.message}", failed)
         }
     }
 }

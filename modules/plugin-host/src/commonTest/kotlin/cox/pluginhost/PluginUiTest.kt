@@ -51,7 +51,13 @@ class PluginUiTest {
             capabilities =
                 Capabilities(
                     tools = listOf("lint"),
-                    ui = UiCaps(status = true, panel = true, commands = true, render = listOf("item:assistant_message")),
+                    ui =
+                        UiCaps(
+                            status = true,
+                            panel = true,
+                            commands = true,
+                            render = listOf("item:assistant_message"),
+                        ),
                     terminal = TerminalCaps(keys = true),
                 ),
         )
@@ -102,7 +108,8 @@ class PluginUiTest {
                 assertEquals(widget, ui.render("acme", RenderIn(Slot.StatusRight, 24u, 1u)))
                 val (export, input, gas) = calls.single()
                 assertEquals("cox_render", export)
-                assertEquals(RenderIn(Slot.StatusRight, 24u, 1u), AbiJson.decodeFromString(RenderIn.serializer(), input))
+                val decoded = AbiJson.decodeFromString(RenderIn.serializer(), input)
+                assertEquals(RenderIn(Slot.StatusRight, 24u, 1u), decoded)
                 assertEquals(CallBudget.gas(Deadlines.RENDER), gas)
             }
         }
@@ -126,7 +133,10 @@ class PluginUiTest {
                 val inputs = calls.map { AbiJson.decodeFromString(CommandIn.serializer(), it.second) }
                 assertEquals(listOf(CommandIn("glance", "now"), CommandIn("glance")), inputs)
                 // A command's five seconds are cut to the plugin's own call budget.
-                val cap = live.plugins.single().host.callCap
+                val cap =
+                    live.plugins
+                        .single()
+                        .host.callCap
                 assertEquals(CallBudget.gas(minOf(Deadlines.COMMAND, cap)), calls.first().third)
             }
         }
@@ -152,7 +162,13 @@ class PluginUiTest {
                 ui.stop("acme")
                 assertNull(ui.render("acme", RenderIn(Slot.StatusRight, 24u, 1u)))
                 assertEquals(emptyList(), calls)
-                assertEquals(true, live.plugins.single().host.isStopped())
+                assertEquals(
+                    true,
+                    live.plugins
+                        .single()
+                        .host
+                        .isStopped(),
+                )
             }
         }
 
@@ -162,7 +178,11 @@ class PluginUiTest {
         live.use {
             val marked = mutableListOf<String>()
             live.redraws.bind { marked += it }
-            val reply = live.plugins.single().env.reply("cox_redraw", "cox_command", "null")
+            val reply =
+                live.plugins
+                    .single()
+                    .env
+                    .reply("cox_redraw", "cox_command", "null")
             assertEquals(Replies.OK_NULL, reply)
             assertEquals(listOf("acme"), marked)
         }

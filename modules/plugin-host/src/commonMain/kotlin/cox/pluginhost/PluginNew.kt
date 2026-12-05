@@ -49,7 +49,8 @@ public enum class NewCapability {
 /** Why a package could not be scaffolded or written, worded for the user. */
 public class PluginNewException(
     message: String,
-) : Exception(message)
+    cause: Throwable? = null,
+) : Exception(message, cause)
 
 /**
  * The files a fresh plugin package [name] in [lang] needs, with the stubs for [with] (the archive's `plugin_new.rs`,
@@ -161,7 +162,12 @@ private fun blocks(
         val mark = line.indexOf(WITH_MARK)
         when {
             mark >= 0 -> {
-                val names = line.substring(mark + WITH_MARK.length).trim().split(Regex("\\s+")).first()
+                val names =
+                    line
+                        .substring(mark + WITH_MARK.length)
+                        .trim()
+                        .split(Regex("\\s+"))
+                        .first()
                 skipping += names.split(',').none { capability(it) in with }
             }
 
