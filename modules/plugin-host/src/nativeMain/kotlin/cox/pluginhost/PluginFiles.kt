@@ -36,7 +36,7 @@ private const val VERSIONS = "versions"
 /** `<coxHome>/plugins`, where user plugins live. */
 public fun pluginsRoot(coxHome: String): String = joinPath(coxHome, "plugins").toString()
 
-/** `<coxHome>/plugins/<id>`. [id] has passed manifest validation, so it cannot name a path outside that root. */
+/** `<coxHome>/plugins/<id>`. An [id] typed on the command line is unchecked; the removals refuse one that escapes. */
 public fun pluginDir(
     coxHome: String,
     id: String,
@@ -86,10 +86,28 @@ public fun stagePackage(
 public fun removePlugin(
     coxHome: String,
     id: String,
+): Unit = removeInside(pluginsRoot(coxHome), id)
+
+/**
+ * Deletes `<coxHome>/plugin-data/<id>`, the plugin's `$PLUGIN_DATA` mount, under the same rule as [removePlugin]:
+ * nothing that resolves outside `plugin-data/` is touched, and a directory already gone is not an error.
+ *
+ * @throws IOException when the directory resolves outside `plugin-data/` or cannot be removed.
+ */
+public fun removePluginData(
+    coxHome: String,
+    id: String,
+): Unit = removeInside(pluginDataBase(coxHome), id)
+
+// [id] comes from the command line here, not from a validated manifest, so `..` or `.` must resolve to the root
+// itself or above it and be refused by the prefix check.
+private fun removeInside(
+    base: String,
+    id: String,
 ) {
-    val dir = Path(pluginDir(coxHome, id))
+    val dir = joinPath(base, id)
     if (entryKind(dir) == null) return
-    val root = canonicalize(Path(pluginsRoot(coxHome))).toString()
+    val root = canonicalize(Path(base)).toString()
     val resolved = canonicalize(dir).toString()
     if (!resolved.startsWith(root + SystemPathSeparator)) {
         throw IOException("refusing to remove $dir: resolves to $resolved, outside $root")

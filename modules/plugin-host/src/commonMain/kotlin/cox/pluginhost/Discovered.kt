@@ -2,8 +2,14 @@ package cox.pluginhost
 
 import cox.pluginapi.PluginManifest
 import cox.protocol.GrantScope
+import cox.protocol.PluginGrant
 import cox.protocol.PluginStore
+import cox.protocol.Rollout
 import cox.protocol.StoreException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.time.Clock
 
 /** A discovered plugin's manifest state. */
 public sealed interface PackageState {
@@ -86,3 +92,19 @@ public fun grantScope(
         PluginSource.USER -> GrantScope.User
         PluginSource.PROJECT -> projectRoot?.let(GrantScope::Project)
     }
+
+/**
+ * Writes the grant of [capabilities] for plugin [id] at [digest] in [scope], enabled and decided now: the one place a
+ * grant row is assembled, so the command line and a later grant dialog store the same shape. [source] is where the
+ * package came from (`{"kind": "path" | "link" | "project", ...}`), which update re-reads and the link check reads.
+ */
+public suspend fun PluginStore.writeGrant(
+    id: String,
+    scope: GrantScope,
+    digest: String,
+    capabilities: List<String>,
+    source: JsonElement,
+) {
+    val decidedAt = Rollout.timestamp(Clock.System.now().toEpochMilliseconds())
+    grantPut(PluginGrant(id, scope, digest, JsonArray(capabilities.map(::JsonPrimitive)), true, source, decidedAt))
+}

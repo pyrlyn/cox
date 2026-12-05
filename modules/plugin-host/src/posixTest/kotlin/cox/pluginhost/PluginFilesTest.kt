@@ -123,4 +123,24 @@ class PluginFilesTest {
 
             assertTrue(exists("$root/outside/canary"), "the escaped target is untouched")
         }
+
+    @Test
+    fun removeDataDeletesOnlyThatPluginsDataAndRefusesAnIdThatClimbsOut() =
+        scratch { root ->
+            val home = "$root/home"
+            write(home, "plugin-data/demo/cache/x", "x")
+            write(home, "plugin-data/other/x", "x")
+            write(home, "canary", "keep")
+
+            removePluginData(home, "demo")
+            removePluginData(home, "demo")
+
+            assertFalse(exists("$home/plugin-data/demo"))
+            assertTrue(exists("$home/plugin-data/other/x"))
+            // A command-line id is unchecked: `..` names the home itself and `.` the data root.
+            assertFailsWith<IOException> { removePluginData(home, "..") }
+            assertFailsWith<IOException> { removePluginData(home, ".") }
+            assertTrue(exists("$home/canary"))
+            assertTrue(exists("$home/plugin-data/other/x"))
+        }
 }
