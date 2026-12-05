@@ -132,6 +132,9 @@ names are working names and may change in that milestone's design doc.
   doctor` rows for the terminal and keybindings, and `/fork` and `/handoff` into child sessions through `:session`'s
   `SessionSpec.origin`. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c), [k6-tui.md](k6-tui.md#pickers-k6p) and
   [k6-tui.md](k6-tui.md#terminal-extras-k6e).
+- `:plugin-host` (K7b): only the readiness benchmark so far, in its POSIX tests: the archive's plugins from
+  `fixtures/plugins` on kwa with a minimal extism kernel, and `mise run bench:plugins`. kwa reaches only the macOS and
+  Linux source sets; the module keeps every target. See [k7-extensions.md](k7-extensions.md#readiness-benchmark-k7b).
 
 Every other row is filled by its milestone.
 

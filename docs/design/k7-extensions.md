@@ -12,7 +12,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | Slice | What | Pull request |
 |---|---|---|
 | K7a | This design, the kwa readiness check, the decisions below | this pull request |
-| K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | |
+| K7b | The readiness benchmark: kwa pinned as an included build, the plugin fixtures from a saved script, decode, validate, instantiate and call times against the budgets | [#159](https://github.com/pyrlyn/cox/pull/159) |
 | K7c | Claude Code compatibility (`:ext`): `AGENTS.md` and `CLAUDE.md` instruction files, front matter, skills, slash commands, agent definitions, hooks, Claude Code's `settings.json`; no WASM | [#158](https://github.com/pyrlyn/cox/pull/158) (instruction files, front matter, skills, commands, agents); this pull request (hooks and Claude Code's settings) |
 | K7i | `:plugin-api`: the `plugin.toml` manifest, the ABI `api = 1` payloads, the UI widget tree and capability names, with drift tests against the archive's schemas | [#157](https://github.com/pyrlyn/cox/pull/157) |
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | |
@@ -99,6 +99,140 @@ Ivan decided on 2026-12-05:
 - **No plugins on Windows until kwa builds there.** The plugin host lives in `posixMain`. On Windows,
   `cox doctor` and plugin loading say plugins are not available yet. Instruction files, skills, commands,
   agents and hooks need no WASM and work on every target.
+
+## Readiness benchmark (K7b)
+
+K7b measures the archive's plugins on kwa before any host code is written. The verdict: **kwa meets every
+budget for the Rust plugins, with a wide margin. The Go plugin starts within budget but misses the per-call
+budgets.** No conditional kwa gap needs filing.
+
+### Ported
+
+- kwa is pinned in `data/shared-builds.json` at `main` `0e1977c9`, like tessera, and resolved as
+  `pyrlyn.kwa:runtime`. Its Kotlin 2.4.21 build links into cox's Kotlin 2.5.0 build; neither version moved.
+- `:plugin-host` is new. Only its macOS and Linux source sets depend on kwa, and the module keeps every target.
+- `scripts/plugin_fixtures.py` (`mise run fixtures:plugins -- <archive checkout>`) builds six plugins from the
+  archive at `1e4aa23` with Rust 1.99.0, TinyGo 0.43.0 and wasm-tools 1.263.0 from mise. It writes them to
+  `fixtures/plugins/<package>/` with `checksums.json`. `mise run fixtures:check` compares the checksums and
+  needs none of those tools. All six built: `example` 267 KiB, `surfaces` 231 KiB, `jev` 413 KiB, `cursor`
+  140 KiB, `example-go` 1020 KiB, `cursor-cloud` 214 bytes.
+- The harness lives in `:plugin-host`'s POSIX tests. It has a minimal extism kernel in Kotlin (blocks, `load_*`
+  and `store_*`, input, output, error, `config_get` and `var_get` returning nothing), `cox:host/v1` and
+  `cox:desktop/v1` stubs that answer `{"Ok":null}`, and WASI with a manual clock and seeded random for the Go
+  plugin. `check` runs the fast correctness tests: every fixture starts with and without gas, every exported call
+  succeeds, and the example plugin's status counts 16 turns and one failed tool. `mise run bench:plugins` links
+  the same code as a release executable and prints the tables below.
+
+### Method
+
+The payloads are the archive's `crates/cox/examples/plugin_bench.rs` payloads: a batch of 16 `turn_started`
+events, a `status.right` render, and a failed-tool hook. A **cold start** decodes, validates, instantiates (with
+WASI's or the reactor's set-up) and runs `cox_init`. A **warm start** instantiates and runs `cox_init` from a
+module the host already decoded and validated. Each start runs 20 times after 3 warm-ups. Each call runs 1000
+times after 50 warm-ups on one instance, which keeps its state, with gas off and with gas on (10^10 per call).
+The second `cox_init` row is the same call again, without the compile of the functions it touches. Times are
+median / p95 in ms.
+
+The machine was an Apple M3 Max with 64 GiB, macOS, `macosArm64` release build. Other agents' builds kept the
+load average at 14–32 during the run, so the numbers are an upper bound.
+
+| Module | KiB | Gas | Decode | Validate | Instantiate | `cox_init` | Cold start | Warm start |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| example.wasm | 267 | off | 3.472 / 3.749 | 6.194 / 6.471 | 0.916 / 1.126 | 1.374 / 1.424 | 12.092 / 12.806 | 1.439 / 1.504 |
+| example.wasm | 267 | on | 3.532 / 3.653 | 6.350 / 6.600 | 0.654 / 1.167 | 1.425 / 1.477 | 12.143 / 12.527 | 1.491 / 1.547 |
+| surfaces.wasm | 231 | off | 2.896 / 3.169 | 5.240 / 5.410 | 1.044 / 1.090 | 1.231 / 1.929 | 10.406 / 10.492 | 1.312 / 1.336 |
+| surfaces.wasm | 231 | on | 2.897 / 2.946 | 5.253 / 5.320 | 1.062 / 1.089 | 1.252 / 1.280 | 10.473 / 10.638 | 1.311 / 1.353 |
+| jev.wasm | 413 | off | 5.563 / 6.824 | 9.890 / 11.493 | 0.968 / 1.826 | 1.205 / 2.548 | 18.071 / 20.290 | 1.132 / 2.322 |
+| jev.wasm | 413 | on | 5.587 / 6.277 | 9.921 / 10.064 | 0.798 / 1.808 | 1.188 / 2.480 | 17.948 / 18.593 | 1.151 / 2.635 |
+| cursor.wasm | 140 | off | 1.525 / 1.637 | 2.962 / 3.047 | 0.021 / 0.025 | 1.363 / 1.429 | 5.879 / 5.986 | 1.293 / 1.569 |
+| cursor.wasm | 140 | on | 1.528 / 1.684 | 3.042 / 3.383 | 0.021 / 0.026 | 1.454 / 1.539 | 6.064 / 6.632 | 1.496 / 1.826 |
+| example_go.wasm | 1020 | off | 17.466 / 19.457 | 26.537 / 27.807 | 1.510 / 1.621 | 10.591 / 11.278 | 55.891 / 59.420 | 11.563 / 13.049 |
+| example_go.wasm | 1020 | on | 16.138 / 18.655 | 26.459 / 30.149 | 1.604 / 1.767 | 11.158 / 12.258 | 56.616 / 60.037 | 11.978 / 12.536 |
+| cursor-cloud plugin.wasm | 0 | off | 0.002 / 0.003 | 0.002 / 0.002 | 0.005 / 0.017 | 0.002 / 0.003 | 0.014 / 0.025 | 0.004 / 0.007 |
+| cursor-cloud plugin.wasm | 0 | on | 0.002 / 0.003 | 0.002 / 0.002 | 0.002 / 0.004 | 0.003 / 0.004 | 0.011 / 0.014 | 0.005 / 0.007 |
+
+| Module | Call | Gas off | Gas on | Host calls | Gas (Wasm instructions) |
+|---|---|---:|---:|---:|---:|
+| example.wasm | `cox_init` again | 0.058 / 0.066 | 0.062 / 0.071 | 83 | 23403 |
+| example.wasm | `cox_on_event` | 0.310 / 0.351 | 0.297 / 0.351 | 98 | 127386 |
+| example.wasm | `cox_render` | 0.021 / 0.025 | 0.022 / 0.025 | 29 | 9175 |
+| example.wasm | `cox_hook` | 0.089 / 0.108 | 0.094 / 0.110 | 63 | 33085 |
+| surfaces.wasm | `cox_init` again | 0.072 / 0.079 | 0.075 / 0.083 | 76 | 29843 |
+| surfaces.wasm | `cox_render` | 0.021 / 0.025 | 0.022 / 0.028 | 30 | 8464 |
+| jev.wasm | `cox_init` again | 0.035 / 0.043 | 0.036 / 0.045 | 43 | 14820 |
+| cursor.wasm | `cox_init` again | 0.039 / 0.044 | 0.042 / 0.046 | 43 | 14564 |
+| example_go.wasm | `cox_init` again | 6.267 / 7.279 | 6.718 / 7.334 | 64 | 405606 |
+| example_go.wasm | `cox_on_event` | 8.429 / 9.165 | 9.091 / 9.929 | 99 | 1584091 |
+| example_go.wasm | `cox_render` | 6.208 / 6.881 | 6.656 / 7.993 | 24 | 3972933 |
+| example_go.wasm | `cox_hook` | 7.066 / 7.803 | 7.625 / 8.857 | 63 | 852622 |
+| cursor-cloud plugin.wasm | `cox_init` again | 0.000 / 0.002 | 0.000 / 0.001 | 4 | 16 |
+
+A host function round trip, measured as the same guest loop with and without the call, costs 130 ns. It was
+163 ns at a lower load and 668 ns at a load of 43.
+
+### Verdict against the budgets
+
+| Budget (archive `docs/design/plugins.md`) | Rust plugins | Go plugin |
+|---|---|---|
+| Warm start ≤ 50 ms per plugin | 1.1–1.5 ms median, ≤ 2.6 ms p95: met | 11.6–12.0 ms median: met |
+| `cox_on_event`, batch of 16, p50 ≤ 1 ms | 0.30–0.31 ms: met | 8.4–9.1 ms: missed |
+| `cox_render`, p95 ≤ 5 ms | 0.025–0.028 ms: met | 6.9–8.0 ms: missed |
+| `cox_hook`, p95 ≤ 5 ms | 0.11 ms: met | 7.8–8.9 ms: missed |
+
+The archive measured the example plugin on Wasmtime at 0.12–0.17 ms for events, 0.09–0.51 ms p95 for render and
+0.38–0.72 ms p95 for the whole hook round trip. kwa is within a factor of two to three on events and faster on
+render. Gas costs 0–8 %. A cold start, decode and validation included, stays under 20 ms for every Rust plugin.
+For the Go plugin it is 56 ms, which the host avoids by keeping decoded modules.
+
+The Go plugin's cost is its own code, not the host. A call runs 0.85–4 million Wasm instructions where the Rust
+plugins run 8–130 thousand, with about as many host calls. The count also grows with the guest's heap: an
+earlier run without the second `cox_init` measured `cox_render` at 2.2 million instructions and 3.1 / 3.6 ms,
+under budget, and `cox_hook` at 4.0 / 4.6 ms. TinyGo's garbage collector runs inside the calls, so a Go plugin's
+latency depends on how long it has been running.
+
+### The conditional kwa gaps
+
+- **Reusing compiled code across stores: not needed.** kwa compiles a function on its first call in each
+  instance. The first `cox_init` in a new instance takes 1.2–1.5 ms for the Rust plugins and 10.6 ms for Go. The
+  same call again takes 0.04–0.08 ms and 6.3 ms, so compiling is most of a Rust plugin's warm start. Even so, the
+  warm start is 30 times under budget.
+- **Published start-up numbers for a realistic module: not needed.** The tables above are those numbers for
+  modules of 140 KiB to 1 MiB. cox does not depend on kwa publishing them.
+- **A host-function form that allocates less: not needed now.** At 130–160 ns per call, host calls are about
+  18 % of a Rust render (29 calls in 21 µs) and 4 % of an event batch. Both are far within budget. The extism
+  PDK reads and writes every block 8 bytes per host call, so a 100 KiB payload costs about 12,800 calls, or
+  roughly 2 ms each way. K7k should measure large tool results before this is filed.
+
+kwa's own build has one bug at `0e1977c`: its shared `nativeMain` metadata does not compile
+(`HostFileSystem.kt:134`, "numbers with different bit widths" for `mkdir`'s mode). kwa's `./gradlew
+:runtime:compileNativeMainKotlinMetadata` fails standalone, so this is not a clash with cox's Kotlin.
+`:plugin-host` avoids it by depending on kwa only in `macosArm64Main` and `linuxX64Main`, which compile against
+kwa's platform klibs.
+
+### Differences from the archive
+
+- The archive ran its plugins on Wasmtime with extism's own kernel module. The benchmark runs them on kwa's
+  interpreter with a Kotlin stand-in for the kernel; K7k writes the real one.
+- The cursor-cloud fixture was WAT text. The script converts it to a binary with wasm-tools, because kwa reads
+  no text format ([kwa#17](https://github.com/pyrlyn/kwa/issues/17)).
+- The Rust plugins lose their `name` section and the Go plugin is built with `-no-debug`. Both carried absolute
+  build paths, which made the binaries differ per checkout. `jev.wasm` still differs between build folders,
+  because cargo hashes the path of `cox-plugin-api`, which lies outside the plugins' workspace, into function
+  order. `checksums.json` records the committed build.
+- The archive's figures went through its session paths, with the plugin's kv store in a real `cox.db`, and its
+  hook figure covers `PluginHooks::run` end to end. Here each figure is the export call alone, with stub host
+  functions.
+- The archive measured only the Rust example plugin. Here every plugin is measured, with gas on and off, and
+  warm starts are measured for the first time.
+
+### Left for later slices
+
+- K7k: the extism kernel as cox ships it, the full call sequence, one worker per plugin and deadlines through
+  gas. It also needs differential tests against extism's kernel and a measurement of large payloads.
+- K7h: the real `cox:host/v1` functions in place of the stubs.
+- Whether Go plugins keep the archive's budgets, or get their own, is left to K7d, where render deadlines are
+  enforced.
+- Windows waits for kwa's `mingwX64` ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
 
 ## Claude Code compatibility (K7c)
 

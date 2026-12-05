@@ -1,0 +1,64 @@
+// The WebAssembly plugin host on kwa. kwa builds only for macOS and Linux, and plugins are off on Windows until it
+// gains mingwX64 (k7-extensions.md), so only POSIX code sees the engine; the module keeps the convention's targets
+// so every other module can depend on it.
+import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+
+plugins {
+    id("cox.module")
+}
+
+// The readiness benchmark (K7b): an executable of the test code, so it reaches the fixtures and the harness, linked
+// in release mode, which is how cox ships. `check` never links it; `mise run bench:plugins` does.
+val benchBinary = "pluginBench"
+
+kotlin {
+    sourceSets {
+        // On each platform source set rather than posixMain: a shared source set would pull kwa's shared native
+        // metadata, which kwa's own build cannot compile at 0e1977c (HostFileSystem.kt uses a platform-width number
+        // there).
+        listOf("macosArm64Main", "linuxX64Main").forEach { platform ->
+            named(platform) {
+                dependencies {
+                    api(libs.kwa.runtime)
+                }
+            }
+        }
+        named("posixTest") {
+            dependencies {
+                // The plugin binaries are read from fixtures/plugins.
+                implementation(libs.kotlinx.io.core)
+            }
+        }
+    }
+    listOf(macosArm64(), linuxX64()).forEach { target ->
+        target.binaries.executable(benchBinary, listOf(NativeBuildType.RELEASE)) {
+            compilation = target.compilations.getByName("test")
+            entryPoint = "cox.pluginhost.bench.main"
+        }
+    }
+}
+
+// The plugin binaries are too large to embed as source (embedFixtures holds text), so the native tests read them
+// from the repository; a change to them must rerun the tests.
+val pluginFixtures = rootProject.layout.projectDirectory.dir("fixtures/plugins")
+tasks.withType<KotlinNativeTest>().configureEach {
+    inputs.dir(pluginFixtures).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("COX_PLUGIN_FIXTURES", pluginFixtures.asFile.absolutePath)
+}
+
+// Runs on the host only; a benchmark is never cached or skipped.
+val benchTarget = if (providers.systemProperty("os.name").get().startsWith("Mac")) "MacosArm64" else "LinuxX64"
+tasks.register<Exec>("benchPlugins") {
+    group = "benchmark"
+    description = "Times decode, validate, instantiate, cox_init and calls of every plugin fixture on kwa."
+    dependsOn("link${benchBinary.replaceFirstChar(Char::uppercase)}ReleaseExecutable$benchTarget")
+    val folder = "bin/${benchTarget.replaceFirstChar(Char::lowercase)}/${benchBinary}ReleaseExecutable"
+    executable =
+        layout.buildDirectory
+            .file("$folder/$benchBinary.kexe")
+            .get()
+            .asFile.path
+    environment("COX_PLUGIN_FIXTURES", pluginFixtures.asFile.absolutePath)
+    outputs.upToDateWhen { false }
+}

@@ -12,6 +12,12 @@
       "repo": "pyrlyn/tessera",
       "commit": "20122b2252645533699e996ba8c811c21124851f",
       "include": ["."]
+    },
+    {
+      "name": "kwa",
+      "repo": "pyrlyn/kwa",
+      "commit": "0e1977c9b39ce6ce02bce14901d04ee70d112fee",
+      "include": ["."]
     }
   ]
 }
