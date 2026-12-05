@@ -15,6 +15,7 @@ import cox.sanitize.scrub
 import cox.session.Opened
 import cox.session.Origin
 import cox.session.SessionException
+import cox.session.SessionSpec
 import cox.syntax.TreeSitterHighlights
 import cox.tui.Ask
 import cox.tui.Caps
@@ -88,12 +89,20 @@ private suspend fun RunPlace.openNext(
 ): Pair<Opened, Cell.Notice?> {
     val origin =
         start.origin
-            ?: return open(loaded.config, null, start.resume?.let(Origin::Resume), detached, asks = true) to null
+            ?: return open(
+                loaded.config,
+                null,
+                start.resume?.let(Origin::Resume),
+                detached,
+                asks = true,
+                surface = SessionSpec.TUI,
+            ) to
+                null
     val what = origin.what()
     var failed = ""
     val child =
         try {
-            open(loaded.config, null, origin, detached, asks = true)
+            open(loaded.config, null, origin, detached, asks = true, surface = SessionSpec.TUI)
         } catch (e: SessionException) {
             null.also { failed = e.error.message }
         } catch (e: StoreException) {
@@ -103,7 +112,7 @@ private suspend fun RunPlace.openNext(
         }
     return child?.let { it to Cell.Notice(Level.INFO, "$what: session ${it.session.id}, child of ${origin.parent}") }
         ?: (
-            open(loaded.config, null, Origin.Resume(origin.parent), detached, asks = true) to
+            open(loaded.config, null, Origin.Resume(origin.parent), detached, asks = true, surface = SessionSpec.TUI) to
                 Cell.Notice(Level.WARN, sanitize(scrub("$what failed: $failed; still in ${origin.parent}")))
         )
 }

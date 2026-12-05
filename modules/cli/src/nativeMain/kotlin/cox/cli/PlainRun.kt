@@ -8,6 +8,7 @@ import cox.sanitize.sanitize
 import cox.sanitize.scrub
 import cox.session.Opened
 import cox.session.Origin
+import cox.session.SessionSpec
 import cox.tui.State
 import cox.tui.TuiSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -45,7 +46,8 @@ private suspend fun plain(
 ): Int =
     guarded(place.host.console) { detached ->
         val start = TuiStart(matches.value("prompt"), resumed(matches, place.home, Path(place.places().cwd)))
-        val opened = place.open(loaded.config, null, start.resume?.let(Origin::Resume), detached, asks = true)
+        val resume = start.resume?.let(Origin::Resume)
+        val opened = place.open(loaded.config, null, resume, detached, asks = true, surface = SessionSpec.TUI)
         try {
             plainSession(opened, start, TuiSettings.of(loaded.tree["tui"]), place.host)
         } finally {
