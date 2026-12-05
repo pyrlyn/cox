@@ -483,6 +483,16 @@ what extism defines.
   skipped. The terminal UI lists the file commands in the `/` palette and `/help` after the built-ins and sends
   them to the session as commands, as the archive's did.
 
+- Hooks (second K7c pull request): `ShellHooks` runs the `[[hooks.<Event>]]` entries over Claude Code's protocol (payload
+  on stdin, verdict on stdout, exit 2 blocks) through a `HookProcess` the session supplies. It uses Claude's matcher
+  (exact name, or a regex when the text has regex characters), the one chaining rule `Hooks.chain`, and `HookChain`,
+  which puts the user's hooks before plugin hooks in plugin-id order. `[hooks]` is typed in `:protocol`
+  (`HooksConfig`, `HookConfig`, `HookKind`), and `:config` fills the event arrays the way it fills providers.
+- Claude Code's `settings.json` (`ClaudeSettings`): the permission rules and the hooks of `~/.claude/settings.json`
+  (the user layer) and of the repository's `.claude/settings.json` and `.claude/settings.local.json` (the project
+  layer, so the guard list reads them as a repository's) join every config load in `:cli` while
+  `permissions.import_claude_settings` is on. A file that does not parse is a warning on stderr.
+
 ### Differences from the archive
 
 - Front matter is read by the kit's `yaml-aot` (YAML 1.2 core schema) instead of serde-saphyr. `yes`, `no`, `on`
@@ -497,11 +507,18 @@ what extism defines.
 - A path rule's globs are read by `:glob`, where `*` crosses `/`; the archive's rules matched with
   `literal_separator`. Nothing reads rules yet (below).
 - There is no `minimal` profile yet, so the skills index always joins the instructions block.
+- An `http` hook is a failure the caller fails open on: there is no web client with the private-address guard yet.
+- Claude's `env` block is not read; the archive read it and left it out of the layer, since no config key takes it.
+- `keybindings.json` is read by `:tui` since K6 (`KeymapLoader.claudeKeybindings`), so it is not in `ClaudeSettings`.
 
 ### Left for later slices
 
-- Hooks and their runner over the session's sandbox, Claude Code's `settings.json` as the `claude` layer of
-  `loadConfigFiles`, and `harness.rs`: the second K7c pull request.
+- Firing hooks. The core has no hook seam yet. The fire points (`UserPromptSubmit`, `PreToolUse` before the
+  permission engine, `PostToolUse` and its failure, `Stop`, `SessionStart`, `SessionEnd`, compaction and subagents)
+  and a `HookProcess` that runs the line through the session's sandbox on pipes, as the status line command runs,
+  come together with a `SessionSetup.hook`. Until then hooks are read and checked but not run.
+- `harness.rs` (the memory index rebuild for an outside harness): it serves memory, which is `:memory`'s, and has no
+  caller until a harness surface exists.
 - Running a file command. The archive never expanded one at runtime either; `Commands.expand` is ported and
   tested, and running it needs the `` !`cmd` `` includes to go through the session's sandbox. Until then the core
   answers a file command, as it answers `/skills`, with "not supported yet".

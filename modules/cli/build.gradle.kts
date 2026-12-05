@@ -35,6 +35,8 @@ kotlin {
             implementation(project(":store"))
             // `cox run`: the assembled session, and the one redaction every printed event passes through.
             implementation(project(":session"))
+            // Claude Code's settings.json joins the config load as the import layer.
+            implementation(project(":ext"))
             implementation(project(":sanitize"))
             // The terminal UI, whose terminal is POSIX only (tessera has no Windows target, so Windows keeps the
             // message); `cox sessions` indents a child session as its `/resume` picker does on every target.
