@@ -24,12 +24,12 @@ class PluginFixturesTest {
     ): PluginHost = loader.load(fixture.manifest(), fixture.bytes(), hostFunctions)
 
     @Test
-    fun everyFixtureLinksAgainstTheStubsAndInitializesWithAKv() =
+    fun everyFixtureLinksAgainstTheStubsAndInitializesWithTheRealHostFunctions() =
         runBlocking<Unit> {
             assertTrue(loader.available)
             for (fixture in PluginFixture.entries) {
                 load(fixture).close()
-                load(fixture, TestHostFunctions().functions()).use { host -> host.init(init) }
+                load(fixture, fixture.hostFunctions()).use { host -> host.init(init) }
             }
         }
 
@@ -49,7 +49,7 @@ class PluginFixturesTest {
     fun everyExportedCallSucceeds() =
         runBlocking<Unit> {
             for (fixture in PluginFixture.entries) {
-                load(fixture, TestHostFunctions().functions()).use { host ->
+                load(fixture, fixture.hostFunctions()).use { host ->
                     for (call in PluginCall.entries) {
                         // An export the plugin does not have answers null; every other one must answer.
                         host.call(Lane.CONTROL, call.export, call.input, host.callCap)
@@ -62,7 +62,8 @@ class PluginFixturesTest {
     fun theExamplePluginsCountTurnsAndFailuresIntoTheirStatus() =
         runBlocking<Unit> {
             for (fixture in listOf(PluginFixture.EXAMPLE, PluginFixture.EXAMPLE_GO)) {
-                load(fixture, TestHostFunctions().functions()).use { host ->
+                val kv = ScratchKv()
+                load(fixture, fixture.hostFunctions(kv)).use { host ->
                     host.init(init)
                     host.call(Lane.EVENT, PluginCall.EVENT.export, PluginCall.EVENT.input, Deadlines.EVENTS)
                     host.call(Lane.CONTROL, PluginCall.HOOK.export, PluginCall.HOOK.input, host.callCap)
@@ -77,16 +78,44 @@ class PluginFixturesTest {
 
                     assertTrue("turns 16 · failed tools 1" in assertNotNull(status).decodeToString(), "$fixture")
                 }
+                // The counters went through the real `cox_kv_put`, as compact JSON.
+                assertEquals(
+                    setOf("1", "16"),
+                    kv.values.values
+                        .map { it.decodeToString() }
+                        .toSet(),
+                    "$fixture",
+                )
             }
         }
 
     @Test
     fun theExamplePluginDeclaresItsStatusAndCommandAtInit() =
         runBlocking<Unit> {
-            val declared = load(PluginFixture.EXAMPLE, TestHostFunctions().functions()).use { host -> host.init(init) }
+            val declared =
+                load(PluginFixture.EXAMPLE, PluginFixture.EXAMPLE.hostFunctions()).use { host ->
+                    host.init(init)
+                }
 
             assertEquals(listOf(Slot.StatusRight), declared.status)
             assertEquals(listOf("reset"), declared.commands.map { it.name })
+        }
+
+    @Test
+    fun aGuestGetsTheRealKvRepliesThroughItsImport() =
+        runBlocking<Unit> {
+            val kv = ScratchKv().apply { values["test" to "turns"] = "16".encodeToByteArray() }
+            val functions = HostEnv("test", granted = setOf("kv"), services = HostServices(kv = kv)).functions()
+            val tooLong = "\"${"k".repeat(KvFunctions.MAX_KEY_BYTES + 1)}\""
+
+            loader.load(TEST_MANIFEST, GuestModules.FAILURES, functions).use { host ->
+                suspend fun relay(key: String) =
+                    host.call(Lane.CONTROL, "host", key.encodeToByteArray(), host.callCap)?.decodeToString()
+
+                assertEquals("""{"Ok":16}""", relay("\"turns\""))
+                assertEquals("""{"Ok":null}""", relay("\"absent\""))
+                assertEquals("""{"Err":{"kind":"too_large","limit":256}}""", relay(tooLong))
+            }
         }
 
     @Test
