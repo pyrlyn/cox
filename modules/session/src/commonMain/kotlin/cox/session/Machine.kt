@@ -1,5 +1,6 @@
 package cox.session
 
+import cox.ext.HeaderReader
 import cox.protocol.Checkpointer
 import cox.provider.HttpTransport
 import cox.sandbox.CommandRunner
@@ -32,14 +33,19 @@ public class Machine(
     public val files: ConfinedFiles?,
     /** The shell side; `null` where nothing runs commands yet. */
     public val shell: ShellParts?,
-    /** What the machine keeps under a cox home besides the store. */
+    /** What the machine keeps under a cox home besides the store, and how it reads the homes' extension files. */
     public val home: HomeParts = HomeParts(),
 )
 
-/** What a machine keeps under a cox home besides the store; a part left `null` is not kept. */
+/** What a machine keeps under a cox home besides the store, and how it reads extension files; `null` is left out. */
 public class HomeParts(
     /** The checkpointer of the cox home it is given, over the machine's files; `null` keeps no checkpoints. */
     public val checkpoints: ((home: String, files: ConfinedFiles) -> Checkpointer)? = null,
     /** Where the presence records live; `null` keeps none, so the session neither shows up nor sees the others. */
     public val presence: PresenceParts? = null,
+    /**
+     * Reads the YAML header of a skill, command or agent file in the homes or the project; `null` reads no extension
+     * or instruction files at all, so a test machine never sees the user's real homes.
+     */
+    public val headers: HeaderReader? = null,
 )

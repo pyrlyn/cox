@@ -29,7 +29,7 @@ private fun listed(
     action: CommandAction.Screen,
 ): List<Cmd>? =
     when (action) {
-        CommandAction.Screen.Help -> said(state, Level.INFO, CommandText.help(state.keymap))
+        CommandAction.Screen.Help -> said(state, Level.INFO, CommandText.help(state.keymap, state.fileCommands))
 
         CommandAction.Screen.Cost -> said(state, Level.INFO, cost(state.status))
 
