@@ -39,6 +39,7 @@ internal class ToolBatch(
     private val checkpoints = Checkpoints(live)
     private val setup = live.setup
     private val tools = setup.tools.associateBy { it.spec.name }
+    private val hooks = ToolHooks(live)
 
     suspend fun run(requested: List<Requested>) {
         val calls = requested.map(::rated)
@@ -46,14 +47,23 @@ internal class ToolBatch(
         val results = HashMap<CallId, ToolResult>()
         val cleared = ArrayList<Cleared>()
         val gate = Gate(live, interrupt)
-        for (call in calls) {
-            val tool = tools[call.name]
-            if (tool == null) {
-                results[call.id] = failed("unknown tool ${call.name}")
-            } else {
-                when (val gated = gate.pass(tool, call)) {
-                    is Gated.Run -> cleared += Cleared(tool, gated.call)
-                    is Gated.Refused -> results[call.id] = failed("permission denied: ${gated.reason}")
+        for (asked in calls) {
+            val tool = tools[asked.name]
+            val call = tool?.let { hooks.pre(it, asked) }
+            when {
+                tool == null -> {
+                    results[asked.id] = failed("unknown tool ${asked.name}")
+                }
+
+                call is ToolHooks.Hooked.Blocked -> {
+                    results[asked.id] = failed("blocked by hook: ${call.reason}")
+                }
+
+                call is ToolHooks.Hooked.Judge -> {
+                    when (val gated = gate.pass(tool, call.call)) {
+                        is Gated.Run -> cleared += Cleared(tool, gated.call)
+                        is Gated.Refused -> results[asked.id] = failed("permission denied: ${gated.reason}")
+                    }
                 }
             }
         }
@@ -137,6 +147,7 @@ internal class ToolBatch(
         val output =
             interruptible(interrupt) { invoke(one.tool, call, cx) } ?: errorOutput(ToolError.Cancelled.describe())
         checkpoints.after(turn, call.id, pending)
+        hooks.post(call, output)
         // The whole output is archived before anything else reads it, so no later step can lose a byte of it.
         val bytes = output.text.encodeToByteArray()
         val archived =

@@ -1,0 +1,246 @@
+package cox.session
+
+import cox.pluginhost.LINK_DIGEST
+import cox.pluginhost.MANIFEST_FILE
+import cox.pluginhost.capabilityList
+import cox.pluginhost.linkPackage
+import cox.pluginhost.loadManifest
+import cox.pluginhost.pluginDir
+import cox.pluginhost.writeGrant
+import cox.protocol.Config
+import cox.protocol.Event
+import cox.protocol.GrantScope
+import cox.protocol.HookConfig
+import cox.protocol.SandboxMode
+import cox.protocol.Submission
+import cox.provider.Credentials
+import cox.provider.testkit.Scenario
+import cox.provider.testkit.Scripted
+import cox.store.SqliteStore
+import cox.store.plugins
+import cox.store.testkit.withHome
+import fs.canonicalize
+import fs.createDirAll
+import fs.joinPath
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import platform.posix.getenv
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Granted plugins and the user's hook commands in a real session over a scratch home: the committed fixture plugins
+ * run on kwa, and a hook command runs under the host's own sandbox.
+ */
+class PluginSessionTest {
+    // Only the parts these tests need: nothing reads the real homes, and the provider is scripted.
+    private fun machine(shell: Boolean = false): Machine =
+        hostMachine().let {
+            Machine(it.http, null, it.host, it.files, it.shell.takeIf { shell }, HomeParts(plugins = hostPlugins()))
+        }
+
+    private suspend fun run(
+        home: Path,
+        scenario: String,
+        config: Config = Config(),
+        machine: Machine = machine(),
+    ): Pair<Opened, List<Event>> =
+        coroutineScope {
+            val spec =
+                SessionSpec(
+                    config = config,
+                    places = Places(work(home), home),
+                    standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
+                )
+            val opened = openSession(spec, machine, NO_KEY, this)
+            val seen = ArrayList<Event>()
+            launch { for (event in opened.session.events) seen += event }
+            opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
+            opened.close()
+            opened to seen
+        }
+
+    private fun results(events: List<Event>): List<Pair<Boolean, String>> =
+        events.filterIsInstance<Event.ToolCallDone>().map { it.result.ok to it.result.visible }
+
+    @Test
+    fun theExamplePluginsHookCountsAFailedToolCallInItsKv() =
+        withHome { home ->
+            install(home, "example", fixture("example"))
+
+            val (opened, _) = run(home, READ_MISSING)
+
+            assertEquals(emptyList(), opened.warnings)
+            assertEquals("1", kv(home, "example", "failures"))
+        }
+
+    @Test
+    fun theGoExampleRunsUnderWasiAndCountsTheSame() =
+        withHome { home ->
+            install(home, "example-go", fixture("example-go"))
+
+            val (opened, _) = run(home, READ_MISSING)
+
+            assertEquals(emptyList(), opened.warnings)
+            assertEquals("1", kv(home, "example-go", "failures"))
+        }
+
+    @Test
+    fun aPluginThatIsNotGrantedDoesNotLoadAndSaysHowToLoadIt() =
+        withHome { home ->
+            linkPackage(pluginDir(home.toString(), "example"), fixture("example"))
+
+            val (opened, _) = run(home, READ_MISSING)
+
+            val warning = opened.warnings.single()
+            assertTrue(warning.startsWith("plugin example is not loaded: it asks for "), warning)
+            assertTrue(warning.endsWith("and needs approval; run `cox plugin enable example`"), warning)
+            assertEquals(null, kv(home, "example", "failures"))
+        }
+
+    @Test
+    fun aGrantedPluginToolRunsAsAModelsCallWouldAndStreamsItsLines() =
+        withHome { home ->
+            val dir = Path(home, "demo-package")
+            createDirAll(dir)
+            write(Path(dir, MANIFEST_FILE), DEMO_MANIFEST.encodeToByteArray())
+            write(Path(dir, "plugin.wasm"), TOOL_GUEST.hexToByteArray())
+            install(home, "demo", dir.toString())
+
+            val (opened, events) = run(home, CALL_ECHO)
+
+            assertEquals(emptyList(), opened.warnings)
+            assertEquals(listOf(true to "done"), results(events))
+            assertTrue(events.any { it is Event.ToolCallOutput && it.delta == "halfway" }, "$events")
+        }
+
+    @Test
+    fun aUsersHookCommandBlocksACallUnderTheSandbox() =
+        withHome { home ->
+            val hook = HookConfig(command = "echo not here >&2; exit 2")
+            val config = Config().let { it.copy(hooks = it.hooks.copy(events = mapOf("PreToolUse" to listOf(hook)))) }
+            val sandboxed = config.copy(sandbox = config.sandbox.copy(mode = SandboxMode.WORKSPACE_WRITE))
+
+            val (_, events) = run(home, READ_MISSING, sandboxed, machine(shell = true))
+
+            val notices = events.filterIsInstance<Event.Notice>().map { it.text }
+            assertEquals(listOf(false to "blocked by hook: not here"), results(events), "$notices")
+        }
+
+    private companion object {
+        val NO_KEY = Credentials({ null }, { null })
+
+        const val READ_MISSING =
+            """{"turn":[{"tool_calls":[{"name":"read","input":{"path":"missing.txt"}}]},{"text":"ok"}]}"""
+
+        const val CALL_ECHO = """{"turn":[{"tool_calls":[{"name":"wasm__demo__echo","input":{}}]},{"text":"ok"}]}"""
+
+        const val DEMO_MANIFEST =
+            "api = 1\nid = \"demo\"\nversion = \"0.1.0\"\nname = \"Demo\"\nwasm = \"plugin.wasm\"\n\n" +
+                "[capabilities]\ntools = [\"echo\"]\n"
+
+        /**
+         * `cox_init` declares one read-only tool, `echo`; `cox_tool_call` writes one `cox_output` line and answers
+         * `{"text":"done"}`. Compiled with `wasm-tools parse` 1.263.0, then `wasm-tools strip --all`, from:
+         *
+         * ```wat
+         * (module
+         *   (import "extism:host/env" "alloc" (func $alloc (param i64) (result i64)))
+         *   (import "extism:host/env" "store_u8" (func $store (param i64 i32)))
+         *   (import "extism:host/env" "output_set" (func $output_set (param i64 i64)))
+         *   (import "cox:host/v1" "cox_output" (func $cox_output (param i64) (result i64)))
+         *   (memory (export "memory") 1)
+         *   (data (i32.const 0) "<init><line><answer>")
+         *   (func $block (param $from i64) (param $n i64) (result i64) (local $off i64) (local $i i64)
+         *     (local.set $off (call $alloc (local.get $n)))
+         *     (block $done (loop $copy
+         *       (br_if $done (i64.ge_u (local.get $i) (local.get $n)))
+         *       (call $store (i64.add (local.get $off) (local.get $i))
+         *         (i32.load8_u (i32.wrap_i64 (i64.add (local.get $from) (local.get $i)))))
+         *       (local.set $i (i64.add (local.get $i) (i64.const 1)))
+         *       (br $copy)))
+         *     (local.get $off))
+         *   (func (export "cox_init") (result i32)
+         *     (call $output_set (call $block (i64.const 0) (i64.const 72)) (i64.const 72))
+         *     (i32.const 0))
+         *   (func (export "cox_tool_call") (result i32)
+         *     (drop (call $cox_output (call $block (i64.const 72) (i64.const 9))))
+         *     (call $output_set (call $block (i64.const 81) (i64.const 15)) (i64.const 15))
+         *     (i32.const 0)))
+         * ```
+         *
+         * where the data is `{"tools":[{"name":"echo","description":"Says done","risk":"read_only"}]}`, `"halfway"`
+         * and `{"text":"done"}`.
+         */
+        const val TOOL_GUEST =
+            "0061736d01000000011a0560017e017e60027e7f0060027e7e0060027e7e017e6000017f026a040f65787469736d3a686f73" +
+                "742f656e7605616c6c6f6300000f65787469736d3a686f73742f656e760873746f72655f753800010f65787469736d3a686f" +
+                "73742f656e760a6f75747075745f73657400020b636f783a686f73742f76310a636f785f6f75747075740000030403030404" +
+                "0503010001072503066d656d6f7279020008636f785f696e697400050d636f785f746f6f6c5f63616c6c00060a5f03320102" +
+                "7e20011000210202400340200320015a0d01200220037c200020037ca72d00001001200342017c21030c000b0b20020b1000" +
+                "420042c800100442c800100241000b190042c8004209100410031a42d100420f1004420f100241000b0b66010041000b607b" +
+                "22746f6f6c73223a5b7b226e616d65223a226563686f222c226465736372697074696f6e223a225361797320646f6e65222c" +
+                "227269736b223a22726561645f6f6e6c79227d5d7d2268616c66776179227b2274657874223a22646f6e65227d"
+    }
+}
+
+private const val FIXTURES = "COX_PLUGIN_FIXTURES"
+
+@OptIn(ExperimentalForeignApi::class)
+private fun fixture(id: String): String =
+    joinPath(getenv(FIXTURES)?.toKString() ?: error("$FIXTURES is not set"), id).toString()
+
+// Links [dir] as user plugin [id] and grants what its manifest asks, as `cox plugin link` and `enable` would.
+private suspend fun install(
+    home: Path,
+    id: String,
+    dir: String,
+) {
+    linkPackage(pluginDir(home.toString(), id), dir)
+    val manifest = loadManifest(dir, id).manifest
+    val store = SqliteStore.open(home)
+    try {
+        val source =
+            buildJsonObject {
+                put("kind", "link")
+                put("path", dir)
+            }
+        store.plugins().writeGrant(id, GrantScope.User, LINK_DIGEST, capabilityList(manifest), source)
+    } finally {
+        store.close()
+    }
+}
+
+private fun work(home: Path): String {
+    val dir = Path(home, "work")
+    createDirAll(dir)
+    return canonicalize(dir).toString()
+}
+
+private suspend fun kv(
+    home: Path,
+    id: String,
+    key: String,
+): String? {
+    val store = SqliteStore.open(home)
+    return try {
+        store.plugins().kvGet(id, key)?.decodeToString()
+    } finally {
+        store.close()
+    }
+}
+
+private fun write(
+    path: Path,
+    bytes: ByteArray,
+) {
+    SystemFileSystem.sink(path).buffered().use { it.write(bytes) }
+}

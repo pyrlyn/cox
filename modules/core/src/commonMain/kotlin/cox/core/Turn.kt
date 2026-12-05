@@ -2,6 +2,8 @@ package cox.core
 
 import cox.protocol.CoreError
 import cox.protocol.Event
+import cox.protocol.HookEvent
+import cox.protocol.HookOutcome
 import cox.protocol.ItemId
 import cox.protocol.ItemKind
 import cox.protocol.Job
@@ -14,6 +16,8 @@ import cox.protocol.TurnId
 import cox.protocol.formatUsd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * One user turn: the user's message, then provider calls and tool batches until the model stops asking for
@@ -41,7 +45,8 @@ internal class Turn(
                 }
 
                 is Routed.To -> {
-                    begin(input, routed.route)
+                    val prompt = prompted(input, routed.route) ?: return
+                    begin(prompt, routed.route)
                     var stop: StopReason? = null
                     while (stop == null) stop = step()
                     finish(stop)
@@ -86,17 +91,51 @@ internal class Turn(
         return seq
     }
 
-    private suspend fun begin(
+    /**
+     * The prompt after the `UserPromptSubmit` hook, which may rewrite it or add context for the model. A blocked
+     * prompt is still a turn, refused, so every surface sees its end; then this answers null.
+     */
+    private suspend fun prompted(
         input: Submission.UserTurn,
         route: Route,
+    ): Prompt? {
+        val asked = buildJsonObject { put("prompt", input.text) }
+        return when (val outcome = HookSite(live).fire(HookEvent.USER_PROMPT_SUBMIT, asked)) {
+            is HookOutcome.Block -> {
+                start(route.tier, route.model)
+                live.emit(Event.Notice(Level.WARN, "prompt blocked by hook: ${outcome.reason}"))
+                finish(StopReason.Refusal(outcome.reason))
+                null
+            }
+
+            is HookOutcome.Modify -> {
+                val (text, context) = HookSite.promptRewrite(input.text, outcome.input)
+                Prompt(input.copy(text = text), context)
+            }
+
+            else -> {
+                Prompt(input, null)
+            }
+        }
+    }
+
+    private class Prompt(
+        val input: Submission.UserTurn,
+        val context: String?,
+    )
+
+    private suspend fun begin(
+        prompt: Prompt,
+        route: Route,
     ) {
+        val input = prompt.input
         val images = setup.provider.acceptsImages(route.model)
         val (kept, held) = Context.admit(input.attachments, route.model, images)
         val seq = start(route.tier, route.model)
         live.index(seq, input.text)
         Checkpoints(live).markTurn(seq)
         val item = ItemId.new()
-        live.emit(Event.ItemStarted(item, ItemKind.UserMessage(input.text, kept)))
+        live.emit(Event.ItemStarted(item, ItemKind.UserMessage(input.text, kept, prompt.context)))
         live.emit(Event.ItemDone(item))
         held.forEach { live.emit(Event.Notice(Level.WARN, it)) }
     }
@@ -104,6 +143,8 @@ internal class Turn(
     private suspend fun finish(stop: StopReason) {
         if (done) return
         done = true
+        // Informational: the verdict is not applied, and only a turn that ended by itself has one.
+        if (stop == StopReason.EndTurn) HookSite(live).fire(HookEvent.STOP)
         live.emit(Event.TurnDone(id, stop))
     }
 

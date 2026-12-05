@@ -23,8 +23,10 @@ public data class Surroundings(
     public val cwd: String,
     public val date: String,
     public val mode: PermissionMode,
+    /** What a `SessionStart` hook added for the model; it follows the session's facts. */
+    public val hookContext: String = "",
 ) {
-    internal fun text(): String = "date=$date\ncwd=$cwd\npermission_mode=${mode.titleName()}\n"
+    internal fun text(): String = "date=$date\ncwd=$cwd\npermission_mode=${mode.titleName()}\n$hookContext"
 }
 
 /**
