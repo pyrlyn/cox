@@ -1,126 +1,188 @@
 package cox.pluginhost.bench
 
-import cox.pluginhost.GuestPlugin
-import cox.pluginhost.INIT_EXPORT
+import cox.pluginapi.Limits
+import cox.pluginapi.parseManifestToml
+import cox.pluginhost.CallBudget
+import cox.pluginhost.GuestModules
+import cox.pluginhost.InstanceSetup
+import cox.pluginhost.KwaEngine
+import cox.pluginhost.KwaInstance
+import cox.pluginhost.Lane
 import cox.pluginhost.Payloads
 import cox.pluginhost.PluginCall
+import cox.pluginhost.PluginError
 import cox.pluginhost.PluginFixture
+import cox.pluginhost.PluginHost
+import cox.pluginhost.PluginLimits
+import cox.pluginhost.TestHostFunctions
+import kotlinx.coroutines.runBlocking
 import kwa.binary.decodeModule
 import kwa.module.Module
 import kwa.validation.validateModule
+import kotlin.time.Duration
 import kotlin.time.TimeSource
 
 /**
- * The K7b readiness benchmark: start and call times of every archive plugin on kwa, against the archive's budgets
- * (k7-extensions.md, "Readiness benchmark (K7b)"). `mise run bench:plugins` links it as a release executable and
- * runs it on the host; it prints Markdown tables.
+ * The plugin benchmark: start and call times of every archive plugin through the host cox ships, against the
+ * archive's budgets (k7-extensions.md, "Readiness benchmark (K7b)" and "The host on kwa (K7k)"). `mise run
+ * bench:plugins` links it as a release executable and runs it on the host; it prints Markdown tables.
  *
- * A cold start decodes, validates, instantiates (with the reactor's set-up) and runs `cox_init`. A warm start
- * instantiates and runs `cox_init` from a module that is already decoded and validated, which is all a host that
- * keeps modules can save today: kwa compiles a function on its first call in each instance.
+ * A cold start decodes, validates, links (with the runtime's set-up) and runs `cox_init` through a [PluginHost]'s
+ * worker. A warm start does the same from a module already decoded and validated. Calls are timed on the instance
+ * alone and through the worker, both metered as cox always meters them.
  */
 internal class PluginBench(
     private val starts: Int,
     private val calls: Int,
 ) {
+    private val engine = KwaEngine()
+
     fun run(): String =
         buildString {
             appendLine(START_HEADER)
             val callRows = ArrayList<String>()
             for (fixture in PluginFixture.entries) {
                 val bytes = fixture.bytes()
-                for (gas in listOf(false, true)) {
-                    appendLine(startRow(fixture, bytes.size, gas, measureStarts(bytes, gas)))
-                }
-                measureCalls(bytes).forEach { (call, measure) -> callRows += callRow(fixture, call, measure) }
+                val setup = setup(fixture)
+                appendLine(startRow(fixture, bytes.size, measureStarts(bytes, setup)))
+                measureCalls(bytes, setup).forEach { (call, measure) -> callRows += callRow(fixture, call, measure) }
             }
             appendLine()
             appendLine(CALL_HEADER)
             callRows.forEach(::appendLine)
             appendLine()
+            appendLine("A bare loop runs ${spinRate()} instructions per millisecond until its gas runs out.")
             val roundTrip = HostCallModule().roundTrip().inWholeNanoseconds
             appendLine("Host function round trip (the same guest loop with and without the call): $roundTrip ns.")
         }
 
+    private fun setup(fixture: PluginFixture): InstanceSetup {
+        val manifest = parseManifestToml(fixture.manifest())
+        val limits = PluginLimits.of(manifest.limits)
+        return InstanceSetup(
+            pluginId = manifest.id,
+            memoryBytes = limits.memoryBytes,
+            setupGas = CallBudget.gas(limits.callCap),
+            wasi = manifest.wasi,
+            hostFunctions = TestHostFunctions().functions(),
+            log = null,
+        )
+    }
+
     private fun measureStarts(
         bytes: ByteArray,
-        gas: Boolean,
+        setup: InstanceSetup,
     ): Starts {
         val starts = Starts()
-        repeat(WARMUP_STARTS) { coldStart(bytes, gas, Starts()) }
-        repeat(this.starts) { coldStart(bytes, gas, starts) }
-        val module = decodeModule(bytes).also { validateModule(it) }
-        repeat(WARMUP_STARTS) { warmStart(module, gas, Starts()) }
-        repeat(this.starts) { warmStart(module, gas, starts) }
+        repeat(WARMUP_STARTS) { coldStart(bytes, setup, Starts()) }
+        repeat(this.starts) { coldStart(bytes, setup, starts) }
+        val module = engine.compile(bytes)
+        repeat(WARMUP_STARTS) { warmStart(module, setup, Starts()) }
+        repeat(this.starts) { warmStart(module, setup, starts) }
         return starts
     }
 
     private fun coldStart(
         bytes: ByteArray,
-        gas: Boolean,
+        setup: InstanceSetup,
         into: Starts,
     ) {
         val module = timed(into.decode) { decodeModule(bytes) }
         timed(into.validate) { validateModule(module) }
-        val plugin = timed(into.instantiate) { GuestPlugin.load(module, gas) }
-        timed(into.init) { plugin.checked(INIT_EXPORT, Payloads.INIT) }
+        val instance = timed(into.instantiate) { engine.instantiate(module, setup) }
+        timed(into.init) { init(instance) }
     }
 
     private fun warmStart(
         module: Module,
-        gas: Boolean,
+        setup: InstanceSetup,
         into: Starts,
     ) {
-        val plugin = timed(into.warmInstantiate) { GuestPlugin.load(module, gas) }
-        timed(into.warmInit) { plugin.checked(INIT_EXPORT, Payloads.INIT) }
+        val instance = timed(into.warmInstantiate) { engine.instantiate(module, setup) }
+        timed(into.warmInit) { init(instance) }
     }
 
-    private fun measureCalls(bytes: ByteArray): Map<PluginCall, CallMeasure> {
-        val module = decodeModule(bytes).also { validateModule(it) }
-        val off = GuestPlugin.load(module, gas = false).also { it.checked(INIT_EXPORT, Payloads.INIT) }
-        val on = GuestPlugin.load(module, gas = true).also { it.checked(INIT_EXPORT, Payloads.INIT) }
-        return PluginCall.entries.filter { off.exports(it.export) }.associateWith { call ->
-            val offTimes = timeCalls(off, call)
-            val before = on.hostCalls
-            on.checked(call.export, call.input)
-            val hostCalls = on.hostCalls - before
-            val gas = checkNotNull(on.lastGas)
-            CallMeasure(offTimes, timeCalls(on, call), hostCalls, gas)
+    // `cox_init` through a worker of its own, as a session's first call runs.
+    private fun init(instance: KwaInstance) {
+        PluginHost("bench", instance, CALL_CAP).use { host ->
+            runBlocking { host.call(Lane.CONTROL, PluginCall.INIT.export, Payloads.INIT, CALL_CAP) }
         }
     }
 
-    private fun timeCalls(
-        plugin: GuestPlugin,
-        call: PluginCall,
-    ): Samples {
-        repeat(WARMUP_CALLS) { plugin.checked(call.export, call.input) }
+    private fun measureCalls(
+        bytes: ByteArray,
+        setup: InstanceSetup,
+    ): Map<PluginCall, CallMeasure> {
+        val module = engine.compile(bytes)
+        val direct = engine.instantiate(module, setup).also { it.checked(PluginCall.INIT) }
+        val worked = engine.instantiate(module, setup)
+        return PluginHost("bench", worked, CALL_CAP).use { host ->
+            runBlocking { host.call(Lane.CONTROL, PluginCall.INIT.export, Payloads.INIT, CALL_CAP) }
+            PluginCall.entries.filter { direct.exports(it.export) }.associateWith { call ->
+                val alone = timeCalls { direct.checked(call) }
+                val gas = direct.lastGas
+                val throughWorker =
+                    timeCalls { runBlocking { host.call(Lane.CONTROL, call.export, call.input, CALL_CAP) } }
+                CallMeasure(alone, throughWorker, gas)
+            }
+        }
+    }
+
+    private fun timeCalls(call: () -> Unit): Samples {
+        repeat(WARMUP_CALLS) { call() }
         val times = Samples()
-        repeat(calls) { timed(times) { plugin.checked(call.export, call.input) } }
+        repeat(calls) { timed(times) { call() } }
         return times
     }
 
-    private fun GuestPlugin.checked(
-        export: String,
-        input: ByteArray,
-    ) {
-        val result = call(export, input)
-        check(result.code == 0) { "$export failed: ${result.error}" }
+    private fun KwaInstance.checked(call: PluginCall) {
+        checkNotNull(call(call.export, call.input, CallBudget.gas(CALL_CAP))) { "${call.export} is absent" }
+    }
+
+    // Instructions per millisecond of a guest that never returns, timed until its gas is gone.
+    private fun spinRate(): Long {
+        val setup =
+            InstanceSetup(
+                "bench",
+                PluginLimits.of(Limits()).memoryBytes,
+                SPIN_GAS,
+                false,
+                TestHostFunctions().functions(),
+                null,
+            )
+        val instance = engine.instantiate(engine.compile(GuestModules.FAILURES), setup)
+        val times = Samples()
+        repeat(SPIN_RUNS) {
+            timed(times) {
+                try {
+                    instance.call("spin", ByteArray(0), SPIN_GAS)
+                } catch (expected: PluginError.Timeout) {
+                    check(expected.export == "spin")
+                }
+            }
+        }
+        return SPIN_GAS / times.median.inWholeMicroseconds.coerceAtLeast(1) * MICROS_PER_MS
     }
 
     private companion object {
         const val WARMUP_STARTS = 3
         const val WARMUP_CALLS = 50
+        const val SPIN_RUNS = 5
+        const val SPIN_GAS = 200_000_000L
+        const val MICROS_PER_MS = 1000L
+        val CALL_CAP: Duration = PluginLimits.of(Limits()).callCap
 
         const val START_HEADER =
-            "| Module | KiB | Gas | Decode | Validate | Instantiate | `cox_init` | Cold start | Warm start |\n" +
-                "|---|---:|---|---:|---:|---:|---:|---:|---:|"
+            "| Module | KiB | Decode | Validate | Instantiate | `cox_init` | Cold start | Warm start |\n" +
+                "|---|---:|---:|---:|---:|---:|---:|---:|"
         const val CALL_HEADER =
-            "| Module | Call | Gas off | Gas on | Host calls | Gas (Wasm instructions) |\n" +
+            "| Module | Call | Instance | Through the worker | Gas (Wasm instructions) | Instructions per ms |\n" +
                 "|---|---|---:|---:|---:|---:|"
     }
 }
 
 private const val BYTES_PER_KIB = 1024
+private const val NANOS_PER_MS = 1_000_000L
 
 private class Starts {
     val decode = Samples()
@@ -134,24 +196,21 @@ private class Starts {
     val warm: Samples get() = warmInstantiate + warmInit
 }
 
-/** One export of one plugin, timed without and with gas; the counts come from the metered run. */
+/** One export of one plugin, timed on the instance and through the worker, with the gas one call used. */
 private class CallMeasure(
-    val off: Samples,
-    val on: Samples,
-    val hostCalls: Long,
+    val alone: Samples,
+    val throughWorker: Samples,
     val gas: Long,
 )
 
 private fun startRow(
     fixture: PluginFixture,
     size: Int,
-    gas: Boolean,
     starts: Starts,
 ): String =
     row(
         fixture.wasm.substringAfter('/'),
         "${size / BYTES_PER_KIB}",
-        if (gas) "on" else "off",
         starts.decode.cell(),
         starts.validate.cell(),
         starts.instantiate.cell(),
@@ -168,10 +227,13 @@ private fun callRow(
     row(
         fixture.wasm.substringAfter('/'),
         "`${call.export}`",
-        measure.off.cell(),
-        measure.on.cell(),
-        "${measure.hostCalls}",
+        measure.alone.cell(),
+        measure.throughWorker.cell(),
         "${measure.gas}",
+        "${measure.gas * NANOS_PER_MS /
+            measure.alone.median.inWholeNanoseconds
+                .coerceAtLeast(1)
+        }",
     )
 
 private fun row(vararg cells: String): String = cells.joinToString(" | ", "| ", " |")

@@ -6,9 +6,6 @@ import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readByteArray
-import kwa.binary.decodeModule
-import kwa.module.Module
-import kwa.validation.validateModule
 import platform.posix.getenv
 
 /** One package of `fixtures/plugins`, written by `scripts/plugin_fixtures.py` from the archive's sources. */
@@ -23,15 +20,17 @@ internal enum class PluginFixture(
     CURSOR_CLOUD("cursor-cloud/plugin.wasm"),
     ;
 
+    fun bytes(): ByteArray = read(wasm)
+
+    /** The package's `plugin.toml`, as the archive ships it. */
+    fun manifest(): String = read("${wasm.substringBefore('/')}/plugin.toml").decodeToString()
+
     @OptIn(ExperimentalForeignApi::class)
-    fun bytes(): ByteArray {
+    private fun read(path: String): ByteArray {
         // The build sets it on every native test task (modules/plugin-host/build.gradle.kts) and on the benchmark.
         val root = getenv(FIXTURES_VARIABLE)?.toKString() ?: error("$FIXTURES_VARIABLE is not set")
-        return SystemFileSystem.source(Path(root, wasm)).buffered().use { it.readByteArray() }
+        return SystemFileSystem.source(Path(root, path)).buffered().use { it.readByteArray() }
     }
-
-    /** The binary decoded and validated, ready to instantiate. */
-    fun module(): Module = decodeModule(bytes()).also { validateModule(it) }
 
     private companion object {
         const val FIXTURES_VARIABLE = "COX_PLUGIN_FIXTURES"
@@ -73,10 +72,8 @@ internal enum class PluginCall(
     val export: String,
     val input: ByteArray,
 ) {
-    INIT(INIT_EXPORT, Payloads.INIT),
+    INIT(PluginHost.INIT_EXPORT, Payloads.INIT),
     EVENT("cox_on_event", Payloads.EVENT),
     RENDER("cox_render", Payloads.RENDER),
     HOOK("cox_hook", Payloads.HOOK),
 }
-
-internal const val INIT_EXPORT = "cox_init"
