@@ -3,6 +3,7 @@ package cox.provider
 import http.HttpBody
 import http.HttpClient
 import http.HttpException
+import http.HttpException.Kind
 import http.HttpHead
 import http.HttpRequest
 import http.HttpResponse
@@ -109,13 +110,15 @@ internal class NoRedirectHttp(
         fun kind(
             req: HttpRequest,
             failure: Throwable,
-        ): HttpException =
-            when (failure) {
+        ): HttpException {
+            val url = req.url
+            return when (failure) {
                 is HttpException -> failure
-                is HttpRequestTimeoutException -> HttpException(HttpException.Kind.RequestTimeout, "request timeout: ${req.url}", failure)
-                is ConnectTimeoutException -> HttpException(HttpException.Kind.ConnectTimeout, "connect timeout: ${req.url}", failure)
-                is SocketTimeoutException -> HttpException(HttpException.Kind.SocketTimeout, "socket timeout: ${req.url}", failure)
-                else -> HttpException(HttpException.Kind.Io, "${req.url}: ${failure.message}", failure)
+                is HttpRequestTimeoutException -> HttpException(Kind.RequestTimeout, "request timeout: $url", failure)
+                is ConnectTimeoutException -> HttpException(Kind.ConnectTimeout, "connect timeout: $url", failure)
+                is SocketTimeoutException -> HttpException(Kind.SocketTimeout, "socket timeout: $url", failure)
+                else -> HttpException(Kind.Io, "$url: ${failure.message}", failure)
             }
+        }
     }
 }

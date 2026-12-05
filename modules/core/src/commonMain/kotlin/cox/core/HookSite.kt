@@ -47,6 +47,15 @@ internal class HookSite(
         extra: JsonObject = EMPTY,
     ): HookOutcome = if (setup.hook?.interested(event) == true) fire(event, extra) else HookOutcome.Continue
 
+    // The first turn is the first moment the session is used, so `SessionStart` fires then, once; what a hook adds
+    // rides in every later request's volatile block.
+    suspend fun sessionStart() {
+        val source = live.dial { startup.also { startup = null } } ?: return
+        val outcome = fireIfWanted(HookEvent.SESSION_START, buildJsonObject { put("source", source) })
+        val context = (outcome as? HookOutcome.Modify)?.let { promptRewrite("", it.input).second }
+        if (context != null) live.dial { startupContext = "$context\n" }
+    }
+
     private suspend fun settle(
         event: HookEvent,
         outcome: HookOutcome,

@@ -13,8 +13,13 @@ public class PipedCommand(
     public val env: Map<String, String>,
     public val stdin: ByteArray,
     public val timeout: Duration,
-    public val stdoutCap: Int,
-    public val stderrCap: Int,
+    public val caps: PipedCaps,
+)
+
+/** How many bytes of a [PipedCommand]'s stdout and stderr are kept; the rest is read and dropped. */
+public class PipedCaps(
+    public val stdout: Int,
+    public val stderr: Int,
 )
 
 /** How a [PipedCommand] ended: its exit code (`null` when a signal ended it), and the kept stdout and stderr. */

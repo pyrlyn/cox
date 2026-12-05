@@ -58,7 +58,17 @@ class PluginAdaptersTest {
     private fun host(
         exports: Set<String>,
         answer: (String, ByteArray, Long) -> ByteArray,
-    ): PluginHost = PluginLoader(FakeEngine(FakeInstance(exports + PluginHost.INIT_EXPORT, answer))).load(manifest, ByteArray(0))
+    ): PluginHost = loaded(FakeEngine(FakeInstance(exports + PluginHost.INIT_EXPORT, answer)))
+
+    private fun loaded(engine: FakeEngine): PluginHost = PluginLoader(engine).load(manifest, ByteArray(0))
+
+    // Plugin `demo`'s tools as `cox_init` would declare them, granted [granted]; one tool `t` unless told otherwise.
+    private fun declared(
+        host: PluginHost,
+        env: HostEnv,
+        granted: Set<String> = setOf("tools:t"),
+        specs: List<JsonObject> = listOf(buildJsonObject { put("name", "t") }),
+    ) = WasmTool.declared(LivePlugin(manifest, host, env, granted, dir = null), specs)
 
     private fun bytes(text: String): ByteArray = text.encodeToByteArray()
 
@@ -124,7 +134,7 @@ class PluginAdaptersTest {
             )
         val granted = setOf("tools:alpha", "tools:zeta")
 
-        val (tools, warnings) = WasmTool.declared("demo", plugin, env, granted, specs)
+        val (tools, warnings) = declared(plugin, env, granted, specs)
 
         assertEquals(listOf("wasm__demo__alpha", "wasm__demo__zeta"), tools.map { it.spec.name })
         val alpha = tools.first().spec
@@ -161,9 +171,9 @@ class PluginAdaptersTest {
                         }
                     },
                 )
-            val plugin = PluginLoader(engine).load(manifest, ByteArray(0))
-            val env = HostEnv("demo")
-            val tool = WasmTool.declared("demo", plugin, env, setOf("tools:t"), listOf(buildJsonObject { put("name", "t") })).first.single()
+            val plugin = loaded(engine)
+            val tool = declared(plugin, HostEnv("demo")).first.single()
+
             fun mode(m: String) = buildJsonObject { put("mode", m) }
 
             assertEquals(ToolOutput("ran", isError = true), tool.call(mode("ok"), cx()))
@@ -187,8 +197,8 @@ class PluginAdaptersTest {
                     output.invoke(HostCall("demo", export), bytes("\"halfway\""))
                     bytes("""{"text":"done"}""")
                 }
-            val plugin = PluginLoader(FakeEngine(instance)).load(manifest, ByteArray(0))
-            val tool = WasmTool.declared("demo", plugin, env, setOf("tools:t"), listOf(buildJsonObject { put("name", "t") })).first.single()
+            val plugin = loaded(FakeEngine(instance))
+            val tool = declared(plugin, env).first.single()
             val lines = ArrayList<String>()
 
             assertEquals(ToolOutput("done", isError = false), tool.call(JsonObject(emptyMap()), cx { lines += it }))
@@ -202,15 +212,8 @@ class PluginAdaptersTest {
             val fine = FakeEngine(FakeInstance { _, _, _ -> bytes("{}") })
             val broken = FakeEngine(FakeInstance { export, _, _ -> throw PluginError.Trap(export, "no") })
             LivePlugins(Surface.Terminal).use { live ->
-                live.load(PluginLoader(fine), manifest, ByteArray(0), GrantedLines.MANIFEST, HostServices(), WasiMounts(false))
-                live.load(
-                    PluginLoader(broken),
-                    manifest.copy(id = "other"),
-                    ByteArray(0),
-                    GrantedLines.MANIFEST,
-                    HostServices(),
-                    WasiMounts(false),
-                )
+                live.load(PluginLoader(fine), manifest, ByteArray(0), WasiMounts(false))
+                live.load(PluginLoader(broken), manifest.copy(id = "other"), ByteArray(0), WasiMounts(false))
 
                 val warnings = live.start(SessionId.new(), "/w")
 
@@ -237,7 +240,7 @@ class PluginAdaptersTest {
                     },
                 )
             LivePlugins(Surface.Headless).use { live ->
-                live.load(PluginLoader(engine), manifest, ByteArray(0), GrantedLines.MANIFEST, HostServices(), WasiMounts(false))
+                live.load(PluginLoader(engine), manifest, ByteArray(0), WasiMounts(false))
                 val session = SessionId.new()
 
                 assertEquals(emptyList(), live.start(session, "/w"))

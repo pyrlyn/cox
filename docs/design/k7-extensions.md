@@ -625,7 +625,7 @@ event tap, the advisor and the UI render.
   the tools are in the first request. On a surface that cannot show them, keys, UI and desktop contributions are
   dropped with one notice; on the desktop, what is not granted. A plugin whose `cox_init` fails is dropped with a
   warning.
-- The assembly (`sessionPlugins`, `PluginParts`): discovery, the grant check with the archive's warnings ("plugin X
+- The assembly (`PluginAssembly`, `PluginParts`): discovery, the grant check with the archive's warnings ("plugin X
   is disabled; run `cox plugin enable X`", "… needs approval; run …", "plugin X skipped: …", "plugin X failed to
   load: …"), `EffectiveGrants.granted` wrapped as `GrantedLines`, the store's kv behind `PluginKv` (`StoreKv`, which
   blocks on the plugin's worker), the WASI mounts, and `refuse_provider_hosts` (`providerHostInNet`): a plugin whose

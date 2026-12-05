@@ -91,9 +91,16 @@ public class WasmTool internal constructor(
     private fun output(answer: Result<ByteArray?>): ToolOutput {
         val error = answer.exceptionOrNull()
         if (error is PluginError.Timeout) throw ToolException(ToolError.Timeout)
-        if (error != null) return failed(error.message.orEmpty())
-        val bytes = answer.getOrNull() ?: return failed("the plugin has no $EXPORT export")
-        return try {
+        val bytes = answer.getOrNull()
+        return when {
+            error != null -> failed(error.message.orEmpty())
+            bytes == null -> failed("the plugin has no $EXPORT export")
+            else -> parsed(bytes)
+        }
+    }
+
+    private fun parsed(bytes: ByteArray): ToolOutput =
+        try {
             val parsed = AbiJson.decodeFromString(Answer.serializer(), bytes.decodeToString())
             ToolOutput(parsed.text, parsed.isError)
         } catch (bad: SerializationException) {
@@ -101,7 +108,6 @@ public class WasmTool internal constructor(
         } catch (bad: IllegalArgumentException) {
             failed(PluginError.Payload(bad.message.orEmpty()).message.orEmpty())
         }
-    }
 
     private fun failed(why: String): ToolOutput = ToolOutput("${spec.name}: $why", isError = true)
 
@@ -138,15 +144,12 @@ public class WasmTool internal constructor(
         ): String = "$PREFIX${id}__$tool"
 
         /**
-         * Plugin [id]'s tools from its `InitOut.tools` [specs], sorted by tool name: only granted names count, and the
+         * [plugin]'s tools from its `InitOut.tools` [specs], sorted by tool name: only granted names count, and the
          * first declaration of a name wins; each dropped entry is a warning. All of them share one lock and [calls],
          * the scope a call runs in until the guest is done.
          */
         public fun declared(
-            id: String,
-            host: PluginHost,
-            env: HostEnv,
-            granted: Set<String>,
+            plugin: LivePlugin,
             specs: List<JsonElement>,
             calls: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         ): Pair<List<WasmTool>, List<String>> {
@@ -154,38 +157,69 @@ public class WasmTool internal constructor(
             val tools = ArrayList<WasmTool>()
             val warnings = ArrayList<String>()
             for (raw in specs) {
-                val declared =
-                    try {
-                        AbiJson.decodeFromJsonElement(Declared.serializer(), raw)
-                    } catch (bad: SerializationException) {
-                        warnings += "plugin $id: a tool spec is not valid: ${bad.message}"
-                        continue
-                    } catch (bad: IllegalArgumentException) {
-                        warnings += "plugin $id: a tool spec is not valid: ${bad.message}"
-                        continue
+                when (val read = read(plugin, raw, tools)) {
+                    is Read.Kept -> {
+                        val spec = spec(plugin.id, read.declared)
+                        tools += WasmTool(spec, read.declared.name, plugin.host, plugin.env, serial, calls)
                     }
-                // A granted name passed manifest validation, so the qualified name is a valid tool name everywhere.
-                val isGranted = "$GRANT_PREFIX${declared.name}" in granted
-                if (!isGranted || tools.any { it.tool == declared.name }) {
-                    val why = if (isGranted) "declared twice" else "not granted"
-                    warnings += "plugin $id: tool `${declared.name}` dropped: $why"
-                    continue
+
+                    is Read.Dropped -> {
+                        warnings += "plugin ${plugin.id}: ${read.why}"
+                    }
                 }
-                val spec =
-                    ToolSpec(
-                        name = qualified(id, declared.name),
-                        description = declared.description,
-                        inputSchema = declared.inputSchema,
-                        deferred = true,
-                        risk = declared.risk ?: Risk.WRITE,
-                        // Calls into one plugin run one at a time anyway.
-                        concurrency = Concurrency.EXCLUSIVE,
-                    )
-                tools += WasmTool(spec, declared.name, host, env, serial, calls)
             }
             return tools.sortedWith(compareBy(Utf8Order) { it.tool }) to warnings
         }
+
+        // The declaration in [raw] if it may become a tool, or why it is dropped.
+        private fun read(
+            plugin: LivePlugin,
+            raw: JsonElement,
+            kept: List<WasmTool>,
+        ): Read {
+            val read =
+                try {
+                    Read.Kept(AbiJson.decodeFromJsonElement(Declared.serializer(), raw))
+                } catch (bad: SerializationException) {
+                    Read.Dropped("a tool spec is not valid: ${bad.message}")
+                } catch (bad: IllegalArgumentException) {
+                    Read.Dropped("a tool spec is not valid: ${bad.message}")
+                }
+            if (read !is Read.Kept) return read
+            val name = read.declared.name
+            // A granted name passed manifest validation, so the qualified name is a valid tool name everywhere.
+            return when {
+                "$GRANT_PREFIX$name" !in plugin.granted -> Read.Dropped("tool `$name` dropped: not granted")
+                kept.any { it.tool == name } -> Read.Dropped("tool `$name` dropped: declared twice")
+                else -> read
+            }
+        }
+
+        private fun spec(
+            id: String,
+            declared: Declared,
+        ): ToolSpec =
+            ToolSpec(
+                name = qualified(id, declared.name),
+                description = declared.description,
+                inputSchema = declared.inputSchema,
+                deferred = true,
+                risk = declared.risk ?: Risk.WRITE,
+                // Calls into one plugin run one at a time anyway.
+                concurrency = Concurrency.EXCLUSIVE,
+            )
     }
+}
+
+// What one entry of `InitOut.tools` comes to.
+private sealed interface Read {
+    class Kept(
+        val declared: Declared,
+    ) : Read
+
+    class Dropped(
+        val why: String,
+    ) : Read
 }
 
 /**

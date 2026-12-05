@@ -35,7 +35,7 @@ public class SandboxedHookProcess(
     ): HookRun {
         val argv = argv(command) ?: throw ExtException(UNWRAPPABLE)
         val run =
-            runner.run(PipedCommand(argv, cwd, env, stdin.encodeToByteArray(), timeout, OUTPUT_CAP, OUTPUT_CAP))
+            runner.run(PipedCommand(argv, cwd, env, stdin.encodeToByteArray(), timeout, CAPS))
                 ?: throw ExtException("could not start `$SHELL`")
         if (run.timedOut) throw ExtException("timed out after $timeout")
         return HookRun(run.code, run.stdout.decodeToString(), run.stderr.decodeToString())
@@ -57,6 +57,8 @@ public class SandboxedHookProcess(
 
         /** The most of a hook's stdout and of its stderr that is read; a verdict is a line of JSON. */
         public const val OUTPUT_CAP: Int = 64 * 1024
+
+        private val CAPS = PipedCaps(OUTPUT_CAP, OUTPUT_CAP)
 
         /** Why a hook did not run on a host whose sandbox cannot wrap it. */
         public const val UNWRAPPABLE: String = "this host's sandbox cannot wrap a hook command, so it does not run"

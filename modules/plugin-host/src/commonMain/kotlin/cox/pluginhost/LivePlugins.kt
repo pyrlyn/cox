@@ -53,8 +53,14 @@ public class LivePlugins(
     public val surface: Surface = Surface.Terminal,
     /** The session's folded context, which every plugin's `cox_context` reads. */
     public val context: SessionContext = SessionContext(),
+    /** Which capability lines each plugin's host functions are bound to. */
+    private val grants: GrantedLines = GrantedLines.MANIFEST,
+    /** What every plugin's host functions reach; its context is replaced by [context]. */
+    services: HostServices = HostServices(),
 ) : AutoCloseable {
     private val loaded = ArrayList<LivePlugin>()
+    private val shared =
+        HostServices(services.kv, context, services.tools, services.models, services.http, services.redraw)
 
     // Where a plugin tool's call runs until its guest is done, even after its caller stopped waiting.
     private val calls = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -63,19 +69,16 @@ public class LivePlugins(
     public val plugins: List<LivePlugin> get() = loaded
 
     /**
-     * Loads [wasm] of [manifest] with [loader], its host functions bound to the lines [grants] gives, [services]
-     * (sharing this session's [context]) and [mounts]. Throws [PluginError], as [PluginLoader.load] does.
+     * Loads [wasm] of [manifest] with [loader], its host functions bound to its grant lines and the shared services,
+     * under [mounts]. Throws [PluginError], as [PluginLoader.load] does.
      */
     public fun load(
         loader: PluginLoader,
         manifest: PluginManifest,
         wasm: ByteArray,
-        grants: GrantedLines,
-        services: HostServices,
         mounts: WasiMounts,
         dir: String? = null,
     ) {
-        val shared = HostServices(services.kv, context, services.tools, services.models, services.http, services.redraw)
         val env = HostEnv.forManifest(manifest, surface, shared, grants = grants)
         val host = loader.load(manifest, wasm, env.functions(), mounts = mounts)
         loaded += LivePlugin(manifest, host, env, grants.lines(manifest), dir)
@@ -122,7 +125,7 @@ public class LivePlugins(
         val warnings = ArrayList<String>()
         for (plugin in started().sortedWith(compareBy(Utf8Order) { it.id })) {
             val specs = plugin.init?.tools.orEmpty()
-            val (mine, dropped) = WasmTool.declared(plugin.id, plugin.host, plugin.env, plugin.granted, specs, calls)
+            val (mine, dropped) = WasmTool.declared(plugin, specs, calls)
             tools += mine
             warnings += dropped
         }
@@ -177,7 +180,8 @@ public class LivePlugins(
         if (desktop.canvas != null) dropped += "desktop.canvas"
         val status = declared.status.filter { it != Slot.DesktopInspector }
         val panels = declared.panels.filter { it != Slot.DesktopInspector }
-        if (status.size + panels.size != declared.status.size + declared.panels.size) dropped += "desktop.inspector slot"
+        val slotsBefore = declared.status.size + declared.panels.size
+        if (status.size + panels.size != slotsBefore) dropped += "desktop.inspector slot"
         return declared.copy(status = status, panels = panels, desktop = DesktopOut())
     }
 
@@ -188,7 +192,9 @@ public class LivePlugins(
         fun has(line: String) = line in plugin.granted
         val desktop = declared.desktop
         val inspector = desktop.inspector.takeIf { has(DESKTOP_INSPECTOR) }
-        val noInspector = { slots: List<Slot> -> if (inspector == null) slots.filter { it != Slot.DesktopInspector } else slots }
+        val noInspector = { slots: List<Slot> ->
+            if (inspector == null) slots.filter { it != Slot.DesktopInspector } else slots
+        }
         return declared.copy(
             status = noInspector(declared.status),
             panels = noInspector(declared.panels),

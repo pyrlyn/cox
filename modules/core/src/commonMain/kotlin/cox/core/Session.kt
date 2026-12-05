@@ -7,7 +7,6 @@ import cox.protocol.CoreError
 import cox.protocol.Event
 import cox.protocol.Hook
 import cox.protocol.HookEvent
-import cox.protocol.HookOutcome
 import cox.protocol.HunkReverter
 import cox.protocol.Level
 import cox.protocol.Message
@@ -27,8 +26,6 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.TimeSource
 
@@ -178,19 +175,10 @@ public class Session private constructor(
             // A fresh signal: an interrupt that came between turns stopped nothing and must not stop this one.
             val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
             if (signal != null) {
-                sessionStart()
+                HookSite(live).sessionStart()
                 Turn(live, signal).run(input)
             }
         }
-    }
-
-    // The first turn is the first moment the session is used, so `SessionStart` fires then, once; what a hook adds
-    // rides in every later request's volatile block.
-    private suspend fun sessionStart() {
-        val source = live.dial { startup.also { startup = null } } ?: return
-        val outcome = HookSite(live).fireIfWanted(HookEvent.SESSION_START, buildJsonObject { put("source", source) })
-        val context = (outcome as? HookOutcome.Modify)?.let { HookSite.promptRewrite("", it.input).second }
-        if (context != null) live.dial { startupContext = "$context\n" }
     }
 
     // Files and history must not move under a running turn; holding the turn lock also keeps one from starting.

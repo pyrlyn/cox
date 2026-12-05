@@ -9,6 +9,7 @@ import cox.sandbox.Sandbox
 import cox.sandbox.SandboxScope
 import cox.sanitize.sanitize
 import cox.session.KitPipedRunner
+import cox.session.PipedCaps
 import cox.session.PipedCommand
 import cox.session.PipedRunner
 import kotlinx.serialization.json.JsonElement
@@ -152,8 +153,7 @@ internal suspend fun runStatusLine(
             env + ("COLUMNS" to columns.toString()),
             input.toString().encodeToByteArray(),
             run.timeout,
-            STATUS_LINE_STDOUT_CAP,
-            stderrCap = 0,
+            PipedCaps(STATUS_LINE_STDOUT_CAP, stderr = 0),
         )
     val out = runner.run(command)?.takeIf { it.code == 0 && !it.timedOut }?.stdout
     return out?.let {

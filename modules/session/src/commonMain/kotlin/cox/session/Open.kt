@@ -201,7 +201,7 @@ public suspend fun openSession(
         val id = spec.resume ?: SessionId.new()
         plugins =
             machine.home.plugins?.let {
-                sessionPlugins(it, config, places, store.plugins(), pluginSurface(spec.surface), id)
+                PluginAssembly(it, config, places, store.plugins(), pluginSurface(spec.surface)).load(id)
             }
         val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
@@ -209,13 +209,8 @@ public suspend fun openSession(
         val joined = Joined(id, sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty()))
         val parts = SessionParts(provider, tools, store, approval, machine, presence)
         val session = start(spec, config, parts, extensions.stable, joined)
-        plugins?.live?.takeNotices()?.forEach { (level, text) -> session.notice(level, text) }
         val claimed = lock ?: claim(store, session.id, spec.surface)
-        approval?.notice?.let { session.notice(Level.SECURITY, it) }
-        // The surface keeps this line up while commands run with the sandbox off.
-        if (shell != null && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
-            session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
-        }
+        firstNotices(session, plugins?.live, approval, runsCommands = shell != null, config)
         val warnings = extensions.notices + servers?.notices.orEmpty() + plugins?.warnings.orEmpty()
         presence?.begin(session.id)
         val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins?.live)
@@ -230,6 +225,22 @@ public suspend fun openSession(
                 store.close()
             }
         }
+    }
+}
+
+// What `cox_init` queued, then what the sandbox means for the commands the session runs.
+private suspend fun firstNotices(
+    session: Session,
+    plugins: LivePlugins?,
+    approval: EffectiveApproval?,
+    runsCommands: Boolean,
+    config: Config,
+) {
+    plugins?.takeNotices()?.forEach { (level, text) -> session.notice(level, text) }
+    approval?.notice?.let { session.notice(Level.SECURITY, it) }
+    // The surface keeps this line up while commands run with the sandbox off.
+    if (runsCommands && config.sandbox.mode == SandboxMode.DANGER_FULL_ACCESS) {
+        session.notice(Level.SECURITY, ExecPath.DANGER_FULL_ACCESS)
     }
 }
 
@@ -312,14 +323,15 @@ private fun sessionHook(
 ): Hook? {
     val shell = machine.shell
     val pipes = shell?.pipes
+    val wanted = config.hooks.enabled && config.hooks.events.isNotEmpty()
     val commands =
-        if (shell == null || pipes == null || !config.hooks.enabled || config.hooks.events.isEmpty()) {
+        if (shell == null || pipes == null || !wanted) {
             null
         } else {
             val sandbox = Sandbox(machine.host, shell.paths)
+            val policy = config.sandbox.policy()
             val roots = config.core.workspaceRoots
-            val process = SandboxedHookProcess(sandbox, config.sandbox.policy(), roots, cwd, shell.bash.environment, pipes)
-            ShellHooks(config.hooks, process)
+            ShellHooks(config.hooks, SandboxedHookProcess(sandbox, policy, roots, cwd, shell.bash.environment, pipes))
         }
     return if (commands == null && plugins.isEmpty()) null else HookChain(commands, plugins)
 }

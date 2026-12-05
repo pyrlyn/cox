@@ -41,11 +41,10 @@ public class PluginHooks(
         val call = HookCall(CoxJson.encodeToJsonElement(HookEvent.serializer(), event), payload)
         val input = AbiJson.encodeToString(HookCall.serializer(), call).encodeToByteArray()
         return try {
-            val output =
-                host.call(Lane.CONTROL, EXPORT, input, timeout)
-                    ?: return failed("grants hooks but has no $EXPORT export")
             // The outcome is the protocol's, tagged `type` as shell hooks and the core read it, not the ABI's `kind`.
-            CoxJson.decodeFromString(HookOutcome.serializer(), output.decodeToString())
+            host.call(Lane.CONTROL, EXPORT, input, timeout)?.let {
+                CoxJson.decodeFromString(HookOutcome.serializer(), it.decodeToString())
+            } ?: failed("grants hooks but has no $EXPORT export")
         } catch (error: PluginError) {
             failed(error.message.orEmpty())
         } catch (bad: SerializationException) {

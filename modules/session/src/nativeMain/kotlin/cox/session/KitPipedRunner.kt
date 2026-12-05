@@ -64,15 +64,16 @@ public object KitPipedRunner : PipedRunner {
                     // A command that never reads its stdin closes the pipe: not an error.
                 }
             }
-            val stderr = async(Dispatchers.IO) { drain(child.stderr, command.stderrCap) }
-            val stdout = async(Dispatchers.IO) { drain(child.stdout, command.stdoutCap) }.await()
+            val stderr = async(Dispatchers.IO) { drain(child.stderr, command.caps.stderr) }
+            val stdout = async(Dispatchers.IO) { drain(child.stdout, command.caps.stdout) }.await()
             val left = (command.timeout - started.elapsedNow()).coerceAtLeast(1.milliseconds)
             val status = withContext(Dispatchers.IO) { runCatching { child.waitFor(left) }.getOrNull() }
             deadline.cancel()
-            PipedRun((status as? ExitStatus.Exited)?.code, stdout, stderr.await(), expired.load() || status == null)
+            val code = (status as? ExitStatus.Exited)?.code
+            PipedRun(code, stdout, stderr.await(), expired.load() || status == null)
         }
 
-    /** Everything [output] writes until it ends, keeping the first [cap] bytes; reading on keeps the child unblocked. */
+    /** Everything [output] writes until it ends, keeping the first [cap] bytes; reading on keeps the child going. */
     private fun drain(
         output: ChildOutput,
         cap: Int,

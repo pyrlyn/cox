@@ -14,7 +14,11 @@ class SessionIdTest {
             val opened = open(Staged()) { copy(id = picked) }
 
             assertEquals(picked, opened.session.id)
-            val started = opened.store.rolloutRead(picked).events.first()
+            val started =
+                opened.store
+                    .rolloutRead(picked)
+                    .events
+                    .first()
             assertEquals(picked, (started as Event.SessionStarted).session)
         }
 }
