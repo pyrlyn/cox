@@ -22,7 +22,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
 | K7j | Jev, the first real plugin again (P21) | |
-| K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | PR_URL |
+| K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
 | K7x | All of the above in one tree and the exit check | |
 
 K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
