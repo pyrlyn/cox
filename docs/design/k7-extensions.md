@@ -18,10 +18,17 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
+<<<<<<< HEAD
 | K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); [#170](https://github.com/pyrlyn/cox/pull/170) (the UI contributions in the terminal and plugin management) |
 | K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); [#171](https://github.com/pyrlyn/cox/pull/171) (`:cloud-agents`) |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | [#172](https://github.com/pyrlyn/cox/pull/172) |
+=======
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | this pull request (the hook seam, hooks, tools and loading); the provider, event tap, advisor and UI render follow in a second |
+| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | |
+| K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | |
+| K7j | Jev, the first real plugin again (P21) | |
+>>>>>>> 8c9c3ddf4bba8d880565d658267f49f136865733
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
 | K7x | All of the above in one tree and the exit check ([below](#exit-check-k7x)) | this pull request |
 
@@ -592,7 +599,11 @@ archive commit 1e4aa23.
 
 - `EffectiveGrants` into K7h's `GrantedLines`, the store's kv behind `PluginKv`, and loading discovered, granted
   plugins into a session with the mounts `computeMounts` gives: done in K7d (below).
+<<<<<<< HEAD
 - K7u: install and update from git or a URL (done, below).
+=======
+- K7u: install and update from git or a URL.
+>>>>>>> 8c9c3ddf4bba8d880565d658267f49f136865733
 - Windows once kwa builds there ([kwa#16](https://github.com/pyrlyn/kwa/issues/16)).
 
 ## Plugin distribution (K7u)

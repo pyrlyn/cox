@@ -155,9 +155,14 @@ names are working names and may change in that milestone's design doc.
   https archive (`InstallSource`, `fetchSource`, `Staging`), through two seams, `CommandRunner` for `git` and `tar`
   and `ArchiveDownloader` for the bytes. See
   [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k),
+<<<<<<< HEAD
   [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g),
   [k7-extensions.md](k7-extensions.md#the-adapters-k7d) and
   [k7-extensions.md](k7-extensions.md#plugin-distribution-k7u).
+=======
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g) and
+  [k7-extensions.md](k7-extensions.md#the-adapters-k7d).
+>>>>>>> 8c9c3ddf4bba8d880565d658267f49f136865733
 
 Every other row is filled by its milestone.
 
