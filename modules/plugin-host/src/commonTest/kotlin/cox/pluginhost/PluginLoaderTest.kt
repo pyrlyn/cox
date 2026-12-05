@@ -35,9 +35,20 @@ class PluginLoaderTest {
         assertEquals("example", setup.pluginId)
         assertEquals(2L * 1024 * 1024, setup.memoryBytes)
         assertEquals(100_000_000, setup.setupGas)
-        assertTrue(setup.wasi)
+        assertTrue(setup.wasi.wasi)
         PluginLoader(engine).load(manifest, ByteArray(0)).close()
-        assertFalse(assertNotNull(engine.setup).wasi, "WASI is off unless the manifest asks for it")
+        assertFalse(assertNotNull(engine.setup).wasi.wasi, "WASI is off unless the manifest asks for it")
+    }
+
+    @Test
+    fun grantedMountsReachTheEngineAndTurnWasiOn() {
+        val engine = FakeEngine()
+        val mounts = WasiMounts(true, listOf(Mount("/ws", "/workspace", readOnly = true)))
+
+        PluginLoader(engine).load(manifest, ByteArray(0), mounts = mounts).close()
+
+        val setup = assertNotNull(engine.setup)
+        assertEquals(mounts, setup.wasi)
     }
 
     @Test

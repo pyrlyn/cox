@@ -53,6 +53,8 @@ kotlin {
         // `cox acp`: the ACP server and the stdio it speaks over.
         implementation(project(":acp"))
         implementation(project(":jsonrpc"))
+        // `cox plugin` and the doctor's plugin rows: discovery, grants and the install layout.
+        implementation(project(":plugin-host"))
     }
     sourceSets.named("posixMain") {
         dependencies {

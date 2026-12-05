@@ -52,7 +52,7 @@ names are working names and may change in that milestone's design doc.
 | `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
 | `:ext` | `:protocol` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import | K7 |
 | `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads, widget tree); pure so guest SDKs can build on it. The manifest is decoded from a tree on every target; reading the TOML text is native only | K7 |
-| `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize`, `:provider` | The WebAssembly plugin host on kwa; the only module that depends on kwa. `:provider` for the HTTP seam `cox_http` sends through, so cox has one HTTP stack | K7 |
+| `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize`, `:provider`, `:glob` | The WebAssembly plugin host on kwa; the only module that depends on kwa. `:provider` for the HTTP seam `cox_http` sends through, so cox has one HTTP stack | K7 |
 | `:target` | - | Run targets over ssh, Docker, Lima and Colima: the argv rules are a trust guard with one owner | K5 |
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
 | `:telemetry` | - | Structured logging and the optional OTLP/HTTP exporter, off by default | K11 |
@@ -131,8 +131,11 @@ names are working names and may change in that milestone's design doc.
   (`extism:host/env`), its call sequence, deadlines as kwa gas, the memory cap as kwa's store cap, WASI preview 1
   only when the manifest asks, and `HostFunctions`, the seam K7h fills (every `cox:host/v1` import is a stub that
   answers an error until then). kwa reaches only the macOS and Linux source sets; on Windows and the JVM the loader
-  says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. See
-  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k).
+  says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. K7g adds
+  discovery, the package digest, grants keyed by digest (`EffectiveGrants`), WASI mounts from granted `fs` roots, the
+  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. See
+  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k) and
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g).
 
 Every other row is filled by its milestone.
 

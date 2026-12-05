@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationStrategy
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration
 
 /** An export with the ABI types of its input and its output, for [PluginHost]'s JSON calls. */
@@ -100,6 +101,22 @@ public class PluginHost internal constructor(
             throw PluginError.Payload(malformed.message ?: export.name, malformed)
         }
     }
+
+    // Set by `stop` and never cleared; read from whichever thread holds a frozen tool.
+    @Volatile
+    private var stopped = false
+
+    /**
+     * Marks this plugin removed (`/plugin remove`): [isStopped] answers true from here on, so a tool frozen in the
+     * session's prefix answers "plugin removed" instead of calling into deleted files. Idempotent. It closes nothing:
+     * the worker keeps serving until [close] at session end, since the session's tools, hooks and tap still hold it.
+     */
+    public fun stop() {
+        stopped = true
+    }
+
+    /** Whether [stop] has been called. */
+    public fun isStopped(): Boolean = stopped
 
     /** Calls the required `cox_init` under the plugin's own call budget. */
     public suspend fun init(input: InitIn): InitOut =

@@ -116,7 +116,11 @@ private class InProcess(
 }
 
 private fun inProcess(scope: CoroutineScope): Devices =
-    Devices(mcp = { env -> McpPlatform(InProcess(scope), FakeTransport(), Redirects { error("no login") }, env) })
+    Devices(
+        McpDevices(platform = { env ->
+            McpPlatform(InProcess(scope), FakeTransport(), Redirects { error("no login") }, env)
+        }),
+    )
 
 /** A line run on the real clock: MCP deadlines must not race virtual time. */
 private fun Scratch.line(
@@ -165,7 +169,7 @@ class McpCommandTest {
                     clientEnd.close()
                 }
             }
-            val ran = scratch.line(listOf("--cwd", scratch.cwd.toString(), MCP), Devices(serve = serve))
+            val ran = scratch.line(listOf("--cwd", scratch.cwd.toString(), MCP), Devices(McpDevices(serve = serve)))
             assertEquals(EXIT_OK, ran.exit, "${ran.err}")
             assertEquals("glob, grep, read", seen["names"])
             assertTrue("needle here" in seen.getValue("read"), seen["read"])

@@ -80,6 +80,9 @@ class CliTest {
         assertEquals(listOf("stats", "--project=", "--json"), withProjectValue(listOf("stats", "--project", "--json")))
         assertEquals(listOf("stats", "--project", "cox"), withProjectValue(listOf("stats", "--project", "cox")))
         assertEquals(listOf("--", "--project"), withProjectValue(listOf("--", "--project")))
+        // `cox plugin enable --project` is a plain flag, never a slug.
+        val enable = listOf("plugin", "enable", "demo", "--project")
+        assertEquals(enable, withProjectValue(enable))
     }
 
     @Test

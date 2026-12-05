@@ -56,8 +56,7 @@ public fun main(arguments: Array<String>) {
             terminal = Terminal(terminalSettings(BIN)) { it.write() },
             devices =
                 Devices(
-                    platformKeyring(environment),
-                    opener = BrowserOpener(environment::get),
+                    McpDevices(platformKeyring(environment), opener = BrowserOpener(environment::get)),
                     targets = ProcessRunner,
                     terminal = TerminalDevices(systemTty(), SystemKeyboard),
                 ),
