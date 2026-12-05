@@ -51,7 +51,7 @@ names are working names and may change in that milestone's design doc.
 | `:jsonrpc` | - | JSON-RPC 2.0 peer and the newline framing over stdio that MCP and ACP share, so neither protocol depends on the other | K5 |
 | `:mcp` | `:protocol`, `:provider`, `:jsonrpc` | MCP client and server over stdio and HTTP, OAuth, elicitation. `:provider` for its HTTP seam and SSE framing, so cox has one HTTP stack | K5 |
 | `:ext` | `:protocol`, `:glob`, `:sanitize` | Instruction files, skills, commands, agents, hooks and the Claude Code settings import. `:glob` so a path rule reads its globs as permission rules do, `:sanitize` because a path rule's body is repository text the model sees | K7 |
-| `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads); pure so guest SDKs can build on it | K7 |
+| `:plugin-api` | - | The plugin contract (manifest, ABI `api = 1` payloads, widget tree); pure so guest SDKs can build on it. The manifest is decoded from a tree on every target; reading the TOML text is native only | K7 |
 | `:plugin-host` | `:protocol`, `:plugin-api`, `:sanitize` | The WebAssembly plugin host on kwa; the only module that depends on kwa | K7 |
 | `:target` | - | Run targets over ssh, Docker, Lima and Colima: the argv rules are a trust guard with one owner | K5 |
 | `:cloud-agents` | `:protocol`, `:provider` | Cursor Cloud Agents as a background-task backend | K7 |
