@@ -139,9 +139,14 @@ names are working names and may change in that milestone's design doc.
   answers an error until then). kwa reaches only the macOS and Linux source sets; on Windows and the JVM the loader
   says plugins are not available on this platform yet. `mise run bench:plugins` times the real host path. K7g adds
   discovery, the package digest, grants keyed by digest (`EffectiveGrants`), WASI mounts from granted `fs` roots, the
-  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. See
-  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k) and
-  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g).
+  install layout with one previous version, and `stop`; `:cli`'s `cox plugin` and doctor rows sit on it. K7d adds
+  the session's ends: `LivePlugins` (load under the grant, `cox_init` once, contributions the surface cannot show
+  dropped with a notice), `PluginHooks` (a plugin's `cox_hook` as one more source of the hook chain), `WasmTool`
+  (`wasm__<id>__<tool>`), `StoreKv` (the store's kv behind `PluginKv`) and `providerHostInNet`. `:session` loads the
+  granted plugins on macOS and Linux (`PluginParts` in `HomeParts`). See
+  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k),
+  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g) and
+  [k7-extensions.md](k7-extensions.md#the-adapters-k7d).
 
 Every other row is filled by its milestone.
 
