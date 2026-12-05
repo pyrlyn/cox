@@ -781,9 +781,9 @@ Both came in the fourth part, below.
   list to the package files from the archive's templates, vendored into `data/plugin-templates` by
   `scripts/archive_fixtures.py` and embedded in `:plugin-host`; `writeScaffold` refuses an existing folder. The
   picker asks for the language when `--lang` is missing.
-- The ledger: the 11 remaining K7 snapshots, 10 drawn exactly by `PluginScreensTest` and one corrected
-  (`BYTES_NOT_CELLS`, the narrow status row). The `/plugin new` picker snapshot was vendored again from `1e4aa23`,
-  which lists Kotlin.
+- The ledger: the 11 remaining K7 snapshots, 10 drawn exactly by `PluginScreensTest` and `PluginModalScreensTest`
+  and one corrected (`BYTES_NOT_CELLS`, the narrow status row). The `/plugin new` picker snapshot was vendored again
+  from `1e4aa23`, which lists Kotlin.
 
 ### Differences from the archive
 
@@ -799,7 +799,7 @@ Both came in the fourth part, below.
 - `cox plugin new` as a command, over the same `scaffold` and `writeScaffold`.
 - End to end, the `surfaces` fixture covers the status segment, `/glance:glance` and the leader key. No fixture
   declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
-  `:tui` only.
+  `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
 - `linked_span_with_osc8` stays deferred for Ivan's decision.
 
 ## Modules
