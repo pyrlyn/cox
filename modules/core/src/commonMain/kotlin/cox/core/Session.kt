@@ -65,6 +65,11 @@ public data class SessionSetup(
      * at each trigger point and never starts a process itself.
      */
     public val hook: Hook? = null,
+    /**
+     * The id a new or child session takes; `null` draws one. The assembly picks it ahead when something built before
+     * the session must already know it: a plugin's `cox_init` runs before its tools join the session's.
+     */
+    public val id: SessionId? = null,
     /** Measures how long a thought and a tool call took. */
     public val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
     public val clock: Clock = Clock.System,
@@ -251,7 +256,7 @@ public class Session private constructor(
          */
         public suspend fun open(setup: SessionSetup): Session {
             val permission = permission(setup)
-            val id = SessionId.new()
+            val id = setup.id ?: SessionId.new()
             setup.store.sessionCreate(row(setup, id, parent = null))
             val session = Session(Live(id, setup, History(), permission))
             session.live.dial { startup = STARTUP }
@@ -270,7 +275,7 @@ public class Session private constructor(
             seed: List<Event>,
         ): Session {
             val permission = permission(setup)
-            val id = SessionId.new()
+            val id = setup.id ?: SessionId.new()
             setup.store.sessionCreate(row(setup, id, parent))
             (listOf(started(setup, id)) + seed).forEach { setup.store.rolloutAppend(id, it) }
             return reopened(Live(id, setup, History.of(seed), permission), truncated = false)
