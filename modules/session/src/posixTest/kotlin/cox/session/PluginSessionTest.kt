@@ -57,10 +57,18 @@ class PluginSessionTest {
         withHome { home ->
             install(home, "example", fixture("example"))
 
-            val (opened, _) = run(home, READ_MISSING)
+            val (opened, _) = run(home, READ_MISSING, surface = SessionSpec.TUI)
 
             assertEquals(emptyList(), opened.warnings)
             assertEquals("1", kv(home, "example", "failures"))
+            // Its status segment and `/example:reset` are granted, so the terminal is told about them.
+            val declared =
+                opened.pluginUi
+                    ?.declares()
+                    .orEmpty()
+                    .single()
+            assertEquals("example" to listOf("reset"), declared.plugin to declared.commands.map { it.name })
+            assertTrue(declared.slots.isNotEmpty(), "$declared")
         }
 
     @Test
@@ -72,6 +80,8 @@ class PluginSessionTest {
 
             assertEquals(emptyList(), opened.warnings)
             assertEquals("1", kv(home, "example-go", "failures"))
+            // Headless draws nothing, so the same grants declare nothing there.
+            assertEquals(emptyList(), opened.pluginUi?.declares().orEmpty())
         }
 
     @Test
@@ -85,6 +95,10 @@ class PluginSessionTest {
             assertTrue(warning.startsWith("plugin example is not loaded: it asks for "), warning)
             assertTrue(warning.endsWith("and needs approval; run `cox plugin enable example`"), warning)
             assertEquals(null, kv(home, "example", "failures"))
+            // The terminal can ask instead: a yes is stored under the link's digest, for the user.
+            val ask = opened.grantAsks.single()
+            assertEquals(Triple("example", GrantScope.User, LINK_DIGEST), Triple(ask.plugin.id, ask.scope, ask.digest))
+            assertEquals(capabilityList(ask.manifest), ask.added)
         }
 
     @Test
@@ -269,12 +283,14 @@ private suspend fun run(
     scenario: String,
     config: Config = Config(),
     machine: Machine = machine(),
+    surface: String = SessionSpec.HEADLESS,
 ): Pair<Opened, List<Event>> =
     coroutineScope {
         val spec =
             SessionSpec(
                 config = config,
                 places = Places(work(home), home),
+                surface = surface,
                 standIns = StandIns(provider = Scripted(Scenario.parse(scenario))),
             )
         val opened = openSession(spec, machine, Credentials.NONE, this)

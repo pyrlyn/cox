@@ -13,8 +13,11 @@ internal fun copyAction(
 
         KeyAction.CopyAll -> state.transcript.takeIf { it.isNotEmpty() }?.let { cells -> copyAll(state, cells) }
 
-        // Plugin keys come with plugins (K7) and push-to-talk with voice (K10); both keys are claimed already.
-        KeyAction.PluginLeader, KeyAction.Voice -> emptyList()
+        // The next key goes to the plugins, whatever it is.
+        KeyAction.PluginLeader -> emptyList<Cmd>().also { state.pluginLeader = true }
+
+        // Push-to-talk comes with voice (K10); its key is claimed already.
+        KeyAction.Voice -> emptyList()
 
         else -> null
     }

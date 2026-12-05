@@ -11,7 +11,9 @@ import cox.sanitize.sanitizeWith
 import tessera.core.BorderStyle
 import tessera.core.Buffer
 import tessera.core.Canvas
+import tessera.core.Line
 import tessera.core.Rect
+import tessera.core.Span
 import cox.pluginapi.Span as PluginSpan
 import cox.render.Line as CoxLine
 import cox.render.Span as CoxSpan
@@ -220,6 +222,57 @@ internal class PluginWidgets(
         private const val MARKER = "> "
         private const val FILLED = "━"
         private const val UNFILLED = "─"
+
+        /** A block's top and bottom border rows. */
+        private const val BORDER_ROWS = 2
+
+        /** The rows [widget] fills as a cell: a slot has a fixed height, a cell takes the tree's own. */
+        fun rows(widget: Widget): Int =
+            when (widget) {
+                is Widget.Text -> widget.lines.size
+                is Widget.SelectList -> widget.items.size
+                is Widget.Table -> widget.rows.size + 1
+                is Widget.KeyValue -> widget.rows.size
+                is Widget.Gauge, is Widget.Image -> 1
+                is Widget.Stack -> stackRows(widget)
+                is Widget.Block -> rows(widget.child) + BORDER_ROWS
+            }
+
+        private fun stackRows(stack: Widget.Stack): Int =
+            if (stack.vertical) {
+                stack.children.withIndex().sumOf { (i, child) -> stack.sizes.getOrNull(i)?.toInt() ?: rows(child) }
+            } else {
+                stack.children.maxOfOrNull(::rows) ?: 0
+            }
+
+        /** Row [y] of [buffer] as runs of one style, trailing blanks dropped; a wide glyph's second cell is skipped. */
+        fun rowLine(
+            buffer: Buffer,
+            y: Int,
+        ): Line {
+            val spans = mutableListOf<Span>()
+            for (x in 0 until buffer.width) {
+                val symbol = buffer.symbol(x, y)
+                if (symbol == Buffer.CONTINUATION) continue
+                val style = buffer.style(x, y)
+                val last = spans.lastOrNull()
+                if (last != null && last.style == style) {
+                    spans[spans.lastIndex] = Span(last.text + symbol, style)
+                } else {
+                    spans += Span(symbol, style)
+                }
+            }
+            while (spans.isNotEmpty()) {
+                val last = spans.last()
+                val kept = last.text.trimEnd()
+                if (kept.isNotEmpty()) {
+                    spans[spans.lastIndex] = Span(kept, last.style)
+                    break
+                }
+                spans.removeAt(spans.lastIndex)
+            }
+            return Line(spans)
+        }
 
         // The plugin contract's tokens are the theme's own, under the theme's names.
         private val TOKENS: Map<StyleToken, String> =

@@ -18,8 +18,8 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7k | `:plugin-host` on kwa: the extism kernel ABI (`extism:host/env`), the call sequence, one worker per plugin, deadlines through gas | [#161](https://github.com/pyrlyn/cox/pull/161) |
 | K7h | The cox host functions (`cox:host/v1`, `cox:desktop/v1`): capability checks, kv, context, notices, `cox_http`, and the seams for tool and model calls | [#162](https://github.com/pyrlyn/cox/pull/162) |
 | K7g | Discovery, package digest, grants, WASI mounts, update, rollback and remove | [#164](https://github.com/pyrlyn/cox/pull/164) |
-| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); this pull request (the terminal surface name and the widget renderer) |
-| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | this pull request (external agents from plugins); `:cloud-agents` follows in a second |
+| K7d | The adapters: hooks, tools, provider, event tap, advisor, UI render | [#165](https://github.com/pyrlyn/cox/pull/165) (the hook seam, hooks, tools and loading); [#166](https://github.com/pyrlyn/cox/pull/166) (the provider, event tap, advisor and the late-bound tool and model calls); [#167](https://github.com/pyrlyn/cox/pull/167) (the terminal surface name and the widget renderer); this pull request (the UI contributions in the terminal and plugin management) |
+| K7e | External agents from plugins (archive P35) and Cursor Cloud Agents as a background-task backend (P56) | [#169](https://github.com/pyrlyn/cox/pull/169) (external agents from plugins); `:cloud-agents` follows in a second |
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
@@ -803,12 +803,57 @@ assembly, at `1e4aa23`.
 
 ### Left for later slices
 
-- The UI contributions: status segments, the panel and the overlay, leader keys, plugin slash commands, item renderers
-  and `Effects.redraw`, with the render deadline (20 ms) as gas. They need the TUI's `Msg.Plugin`/`Cmd.Plugin` loop
-  and a session service that calls `cox_render`, `cox_command`, `cox_key` and `cox_render_item`. Six ledger snapshots
-  wait on it: two status segments, the panel and the overlay, and two item renders.
-- The `/plugin` modals (new, widened and project grants, remove) and the `/plugin new` language picker: five snapshots
-  that come with plugin management in the TUI.
+Both came in the fourth part, below.
+
+## The UI contributions in the terminal and plugin management (K7d, fourth part)
+
+### Ported
+
+- The session's side (`cox-session/src/plugin_ui.rs`): `PluginUi` in `:plugin-host` declares what each started plugin
+  may show (slots by their grant lines, commands under `ui.commands`, keys under `terminal.keys`, render targets under
+  `ui.render:<target>` or one of the plugin's own granted tools) and calls `cox_render`, `cox_command`, `cox_key` and
+  `cox_render_item` on the control lane. A render's 20 ms deadline is gas; a timeout, a trap, a missing export or a
+  stopped plugin answers `null`, a miss. `Opened.pluginUi`, `pluginRedraws` and `grantAsks` hand the surface what it
+  needs.
+- `Effects.redraw` and `cox_redraw` go to one `Redraws` sink per session, bound by the terminal while it draws.
+- The TUI's loop (`cox-tui` `state` and `item_render.rs`): `Msg.Plugin` declares, renders, misses and answers;
+  `Cmd.Plugin` asks. A miss keeps the last good render; three stop the slot, which then reads `⚠ <id> slow`. An
+  overlay waits behind ` <id> …`. A status segment is a 24-column widget with priority -1, so it drops before any
+  built-in segment. The panel takes up to 8 rows above the composer. `/<id>:<name>` runs a plugin command (a built-in
+  of the same name wins); the leader `Ctrl+K` sends the next key to the plugins and nowhere else. An item renderer
+  replaces a finished tool card's body or an assistant reply; the cell stays in view until the answer or 5 ticks,
+  after which it keeps its own look.
+- The runtime (`cox/src/session.rs`): `TuiPlugins` serves the requests one at a time off the loop's thread, the ones
+  that piled up behind a slow render once each; `/plugin remove` stops the plugin, and the stop answers with a
+  redraw.
+- Plugin management in the TUI: the grant dialog for a new, widened and project plugin (the yes writes the whole
+  requested list at the shown digest through K7g's `writeGrant`; the plugin loads next session), the remove
+  confirmation, and `/plugin update` (pre-approved), `/plugin list` and `/plugin new` through the code `cox plugin`
+  runs, its output as one notice.
+- `/plugin new` (`cox/src/plugin_new.rs`): `scaffold` maps a name, a language (rust, go, kotlin, dart) and a `--with`
+  list to the package files from the archive's templates, vendored into `data/plugin-templates` by
+  `scripts/archive_fixtures.py` and embedded in `:plugin-host`; `writeScaffold` refuses an existing folder. The
+  picker asks for the language when `--lang` is missing.
+- The ledger: the 11 remaining K7 snapshots, 10 drawn exactly by `PluginScreensTest` and `PluginModalScreensTest`
+  and one corrected (`BYTES_NOT_CELLS`, the narrow status row). The `/plugin new` picker snapshot was vendored again
+  from `1e4aa23`, which lists Kotlin.
+
+### Differences from the archive
+
+- A plugin declared again replaces its commands; the archive only added new ones.
+- A plugin's tool-card body is drawn through the widget renderer and read back as lines, so a link in it loses
+  OSC 8 there (a plugin's own cell keeps it).
+- `cox_redraw` reaches a sink only on the terminal surface; elsewhere nothing draws a plugin slot yet.
+- `/plugin new`'s errors are worded without the archive's paths to its own design and research files.
+- `cox plugin new` on the command line is not here yet: only `/plugin new` reaches the scaffold.
+
+### Left for later slices
+
+- `cox plugin new` as a command, over the same `scaffold` and `writeScaffold`.
+- End to end, the `surfaces` fixture covers the status segment, `/glance:glance` and the leader key. No fixture
+  declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
+  `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
+- `linked_span_with_osc8` stays deferred for Ivan's decision.
 
 ## External agents from plugins (K7e)
 

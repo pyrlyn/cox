@@ -76,4 +76,20 @@ public sealed interface Msg {
     public data class Click(
         public val row: Int,
     ) : Msg
+
+    /** What a plugin declared, rendered or answered. */
+    public data class Plugin(
+        public val msg: PluginMsg,
+    ) : Msg
+
+    /** Plugins that wait for the user's approval, asked one at a time; answered with [Cmd.PluginGrant]. */
+    public data class PluginGrants(
+        public val dialogs: List<PluginGrantDialog>,
+    ) : Msg
+
+    /** The answer to [Cmd.PluginMgmt]: what it printed, or why it [failed]. */
+    public data class PluginMgmt(
+        public val text: String,
+        public val failed: Boolean = false,
+    ) : Msg
 }

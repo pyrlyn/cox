@@ -46,6 +46,9 @@ public enum class PickerKind(
 
     /** `/theme`: the theme catalog's names, then `syntax: ` rows; moving the cursor previews the row. */
     Themes("theme: "),
+
+    /** `/plugin new` without `--lang`: the language to scaffold in. */
+    PluginLang("lang: "),
 }
 
 /** What a key did to a [Picker]. */

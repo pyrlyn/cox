@@ -4,13 +4,15 @@ import cox.protocol.Level
 import cox.protocol.Submission
 
 /**
- * A key, in the archive's order: `Ctrl+C` first (it interrupts a turn, or quits on a second press), then `Tab`'s
- * completion, then the keymap, then the open modal, and last the composer.
+ * A key, in the archive's order: the key after the plugin leader first (it goes to the plugins and nowhere else),
+ * then `Ctrl+C` (it interrupts a turn, or quits on a second press), then `Tab`'s completion, then the keymap, then the
+ * open modal, and last the composer.
  */
 internal fun onKey(
     state: State,
     key: Key,
 ): List<Cmd> {
+    if (state.pluginLeader) return pluginKey(state, key)
     val ctrlC = key.ctrl && key.char == "c"
     if (!ctrlC) state.ctrlCArmed = false
     return when {
@@ -30,6 +32,16 @@ internal fun onKey(
             bound(state, key) ?: unbound(state, key)
         }
     }
+}
+
+/** `<leader> <key>`: the plugin key it names, or nothing at all. */
+private fun pluginKey(
+    state: State,
+    key: Key,
+): List<Cmd> {
+    state.pluginLeader = false
+    val (plugin, name) = state.keymap.resolvePluginKey(key) ?: return emptyList()
+    return listOf(Cmd.Plugin(PluginRequest.Key(plugin, name)))
 }
 
 private fun ctrlC(state: State): List<Cmd> =

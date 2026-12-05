@@ -83,6 +83,24 @@ public sealed interface Modal {
         override val overlay: Boolean get() = true
     }
 
+    /** A plugin's full-screen overlay, drawn from its last render; only `Esc` closes it. */
+    public data class Plugin(
+        public val id: String,
+    ) : Modal {
+        override val overlay: Boolean get() = true
+    }
+
+    /** A plugin waiting for approval at session open: `y` grants its whole list at this digest, `n` skips it. */
+    public data class PluginGrant(
+        public val dialog: PluginGrantDialog,
+    ) : Modal
+
+    /** `/plugin remove`'s confirmation, the one irreversible plugin action. */
+    public data class PluginRemove(
+        public val id: String,
+        public val keepData: Boolean,
+    ) : Modal
+
     /** The theme editor; `Esc` puts back [before], [beforeDark] and [beforeSyntax], what was drawn when it opened. */
     public data class EditTheme(
         public val editor: ThemeEditor,

@@ -607,17 +607,18 @@ leave the plain-text frames as they were.
 
 | State | Snapshots |
 |---|---|
-| Drawn, same text | 48 |
-| Corrected (`BYTES_NOT_CELLS`, only the status row differs) | 37 |
-| Deferred | 22 |
+| Drawn, same text | 58 |
+| Corrected (`BYTES_NOT_CELLS`, only the status row differs) | 38 |
+| Deferred | 11 |
 | Total | 107 |
 
 Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and 3, K6p 4 and 3. K7d draws five of
-the K7 snapshots, the plugin widget renderer's ([k7-extensions.md](k7-extensions.md)).
+the K7 snapshots, the plugin widget renderer's ([k7-extensions.md](k7-extensions.md)); its third part draws ten more
+and corrects one (the plugin UI contributions and plugin management).
 
 | Deferred to | Snapshots | Reason |
 |---|---|---|
-| K7 | 12 | WASM plugins: the UI contributions (6) and plugin management (5); OSC 8 inside a cell (1), waiting for Ivan's call |
+| K7 | 1 | OSC 8 inside a cell, waiting for Ivan's call |
 | K8 | 9 | subagents (5), architect and editor modes (2), `/refine` (1), worktrees (1) |
 | K10 | 1 | voice |
 

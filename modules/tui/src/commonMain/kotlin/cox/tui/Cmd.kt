@@ -55,6 +55,21 @@ public sealed interface Cmd {
     public data class Pointer(
         public val pointer: cox.render.Pointer,
     ) : Cmd
+
+    /** A call into a plugin; the answer comes back as [Msg.Plugin]. */
+    public data class Plugin(
+        public val request: PluginRequest,
+    ) : Cmd
+
+    /** The grant dialog's yes, stored as `cox plugin enable` stores it; the plugin loads next session. */
+    public data class PluginGrant(
+        public val decision: GrantDecision,
+    ) : Cmd
+
+    /** `/plugin new`, `update`, `remove` or `list`, answered with [Msg.PluginMgmt]. */
+    public data class PluginMgmt(
+        public val request: PluginMgmtRequest,
+    ) : Cmd
 }
 
 /** What the UI asks the runtime to fetch off-screen; the answer comes back as a [Msg]. The core never sees it. */

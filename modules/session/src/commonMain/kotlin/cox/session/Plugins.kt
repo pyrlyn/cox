@@ -21,18 +21,22 @@ import cox.pluginhost.PluginError
 import cox.pluginhost.PluginLoader
 import cox.pluginhost.PluginSource
 import cox.pluginhost.PluginTap
+import cox.pluginhost.PluginUi
 import cox.pluginhost.ProgramFiles
 import cox.pluginhost.StoreKv
 import cox.pluginhost.ToolInvoker
 import cox.pluginhost.WasiMounts
 import cox.pluginhost.advisors
+import cox.pluginhost.grantScope
 import cox.pluginhost.providerHostInNet
 import cox.pluginhost.tap
+import cox.pluginhost.ui
 import cox.pluginhost.verdictFor
 import cox.protocol.Advisor
 import cox.protocol.Config
 import cox.protocol.CoreError
 import cox.protocol.CoreException
+import cox.protocol.GrantScope
 import cox.protocol.Hook
 import cox.protocol.Level
 import cox.protocol.PluginStore
@@ -78,6 +82,17 @@ public class AgentParts(
 )
 
 /**
+ * What loading produced besides tools, hooks and seams: the granted `[[external_agents]]` entries,
+ * and the plugins a surface may still ask the user about.
+ */
+internal class PluginLoad(
+    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
+    val externalAgents: List<ExternalAgentCommand> = emptyList(),
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> = emptyList(),
+)
+
+/**
  * A session's started plugins, what they add to it, and why any of them did not load, in order. It also holds the
  * plugins' way back into the session, bound once the session is built: the event tap, `cox_invoke_tool` and
  * `cox_model_call`.
@@ -88,14 +103,22 @@ internal class SessionPlugins(
     val hooks: List<Pair<String, Hook>>,
     val warnings: List<String>,
     private val seams: LateSeams = LateSeams(),
-    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
-    val externalAgents: List<ExternalAgentCommand> = emptyList(),
+    private val produced: PluginLoad = PluginLoad(),
 ) : AutoCloseable {
+    /** Each granted plugin's `[[external_agents]]` entries, resolved and wrapped, in plugin id order. */
+    val externalAgents: List<ExternalAgentCommand> get() = produced.externalAgents
+
+    /** The plugins that wait for the user's approval, which a surface may ask about. */
+    val asks: List<GrantAsk> get() = produced.asks
+
     // The tap hands over notices from inside the session's emit, which must not emit again: one coroutine does.
     private val queued = Channel<List<Pair<Level, String>>>(Channel.UNLIMITED)
 
-    // Plugin UI is not drawn yet, so a redraw has nothing to mark.
-    val tap: PluginTap = live.tap(redraw = {}, notices = { queued.trySend(it) })
+    // An `Effects.redraw` goes where `cox_redraw` goes: to whichever surface draws the plugin's slots.
+    val tap: PluginTap = live.tap(redraw = live.redraws::mark, notices = { queued.trySend(it) })
+
+    /** The plugins' UI calls; built once, after every plugin started. */
+    val ui: PluginUi = live.ui()
 
     /** Each plugin granted a decision point, by id; a call-out goes through the session once it is bound. */
     fun advisors(): Map<String, Advisor> = live.advisors(seams)
@@ -175,6 +198,7 @@ internal class PluginAssembly(
 ) {
     private val warnings = ArrayList<String>()
     private val agents = ArrayList<ExternalAgentCommand>()
+    private val asks = ArrayList<GrantAsk>()
     private val coxHome = places.home.toString()
     private val root = places.projectRoot
 
@@ -198,7 +222,7 @@ internal class PluginAssembly(
         val (tools, dropped) = live.tools()
         warnings += dropped
         val hooks = live.hooks(config.hooks.timeoutS.seconds)
-        return SessionPlugins(live, tools, hooks, warnings, seams, agents)
+        return SessionPlugins(live, tools, hooks, warnings, seams, PluginLoad(agents, asks))
     }
 
     // Whether the plugin is in: loaded, or a package with no module to load.
@@ -276,13 +300,41 @@ internal class PluginAssembly(
             }
 
             is GrantVerdict.NeedsApproval -> {
+                ask(plugin, manifest, verdict)
                 val added = verdict.added.joinToString(", ")
                 val asks = if (added.isEmpty()) "its package changed" else "it asks for $added"
                 "plugin $id is not loaded: $asks and needs approval; run `$enable`"
             }
         }
     }
+
+    // Only a plugin whose grant has somewhere to go is asked about: a project plugin outside a repository is not.
+    private fun ask(
+        plugin: DiscoveredPlugin,
+        manifest: PluginManifest,
+        verdict: GrantVerdict.NeedsApproval,
+    ) {
+        val scope = grantScope(plugin.source, root) ?: return
+        val digest = plugin.grantDigest() ?: return
+        asks += GrantAsk(plugin, manifest, scope, digest, verdict.added, verdict.removed)
+    }
 }
+
+/**
+ * A plugin that did not load because the user has not approved it at these bytes (the archive's
+ * `plugin_grant_requests`): what the terminal's grant dialog shows, and where a yes is stored.
+ */
+public class GrantAsk(
+    public val plugin: DiscoveredPlugin,
+    public val manifest: PluginManifest,
+    public val scope: GrantScope,
+    /** The key the grant is stored and looked up under: the package digest, or a linked plugin's fixed one. */
+    public val digest: String,
+    /** What approval would newly allow, sorted. */
+    public val added: List<String>,
+    /** What the stored grant allows and the manifest no longer asks for, sorted. */
+    public val removed: List<String>,
+)
 
 /** The plugin surface a session spec's surface name stands for; the app is the desktop. */
 internal fun pluginSurface(name: String): Surface =
