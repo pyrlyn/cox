@@ -1,9 +1,9 @@
 package cox.tui
 
+import cox.pluginapi.Slot
 import cox.protocol.TodoState
 import cox.render.Link
 import cox.render.Look
-import cox.pluginapi.Slot
 import cox.sanitize.sanitize
 import tessera.core.Buffer
 import tessera.core.Line
@@ -126,7 +126,9 @@ internal fun statusSegments(
     state: State,
     paint: Paint,
 ): List<StatusSegment> {
-    val plugins = { side: Slot -> state.pluginSlots.filter { it.slot == side }.mapNotNull { pluginSegment(state, it, paint) } }
+    val plugins = { side: Slot ->
+        state.pluginSlots.filter { it.slot == side }.mapNotNull { pluginSegment(state, it, paint) }
+    }
     val builtIn =
         StatusLine.parts(state).map { part ->
             StatusSegment(paint.line(part.content), if (part.keep) StatusSegment.PINNED else 0)

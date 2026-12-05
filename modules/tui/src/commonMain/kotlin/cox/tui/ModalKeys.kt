@@ -20,10 +20,21 @@ internal fun modalKey(
         is Modal.Agents -> agentsKey(state, open, key)
         is Modal.Transcript -> transcriptKey(state, open, key)
         is Modal.EditTheme -> themeEditorKey(state, open, key)
-        // A full-screen plugin overlay has no keys of its own but `Esc`.
-        is Modal.Plugin -> emptyList<Cmd>().also { if (key.code != KeyCode.Named.Esc) state.modal = open }
+        is Modal.Plugin, is Modal.PluginGrant, is Modal.PluginRemove -> pluginModalKey(state, open, key)
+    }
+
+private fun pluginModalKey(
+    state: State,
+    open: Modal,
+    key: Key,
+): List<Cmd> =
+    when (open) {
         is Modal.PluginGrant -> grantKey(state, open.dialog, key)
+
         is Modal.PluginRemove -> removeKey(state, open, key)
+
+        // A full-screen plugin overlay has no keys of its own but `Esc`.
+        else -> emptyList<Cmd>().also { if (key.code != KeyCode.Named.Esc) state.modal = open }
     }
 
 private fun closes(key: Key): Boolean = key.code == KeyCode.Named.Esc || key.char == "?"
@@ -46,9 +57,18 @@ private fun pickerKey(
 ): List<Cmd> {
     if (picker.kind == PickerKind.Themes) return themeKey(state, picker, key)
     return when (val pick = picker.key(key)) {
-        Pick.Open -> emptyList<Cmd>().also { state.modal = Modal.Choose(picker) }
-        Pick.Closed -> emptyList<Cmd>().also { closed(state, picker, key) }
-        is Pick.Chosen -> chosen(state, picker.kind, pick.row)
+        Pick.Open -> {
+            emptyList<Cmd>().also { state.modal = Modal.Choose(picker) }
+        }
+
+        Pick.Closed -> {
+            emptyList<Cmd>().also { closed(state, picker, key) }
+        }
+
+        is Pick.Chosen -> {
+            val lang = picker.kind == PickerKind.PluginLang
+            if (lang) langChosen(state, pick.row) else chosen(state, picker.kind, pick.row)
+        }
     }
 }
 
@@ -99,19 +119,25 @@ private fun chosen(
             return rewindChosen(state, kind, row)
         }
 
+        // The second step of `/plugin new` answers in pickerKey (langChosen) and never gets here.
+        PickerKind.PluginLang -> {}
+
         PickerKind.Shell -> {
             completeShell(state, row)
         }
 
         // The theme picker answers its own keys (themeKey) and never gets here.
         PickerKind.Themes -> {}
-
-        // The second step of `/plugin new` without `--lang`.
-        PickerKind.PluginLang -> {
-            val (name, with) = state.pendingPluginNew ?: return emptyList()
-            state.pendingPluginNew = null
-            return listOf(Cmd.PluginMgmt(PluginMgmtRequest.New(name, row, with)))
-        }
     }
     return emptyList()
+}
+
+/** The second step of `/plugin new` without `--lang`. */
+private fun langChosen(
+    state: State,
+    lang: String,
+): List<Cmd> {
+    val (name, with) = state.pendingPluginNew ?: return emptyList()
+    state.pendingPluginNew = null
+    return listOf(Cmd.PluginMgmt(PluginMgmtRequest.New(name, lang, with)))
 }

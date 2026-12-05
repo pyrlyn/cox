@@ -49,9 +49,6 @@ public object View {
         }
     }
 
-    private fun bufferLines(buffer: Buffer): List<tessera.core.Line> =
-        (0 until buffer.height).map { PluginWidgets.rowLine(buffer, it) }
-
     /**
      * Draws [state] into [frame], bottom up: the status row, the status command's row, the composer, the queue and
      * the modal band above it, the todo panel, the banner on top, and the transcript (or an overlay) in what is
@@ -80,7 +77,8 @@ public object View {
         // An open plugin panel keeps its rows even before its first render, and leaves the transcript one row.
         state.pluginPanel?.let { id ->
             val area = bands.take(minOf(PANEL_ROWS, bands.bottom - 1))
-            pluginWidget(state, id, Slot.Panel)?.let { PluginWidgets(state.theme, paint, state.marks).render(it, frame, area) }
+            val widget = pluginWidget(state, id, Slot.Panel)
+            widget?.let { PluginWidgets(state.theme, paint, state.marks).render(it, frame, area) }
         }
         if (state.showTodo) {
             val todo = todoRows(state, width, paint)
@@ -89,7 +87,13 @@ public object View {
         val banner = state.banner?.takeIf { bands.bottom > 0 }?.let { bannerRow(state, it, width, paint) }
         val top = if (banner != null) 1 else 0
         banner?.let { blit(it, frame, Rect(0, 0, width, 1)) }
-        transcript(state, frame, Rect(0, top, width, (bands.bottom - top).coerceAtLeast(0)), paint)
+        val region = Rect(0, top, width, (bands.bottom - top).coerceAtLeast(0))
+        val open = state.modal
+        if (open is Modal.Plugin) {
+            pluginOverlay(state, open.id, frame, region, paint)
+        } else {
+            transcript(state, frame, region, paint)
+        }
         return composer(state, frame, input, paint)
     }
 
@@ -105,7 +109,7 @@ public object View {
         }
     }
 
-    /** The transcript scrolled from its end, or the overlay in front of it scrolled from its start. */
+    /** The transcript scrolled from its end, or the overlay in front of it scrolled from its start; not a plugin's. */
     private fun transcript(
         state: State,
         frame: Buffer,
@@ -113,17 +117,6 @@ public object View {
         paint: Paint,
     ) {
         val look = state.look(area.width)
-        // A plugin's overlay is its last render over the whole region, or a placeholder until one lands.
-        (state.modal as? Modal.Plugin)?.let { open ->
-            val widget = pluginWidget(state, open.id, Slot.Overlay)
-            if (widget != null) {
-                PluginWidgets(state.theme, paint, state.marks).render(widget, frame, area)
-            } else {
-                paint.draw(frame, area, listOf(pluginOverlayPlaceholder(open.id, state.theme)))
-            }
-            state.hoverRows = HoverRows()
-            return
-        }
         val overlay: List<CoxLine>? =
             when (val open = state.modal) {
                 is Modal.Diff -> diffViewLines(open.text, look)

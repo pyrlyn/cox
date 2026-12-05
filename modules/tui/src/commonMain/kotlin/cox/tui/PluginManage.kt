@@ -23,7 +23,7 @@ internal fun onPluginMgmt(
         // One modal slot: the first opens unless something is open already, the rest wait behind it.
         is Msg.PluginGrants -> {
             state.pendingGrants += msg.dialogs
-            if (state.modal == null) state.pendingGrants.removeFirstOrNull()?.let { state.modal = Modal.PluginGrant(it) }
+            if (state.modal == null) state.modal = nextGrant(state)
         }
 
         is Msg.PluginMgmt -> {
@@ -34,6 +34,8 @@ internal fun onPluginMgmt(
     }
     return emptyList()
 }
+
+private fun nextGrant(state: State): Modal? = state.pendingGrants.removeFirstOrNull()?.let { Modal.PluginGrant(it) }
 
 /** `y` grants the whole requested list at this digest, `n` or `Esc` skips it for this session; nothing else answers. */
 internal fun grantKey(
@@ -47,16 +49,15 @@ internal fun grantKey(
             key.char == "n" || key.code == KeyCode.Named.Esc -> false
             else -> null
         }
-    if (granted == null) {
-        state.modal = Modal.PluginGrant(dialog)
-        return emptyList()
-    }
     val id = dialog.pluginId
-    val said = if (granted) "granted $id; it will load next session" else "skipped $id for this session"
-    notice(state, Level.INFO, said)
-    state.modal = state.pendingGrants.removeFirstOrNull()?.let { Modal.PluginGrant(it) }
-    if (!granted) return emptyList()
-    return listOf(Cmd.PluginGrant(GrantDecision(id, dialog.digest, dialog.scope, dialog.capabilities)))
+    when (granted) {
+        null -> state.modal = Modal.PluginGrant(dialog)
+        true -> notice(state, Level.INFO, "granted $id; it will load next session")
+        false -> notice(state, Level.INFO, "skipped $id for this session")
+    }
+    if (granted != null) state.modal = nextGrant(state)
+    val decision = GrantDecision(id, dialog.digest, dialog.scope, dialog.capabilities)
+    return if (granted == true) listOf(Cmd.PluginGrant(decision)) else emptyList()
 }
 
 /** Only the confirmation's `y` removes; `n` or `Esc` cancels. */
@@ -113,8 +114,9 @@ internal fun removeLines(
     theme: Theme,
 ): List<Line> {
     val data = if (confirm.keepData) " its stored data is kept (--keep-data)" else " its stored data is deleted too"
+    val warn = Style(fg = theme.warn, modifiers = setOf(Modifier.BOLD))
     return listOf(
-        Line.styled(" remove plugin ${sanitize(confirm.id)}?", Style(fg = theme.warn, modifiers = setOf(Modifier.BOLD))),
+        Line.styled(" remove plugin ${sanitize(confirm.id)}?", warn),
         Line.styled(data, Style(modifiers = setOf(Modifier.DIM))),
         Line.raw(KEYS),
     )

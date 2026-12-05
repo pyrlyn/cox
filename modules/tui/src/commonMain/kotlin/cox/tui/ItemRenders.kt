@@ -48,26 +48,30 @@ internal object ItemRenders {
         cell: CellRef,
     ): List<Cmd> {
         val at = find(state, cell)
-        val (target, source) =
-            when (val found = state.transcript.getOrNull(at)) {
-                is Cell.Tool -> {
-                    val result = found.result ?: return emptyList()
-                    "$TOOL${found.call.name}" to RenderSource.Tool(found.call, result)
-                }
-
-                is Cell.Assistant -> {
-                    if (!found.finished) return emptyList()
-                    ASSISTANT to RenderSource.Assistant(found.text)
-                }
-
-                else -> {
-                    return emptyList()
-                }
-            }
-        val plugin = state.pluginRenderers.firstOrNull { it.second == target }?.first ?: return emptyList()
+        val request =
+            sourceOf(state.transcript.getOrNull(at))?.let { (target, source) ->
+                val plugin = state.pluginRenderers.firstOrNull { it.second == target }?.first
+                plugin?.let { PluginRequest.RenderItem(it, cell, target, source, state.term.first) }
+            } ?: return emptyList()
         set(state, at, ItemRender.Pending(state.tick))
-        return listOf(Cmd.Plugin(PluginRequest.RenderItem(plugin, cell, target, source, state.term.first)))
+        return listOf(Cmd.Plugin(request))
     }
+
+    /** A finished cell's render target and what its renderer is given; `null` for anything else. */
+    private fun sourceOf(cell: Cell?): Pair<String, RenderSource>? =
+        when {
+            cell is Cell.Tool && cell.result != null -> {
+                "$TOOL${cell.call.name}" to RenderSource.Tool(cell.call, cell.result)
+            }
+
+            cell is Cell.Assistant && cell.finished -> {
+                ASSISTANT to RenderSource.Assistant(cell.text)
+            }
+
+            else -> {
+                null
+            }
+        }
 
     /** An answer; `null` keeps the built-in look. A late one is ignored, so a cell in the scrollback never changes. */
     fun rendered(

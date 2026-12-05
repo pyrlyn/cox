@@ -10,40 +10,81 @@ internal fun act(
     action: CommandAction,
 ): List<Cmd> =
     when (action) {
-        is CommandAction.Submit -> submitted(state, action.submission)
+        is CommandAction.Submit -> {
+            submitted(state, action.submission)
+        }
 
-        is CommandAction.Screen -> screen(state, action)
+        is CommandAction.Screen -> {
+            screen(state, action)
+        }
 
-        is CommandAction.Notice -> said(state, Level.WARN, action.text)
+        is CommandAction.Notice -> {
+            said(state, Level.WARN, action.text)
+        }
 
-        is CommandAction.Mode -> setMode(state, action.mode)
+        is CommandAction.Mode -> {
+            setMode(state, action.mode)
+        }
 
-        is CommandAction.Shell -> shell(state, action)
+        is CommandAction.Shell -> {
+            shell(state, action)
+        }
 
-        is CommandAction.LoopStart -> loopStart(state, action)
+        is CommandAction.LoopStart -> {
+            loopStart(state, action)
+        }
 
-        is CommandAction.Fork, is CommandAction.Handoff -> leave(state, action)
+        is CommandAction.Fork, is CommandAction.Handoff -> {
+            leave(state, action)
+        }
 
-        is CommandAction.Theme -> theme(state, action.name)
+        is CommandAction.Theme -> {
+            theme(state, action.name)
+        }
 
         // `/refine` is K8's: it says so rather than vanish.
 
-        is CommandAction.Refine -> said(state, Level.WARN, "refine: not built yet")
+        is CommandAction.Refine -> {
+            said(state, Level.WARN, "refine: not built yet")
+        }
 
-        is CommandAction.PluginCommand -> listOf(Cmd.Plugin(PluginRequest.Command(action.plugin, action.name, action.args)))
+        is CommandAction.PluginCommand -> {
+            listOf(Cmd.Plugin(PluginRequest.Command(action.plugin, action.name, action.args)))
+        }
 
-        is CommandAction.PluginNew -> pluginNew(state, action)
+        is CommandAction.PluginNew, is CommandAction.PluginUpdate, is CommandAction.PluginList,
+        is CommandAction.PluginRemove,
+        -> {
+            manage(state, action)
+        }
+    }
+
+/** `/plugin`'s management: everything but removal goes straight to the runtime, which runs `cox plugin`'s code. */
+private fun manage(
+    state: State,
+    action: CommandAction,
+): List<Cmd> =
+    when (action) {
+        is CommandAction.PluginNew -> {
+            pluginNew(state, action)
+        }
 
         // The terminal has no line to prompt a widened list on, so the runtime pre-approves an update as `--yes` would.
         is CommandAction.PluginUpdate -> {
             listOf(Cmd.PluginMgmt(PluginMgmtRequest.Update(action.ids, action.all, action.check, action.rollback)))
         }
 
-        is CommandAction.PluginList -> listOf(Cmd.PluginMgmt(PluginMgmtRequest.Listing(action.json)))
+        is CommandAction.PluginList -> {
+            listOf(Cmd.PluginMgmt(PluginMgmtRequest.Listing(action.json)))
+        }
 
         // The one irreversible plugin action: only the confirmation's `y` sends it.
-        is CommandAction.PluginRemove -> emptyList<Cmd>().also {
-            state.modal = Modal.PluginRemove(action.id, action.keepData)
+        is CommandAction.PluginRemove -> {
+            emptyList<Cmd>().also { state.modal = Modal.PluginRemove(action.id, action.keepData) }
+        }
+
+        else -> {
+            emptyList()
         }
     }
 

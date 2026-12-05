@@ -167,11 +167,12 @@ internal fun pluginCommand(
     state: State,
     line: String,
 ): CommandAction? {
-    val rest = line.removePrefix("/").takeIf { it != line } ?: return null
-    val full = rest.substringBefore(' ')
-    // A built-in wins even over a plugin command that lost its `<id>:` prefix.
-    if (COMMANDS.any { it.name == full }) return null
-    val (plugin, name) = full.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
-    if (state.pluginCommands.none { it.name == full }) return null
-    return CommandAction.PluginCommand(plugin, name, rest.substringAfter(' ', "").trim())
+    val rest = line.takeIf { it.startsWith("/") }?.drop(1)
+    // A built-in wins even over a plugin command that lost its `<id>:` prefix; every declared name has one.
+    val full =
+        rest?.substringBefore(' ')?.takeIf { name ->
+            COMMANDS.none { it.name == name } && state.pluginCommands.any { it.name == name }
+        }
+    val args = rest.orEmpty().substringAfter(' ', "").trim()
+    return full?.let { CommandAction.PluginCommand(it.substringBefore(':'), it.substringAfter(':'), args) }
 }
