@@ -1,5 +1,7 @@
 package cox.protocol
 
+import cox.pluginapi.Advice
+import cox.pluginapi.DecidePoint
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -11,8 +13,6 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 public sealed interface Event {
-    // The decision-point advice event is not ported yet: it needs the plugin types, which arrive in a later milestone.
-
     /** A new session began. */
     @Serializable
     @SerialName("session_started")
@@ -331,6 +331,20 @@ public sealed interface Event {
         public val title: String,
         /** Set by a rename: the store keeps it over any later generated title. Absent in old rollouts. */
         @SerialName("by_user") public val byUser: Boolean = false,
+    ) : Event
+
+    /** A decision point asked the plugin `[plugins.decide]` names, and what the core did with its answer. */
+    @Serializable
+    @SerialName("advised")
+    public data class Advised(
+        /** Which point asked. */
+        public val point: DecidePoint,
+        /** The plugin that answered. */
+        public val plugin: String,
+        /** Its answer as given, with any note the point does not keep left out. */
+        public val advice: Advice,
+        /** Whether the core followed it; `false` means the static pick stood. */
+        public val applied: Boolean,
     ) : Event
 
     /** An informational or warning message, not part of the model-visible transcript. */
