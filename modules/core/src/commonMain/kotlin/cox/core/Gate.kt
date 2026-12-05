@@ -44,7 +44,7 @@ internal class Gate(
         var call = requested
         var verdict: Gated? = null
         while (verdict == null) {
-            when (val outcome = decide(call)) {
+            when (val outcome = live.verdict(call)) {
                 is Outcome.Allow -> {
                     verdict = Gated.Run(call)
                 }
@@ -68,13 +68,6 @@ internal class Gate(
             }
         }
         return verdict
-    }
-
-    private suspend fun decide(call: ToolCall): Outcome {
-        val config = live.setup.config
-        // The mode in effect, not the configured one: a sandbox nobody applies confines nothing.
-        val sandbox = if (live.setup.confines) config.sandbox.mode else SandboxMode.DANGER_FULL_ACCESS
-        return live.permission.decide(call, live.mode(), config.permissions.approval, sandbox, live.read { grants })
     }
 
     private fun rate(
@@ -113,4 +106,12 @@ internal class Gate(
     private companion object {
         const val INTERRUPTED = "interrupted"
     }
+}
+
+/** The permission engine's verdict on [call] now, with the session's mode, policy, sandbox and grants. */
+internal suspend fun Live.verdict(call: ToolCall): Outcome {
+    val config = setup.config
+    // The mode in effect, not the configured one: a sandbox nobody applies confines nothing.
+    val sandbox = if (setup.confines) config.sandbox.mode else SandboxMode.DANGER_FULL_ACCESS
+    return permission.decide(call, mode(), config.permissions.approval, sandbox, read { grants })
 }

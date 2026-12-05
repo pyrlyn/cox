@@ -49,25 +49,25 @@ internal class ToolBatch(
         announce(requested, calls)
         val results = HashMap<CallId, ToolResult>()
         val cleared = ArrayList<Cleared>()
-        val gate = Gate(live, interrupt, origin)
+        // Every `PreToolUse` of the batch runs before its first approval, so the batch's one `risk` question sees the
+        // inputs the engine will judge.
+        val hooked = ArrayList<Pair<Tool, ToolCall>>()
         for (asked in calls) {
             val tool = tools[asked.name]
             val call = tool?.let { hooks.pre(it, asked) }
             when {
-                tool == null -> {
-                    results[asked.id] = failed("unknown tool ${asked.name}")
-                }
-
-                call is ToolHooks.Hooked.Blocked -> {
-                    results[asked.id] = failed("blocked by hook: ${call.reason}")
-                }
-
-                call is ToolHooks.Hooked.Judge -> {
-                    when (val gated = gate.pass(tool, call.call)) {
-                        is Gated.Run -> cleared += Cleared(tool, gated.call)
-                        is Gated.Refused -> results[asked.id] = failed("permission denied: ${gated.reason}")
-                    }
-                }
+                tool == null -> results[asked.id] = failed("unknown tool ${asked.name}")
+                call is ToolHooks.Hooked.Blocked -> results[asked.id] = failed("blocked by hook: ${call.reason}")
+                call is ToolHooks.Hooked.Judge -> hooked += tool to call.call
+            }
+        }
+        // `risk` advice may only raise what the engine judges next.
+        val advised = Advise(live).risk(hooked.map { it.second })
+        val gate = Gate(live, interrupt, origin)
+        for ((tool, call) in hooked.map { it.first }.zip(advised)) {
+            when (val gated = gate.pass(tool, call)) {
+                is Gated.Run -> cleared += Cleared(tool, gated.call)
+                is Gated.Refused -> results[call.id] = failed("permission denied: ${gated.reason}")
             }
         }
         results += execute(cleared)
