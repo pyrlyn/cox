@@ -4,6 +4,7 @@ import cox.buildlogic.SmokeTest
 import cox.buildlogic.embeddedFixtures
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 import org.jetbrains.kotlin.konan.target.HostManager
 
 plugins {
@@ -97,4 +98,12 @@ val smokeTest =
 
 tasks.named("check") {
     dependsOn(smokeTest)
+}
+
+// The surface tests start the committed fixture plugins in a real session; their binaries are read from the
+// repository, so a change to them must rerun the tests.
+val pluginFixtures = rootProject.layout.projectDirectory.dir("fixtures/plugins")
+tasks.withType<KotlinNativeTest>().configureEach {
+    inputs.dir(pluginFixtures).withPathSensitivity(PathSensitivity.RELATIVE)
+    environment("COX_PLUGIN_FIXTURES", pluginFixtures.asFile.absolutePath)
 }
