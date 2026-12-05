@@ -4,6 +4,7 @@ import cox.pluginapi.Limits
 import cox.pluginapi.parseManifestToml
 import cox.pluginhost.CallBudget
 import cox.pluginhost.GuestModules
+import cox.pluginhost.HostFunctions
 import cox.pluginhost.InstanceSetup
 import cox.pluginhost.KwaEngine
 import cox.pluginhost.KwaInstance
@@ -14,8 +15,8 @@ import cox.pluginhost.PluginError
 import cox.pluginhost.PluginFixture
 import cox.pluginhost.PluginHost
 import cox.pluginhost.PluginLimits
-import cox.pluginhost.TestHostFunctions
 import cox.pluginhost.WasiMounts
+import cox.pluginhost.hostFunctions
 import kotlinx.coroutines.runBlocking
 import kwa.binary.decodeModule
 import kwa.module.Module
@@ -55,6 +56,11 @@ internal class PluginBench(
             appendLine("A bare loop runs ${spinRate()} instructions per millisecond until its gas runs out.")
             val roundTrip = HostCallModule().roundTrip().inWholeNanoseconds
             appendLine("Host function round trip (the same guest loop with and without the call): $roundTrip ns.")
+            val (whole, host) = LargeResultModule().measure(LARGE_RUNS)
+            appendLine(
+                "A ${LargeResultModule.RESULT_BYTES / BYTES_PER_KIB} KiB tool result through `cox_invoke_tool`, " +
+                    "read whole by the guest: ${whole.cell()} ms; the host's half alone: ${host.cell()} ms.",
+            )
         }
 
     private fun setup(fixture: PluginFixture): InstanceSetup {
@@ -65,7 +71,7 @@ internal class PluginBench(
             memoryBytes = limits.memoryBytes,
             setupGas = CallBudget.gas(limits.callCap),
             wasi = WasiMounts(manifest.wasi),
-            hostFunctions = TestHostFunctions().functions(),
+            hostFunctions = fixture.hostFunctions(),
             log = null,
         )
     }
@@ -148,7 +154,7 @@ internal class PluginBench(
                 PluginLimits.of(Limits()).memoryBytes,
                 SPIN_GAS,
                 WasiMounts(false),
-                TestHostFunctions().functions(),
+                HostFunctions.stubs(),
                 null,
             )
         val instance = engine.instantiate(engine.compile(GuestModules.FAILURES), setup)
@@ -169,6 +175,7 @@ internal class PluginBench(
         const val WARMUP_STARTS = 3
         const val WARMUP_CALLS = 50
         const val SPIN_RUNS = 5
+        const val LARGE_RUNS = 20
         const val SPIN_GAS = 200_000_000L
         const val MICROS_PER_MS = 1000L
         val CALL_CAP: Duration = PluginLimits.of(Limits()).callCap

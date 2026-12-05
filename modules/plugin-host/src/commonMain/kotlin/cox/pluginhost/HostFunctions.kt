@@ -85,7 +85,11 @@ public class HostFunctions private constructor(
 
 /** The envelope every host function answers in: serde's encoding of the archive's `Result<Value, AbiError>`. */
 public object HostReplies {
-    public fun ok(value: JsonElement = JsonNull): ByteArray = encode(JsonObject(mapOf(OK to value)))
+    /**
+     * `{"Ok": value}`. The archive's value was a `serde_json::Value`, whose objects keep their keys in byte order,
+     * so every object in [value] is written that way, at every depth, and a guest sees the bytes it saw.
+     */
+    public fun ok(value: JsonElement = JsonNull): ByteArray = encode(JsonObject(mapOf(OK to sortedKeys(value))))
 
     public fun err(error: AbiError): ByteArray =
         encode(JsonObject(mapOf(ERR to AbiJson.encodeToJsonElement(AbiError.serializer(), error))))
