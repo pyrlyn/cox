@@ -985,6 +985,116 @@ the same commit.
 - The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
 - The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
 
+Both came in the fourth part, below.
+
+## The UI contributions in the terminal and plugin management (K7d, fourth part)
+
+### Ported
+
+- The session's side (`cox-session/src/plugin_ui.rs`): `PluginUi` in `:plugin-host` declares what each started plugin
+  may show (slots by their grant lines, commands under `ui.commands`, keys under `terminal.keys`, render targets under
+  `ui.render:<target>` or one of the plugin's own granted tools) and calls `cox_render`, `cox_command`, `cox_key` and
+  `cox_render_item` on the control lane. A render's 20 ms deadline is gas; a timeout, a trap, a missing export or a
+  stopped plugin answers `null`, a miss. `Opened.pluginUi`, `pluginRedraws` and `grantAsks` hand the surface what it
+  needs.
+- `Effects.redraw` and `cox_redraw` go to one `Redraws` sink per session, bound by the terminal while it draws.
+- The TUI's loop (`cox-tui` `state` and `item_render.rs`): `Msg.Plugin` declares, renders, misses and answers;
+  `Cmd.Plugin` asks. A miss keeps the last good render; three stop the slot, which then reads `⚠ <id> slow`. An
+  overlay waits behind ` <id> …`. A status segment is a 24-column widget with priority -1, so it drops before any
+  built-in segment. The panel takes up to 8 rows above the composer. `/<id>:<name>` runs a plugin command (a built-in
+  of the same name wins); the leader `Ctrl+K` sends the next key to the plugins and nowhere else. An item renderer
+  replaces a finished tool card's body or an assistant reply; the cell stays in view until the answer or 5 ticks,
+  after which it keeps its own look.
+- The runtime (`cox/src/session.rs`): `TuiPlugins` serves the requests one at a time off the loop's thread, the ones
+  that piled up behind a slow render once each; `/plugin remove` stops the plugin, and the stop answers with a
+  redraw.
+- Plugin management in the TUI: the grant dialog for a new, widened and project plugin (the yes writes the whole
+  requested list at the shown digest through K7g's `writeGrant`; the plugin loads next session), the remove
+  confirmation, and `/plugin update` (pre-approved), `/plugin list` and `/plugin new` through the code `cox plugin`
+  runs, its output as one notice.
+- `/plugin new` (`cox/src/plugin_new.rs`): `scaffold` maps a name, a language (rust, go, kotlin, dart) and a `--with`
+  list to the package files from the archive's templates, vendored into `data/plugin-templates` by
+  `scripts/archive_fixtures.py` and embedded in `:plugin-host`; `writeScaffold` refuses an existing folder. The
+  picker asks for the language when `--lang` is missing.
+- The ledger: the 11 remaining K7 snapshots, 10 drawn exactly by `PluginScreensTest` and `PluginModalScreensTest`
+  and one corrected (`BYTES_NOT_CELLS`, the narrow status row). The `/plugin new` picker snapshot was vendored again
+  from `1e4aa23`, which lists Kotlin.
+
+### Differences from the archive
+
+- A plugin declared again replaces its commands; the archive only added new ones.
+- A plugin's tool-card body is drawn through the widget renderer and read back as lines, so a link in it loses
+  OSC 8 there (a plugin's own cell keeps it).
+- `cox_redraw` reaches a sink only on the terminal surface; elsewhere nothing draws a plugin slot yet.
+- `/plugin new`'s errors are worded without the archive's paths to its own design and research files.
+- `cox plugin new` on the command line is not here yet: only `/plugin new` reaches the scaffold.
+
+### Left for later slices
+
+- `cox plugin new` as a command, over the same `scaffold` and `writeScaffold`.
+- End to end, the `surfaces` fixture covers the status segment, `/glance:glance` and the leader key. No fixture
+  declares a panel, an overlay or an item renderer, so those are held to `PluginUiTest` and `PluginScreensTest` in
+  `:tui` only. The end-to-end tests are `TuiPluginsRunTest` in `:cli`.
+- `linked_span_with_osc8` stays deferred for Ivan's decision.
+
+## Jev, the first real plugin again (K7j)
+
+Jev runs in cox as it did in the archive at `1e4aa23`: the committed `fixtures/plugins/jev` package installs from the
+command line, is granted, serves the `typesafe` section and answers the `risk` and `route` points through a call-out
+on that section. The fixture was not rebuilt: its `plugin.toml` matches the archive's, and `plugin_fixtures.py` pins
+the same commit.
+
+### Ported
+
+- The `risk` decision point (`advise.rs` and the `risk` part of `monotone.rs`): `Advise.risk` asks once per tool
+  batch, after every `PreToolUse` hook and before the engine judges any call. A call is an item only when raising it to
+  destructive would turn the engine's allow into an ask or a denial, so a read-only call, a call already asked, or
+  `bypass` never waits on a plugin. The question's state is the task (the last request, redacted), `cwd`,
+  `workspace_roots` and `sandbox`; each item is the tool, subject, input and classifier risk, never a tool's output.
+  Advice only raises: a confident severity score rounds onto read-only (0) to destructive (3) and the higher risk
+  wins. The core holds `risk_ms` itself; a late or timed-out answer leaves the classifier's risk with the notice
+  `plugin <id> gave no risk advice within <ms> ms; the classifier's risk stands`. An applied note is kept, sanitized
+  and cut to 200 characters; an unapplied one is dropped. Unit tests: `RiskAdviceTest` in `:core`.
+- The message for a section a plugin used to serve: `tiers.code = "typesafe"` without the jev plugin fails with
+  ``provider `typesafe` is provided by plugin jev, not loaded; build `plugins/jev` and run `cox plugin install
+  <dir>` `` (`SessionError.PluginNotLoaded`). A `cheap`, `code` or `think` tier naming `typesafe` when no plugin serves
+  it opens on the default tier instead, with the notice `Jev moved to a plugin: …` (`MovedSections`).
+- Plugin `[[models]]` prices: a section a plugin serves is priced by the catalog with the plugins' rows layered in
+  (`LivePlugins.modelRows`), so a Jev call costs $0.042 per million input tokens and counts against the session's
+  budget.
+- End to end, offline (`plugins_jev.rs`): `JevRiskRunTest`, `JevFailureRunTest` and `JevRouteRunTest` in `:cli` install
+  the fixture into a scratch home, point `[providers.typesafe] base_url` at the kit's loopback server and run a
+  scripted session. They check the bearer the host adds (the key is never in the body or the rollout), the body
+  (`jev-1.13.0`, the items, `<i>.severity` as a score), the usage row (`Plugin("jev")`, `Plugin("typesafe")`,
+  `jev-1.13.0`, $0.042), the budget stop after one over-budget call, a 401 (one notice, no retry, fail open), a 529
+  (three requests), three failures in a row turning `cox_decide` off, the `[providers.typesafe]` key, timeout and
+  retries overriding the plugin's, a high answer that asks and is denied headless, a low answer that leaves the call
+  alone, a late answer's notice, one request per tool batch, `route` moving a turn to `cheap` at 0.9 and not at 0.7,
+  `think` ignored, and `cox plugin list --json` naming the provider and both models.
+
+### Differences from the archive
+
+- The high-risk case raises a scripted `write` in `auto` mode under `--approve on-failure`; the archive raised a
+  `git push` under the sandbox. Both check the same thing: an allowed call becomes an ask, and headless denies it.
+- A Jev run in the tests runs on the wall clock (`Scratch.cox(realTime = true)`): the plugin answers on its own worker
+  thread, which the test dispatcher's virtual time would overtake at once.
+- The archive's notice that `[providers.typesafe]` is ignored without the plugin is not ported: the Kotlin default
+  config always carries that table.
+- The catalog's warnings about a plugin row that would change a built-in one are not shown in the session. The
+  built-in rows (`data/models`) and `data/config/default.toml` were vendored from an archive checkout other than
+  `1e4aa23` and still carry `jev-latest` and the `typesafe` table, which the archive dropped when Jev became a plugin
+  (T33.40.15), so every Jev session would warn. `models_data.py --archive` over `1e4aa23` drops the rows, and also
+  moves two DeepSeek prices; that is left for Ivan to decide.
+
+### Left for later slices
+
+- `cox doctor` has no rows for a section a plugin serves, the catalog's plugin prices, or a plugin's models.
+- `approve_hint`, `compact`, `rank` and `salience` are still not asked.
+- The `route` point's `cheap` offer still reads the built-in prices, so a model only a plugin prices is never offered
+  as `cheap`.
+- The install pointer names `plugins/jev`, the archive's source folder; this repository has only the built fixture.
+- The built-in `typesafe` section and its `default.toml` table stay, so the user's overrides keep working.
+
 ## External agents from plugins (K7e)
 
 The first K7e pull request ports P35 at `1e4aa23`: `external_agent.rs` of `cox-plugin` (the command, the package
