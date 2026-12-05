@@ -1,9 +1,14 @@
 package cox.session
 
-import cox.models.PriceTable
+import cox.models.Catalog
+import cox.models.PluginModel
+import cox.models.PluginModels
+import cox.models.PluginPrice
+import cox.pluginapi.ModelDecl
 import cox.pluginhost.LivePlugins
 import cox.pluginhost.PluginSections
 import cox.pluginhost.SectionTable
+import cox.pluginhost.modelRows
 import cox.pluginhost.providerRows
 import cox.pluginhost.providers
 import cox.protocol.Config
@@ -19,7 +24,10 @@ import kotlin.time.Duration.Companion.seconds
 /** [config] with the plugins' provider sections added, the sections plugins serve, and why any row was skipped. */
 internal class PluginProviders(
     val config: Config,
-    /** Each section a plugin serves (`api = "plugin"`), retried and priced as every other client is. */
+    /**
+     * Each section a plugin serves (`api = "plugin"`), retried and priced as every other client is, with the plugins'
+     * own `[[models]]` rows in the price table.
+     */
     val served: Map<String, Provider>,
     val warnings: List<String>,
 )
@@ -43,15 +51,39 @@ internal fun pluginProviders(
             table = { name -> sections[name]?.let(::table) },
             estimate = { estimate(it).tokens },
         )
+    val providers = config.providers.copy(sections = sections + declared, abi = config.providers.abi + served.keys)
+    val merged = config.copy(providers = providers)
+    // A served section's models are usually the plugin's own, which no built-in row prices: without its rows every
+    // call would cost nothing and slip past the budget.
+    val catalog = Catalog.load(merged, plugins = live.modelRows().map { (id, models) -> pluginModels(id, models) })
+    val prices = catalog.priceTable()
     // A plugin's provider has no backoff of its own; it takes its section's retry count.
     val wrapped =
         served.mapValues { (name, provider) ->
             val retries = sections[name]?.maxRetries ?: ProviderSection.DEFAULT_MAX_RETRIES
-            Priced(Retried(provider, RetryPolicy(retries)), PriceTable.builtin)
+            Priced(Retried(provider, RetryPolicy(retries)), prices)
         }
-    val providers = config.providers.copy(sections = sections + declared, abi = config.providers.abi + served.keys)
-    return PluginProviders(config.copy(providers = providers), wrapped, skipped + unserved)
+    return PluginProviders(merged, wrapped, skipped + unserved + catalog.warnings)
 }
+
+private fun pluginModels(
+    plugin: String,
+    models: List<ModelDecl>,
+): PluginModels =
+    PluginModels(
+        plugin,
+        models.map { model ->
+            PluginModel(
+                id = model.id,
+                contextWindow = model.contextWindow?.let(::tokens),
+                maxOutput = model.maxOutput?.let(::tokens),
+                price = model.price?.let { PluginPrice(it.input, it.output, it.cacheRead, it.cacheWrite) },
+            )
+        },
+    )
+
+// A manifest's count is unsigned; one past the catalog's range is as good as unbounded.
+private fun tokens(count: UInt): Int = count.coerceAtMost(Int.MAX_VALUE.toUInt()).toInt()
 
 private fun table(section: ProviderSection): SectionTable =
     SectionTable(section.baseUrl, section.apiKeyEnv, section.timeoutS.seconds, section.model)

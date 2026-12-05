@@ -2,6 +2,7 @@ package cox.pluginhost
 
 import cox.pluginapi.Effects
 import cox.pluginapi.EventBatch
+import cox.pluginapi.ModelDecl
 import cox.pluginapi.ProviderDecl
 import cox.protocol.Advisor
 import cox.protocol.Level
@@ -23,6 +24,10 @@ public fun LivePlugins.advisors(caller: ModelCaller?): Map<String, Advisor> =
 /** Each started plugin's `[[provider]]` rows, by plugin id. */
 public fun LivePlugins.providerRows(): List<Pair<String, List<ProviderDecl>>> =
     started.filter { it.manifest.provider.isNotEmpty() }.map { it.id to it.manifest.provider }
+
+/** Each started plugin's `[[models]]` rows, by plugin id: the catalog's plugin layer. */
+public fun LivePlugins.modelRows(): List<Pair<String, List<ModelDecl>>> =
+    started.filter { it.manifest.models.isNotEmpty() }.map { it.id to it.manifest.models }
 
 /**
  * The provider sections the started plugins serve (`api = "plugin"`), by name, and a warning for each row that
