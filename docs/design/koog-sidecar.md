@@ -1,3 +1,10 @@
+---
+title: "The provider sidecar on Koog"
+tags:
+  - cox
+  - spec
+---
+
 # The provider sidecar on Koog
 
 How cox reaches a model through [JetBrains Koog](https://github.com/JetBrains/koog) while cox itself stays a native

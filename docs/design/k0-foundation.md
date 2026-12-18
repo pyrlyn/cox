@@ -1,7 +1,14 @@
+---
+title: "K0 Foundation"
+tags:
+  - cox
+  - spec
+---
+
 # K0 Foundation
 
 The design of the build, the toolchain, CI and the quality gates. Module boundaries are in
-[modules.md](modules.md); libraries waiting for approval are in [dependencies.md](dependencies.md).
+[[modules|modules.md]]; libraries waiting for approval are in [[dependencies|dependencies.md]].
 
 ## Build
 
