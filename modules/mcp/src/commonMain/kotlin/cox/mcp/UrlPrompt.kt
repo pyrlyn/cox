@@ -65,6 +65,7 @@ internal class WebUrl private constructor(
         // Characters a browser percent-encodes in a path or query; kept out of the shown text the same way.
         private const val ENCODED = "\"<>`{}"
         private val HOST_CHARS = ('a'..'z') + ('0'..'9') + listOf('.', '-', '_')
+        private val IPV6_CHARS = ('a'..'f') + ('0'..'9') + listOf(':', '.')
 
         fun parse(url: String): WebUrl {
             if (url.any { it.code <= ' '.code || it.code == ASCII_END - 1 || it == '\\' }) refuse(HIDES)
@@ -93,14 +94,44 @@ internal class WebUrl private constructor(
         ): Pair<String, String> {
             if ('@' in text) refuse(HIDES)
             val bracketed = text.startsWith('[')
-            val hostText = if (bracketed) text.substringBefore(']') + "]" else text.substringBefore(':')
-            val portText = text.removePrefix(hostText).removePrefix(":")
-            val host = if (bracketed) hostText.lowercase() else ascii(hostText)
-            if (host.isEmpty() || host == "[]") refuse("the URL names no host")
-            val port = if (portText.isEmpty()) null else portText.toIntOrNull()?.takeIf { it in 0..MAX_PORT }
-            if (portText.isNotEmpty() && port == null) refuse("not a URL")
+            val (hostText, suffix) = splitAuthority(text, bracketed)
+            val host = if (bracketed) ipv6(hostText) else ascii(hostText)
+            if (host.isEmpty()) refuse("the URL names no host")
+            val port = parsePort(suffix)
             val default = if (scheme == HTTPS) HTTPS_PORT else HTTP_PORT
             return host to if (port == null || port == default) "" else ":$port"
+        }
+
+        private fun splitAuthority(
+            text: String,
+            bracketed: Boolean,
+        ): Pair<String, String> {
+            if (!bracketed) {
+                val hostText = text.substringBefore(':')
+                return hostText to text.substring(hostText.length)
+            }
+            val close = text.indexOf(']')
+            if (close < 0) refuse("not a URL")
+            return text.substring(0, close + 1) to text.substring(close + 1)
+        }
+
+        private fun ipv6(hostText: String): String {
+            val lowered = hostText.lowercase()
+            val body = lowered.drop(1).dropLast(1)
+            if (body.isEmpty()) refuse("the URL names no host")
+            if (body.any { it !in IPV6_CHARS }) refuse(HIDES)
+            return lowered
+        }
+
+        private fun parsePort(suffix: String): Int? {
+            if (suffix.isNotEmpty() && !suffix.startsWith(':')) refuse("not a URL")
+            val portText = suffix.removePrefix(":")
+            return if (portText.isEmpty()) {
+                null
+            } else {
+                portText.takeIf { it.all { c -> c in '0'..'9' } }?.toIntOrNull()?.takeIf { it in 0..MAX_PORT }
+                    ?: refuse("not a URL")
+            }
         }
 
         /** The host in ASCII: lower case, each non-ASCII label as punycode. */

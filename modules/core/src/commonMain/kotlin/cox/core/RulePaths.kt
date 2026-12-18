@@ -53,6 +53,19 @@ internal object RulePaths {
         return path?.takeIf { it.startsWith(SEPARATOR) }?.let(::normalize)
     }
 
+    /**
+     * Every absolute path [token] may name: the token itself, plus the right-hand side of a `flag=path` or `key=path`
+     * operand (`--file=~/.ssh/id_rsa`, `if=/etc/shadow`).
+     */
+    fun tokenPaths(
+        token: String,
+        home: String?,
+        cwd: String,
+    ): List<String> {
+        val rhs = token.substringAfter('=', "").takeIf { '=' in token && it.isNotEmpty() }
+        return listOfNotNull(tokenPath(token, home, cwd), rhs?.let { tokenPath(it, home, cwd) }).distinct()
+    }
+
     /** [rest] under [base]; an absolute [rest] replaces [base], as a path join does. */
     fun join(
         base: String,

@@ -88,15 +88,17 @@ internal class WebTarget private constructor(
                     }
                 }
             if (!plain) bad("the host is not plain ASCII")
-            val portText = text.substring(written.length).removePrefix(":")
+            val suffix = text.substring(written.length)
+            if (suffix.isNotEmpty() && !suffix.startsWith(':')) bad("invalid port number")
+            val portText = suffix.removePrefix(":")
             val port =
                 portText.takeIf { it.isNotEmpty() }?.let { digits ->
-                    digits.toIntOrNull()?.takeIf {
+                    digits.takeIf { it.all { c -> c in '0'..'9' } }?.toIntOrNull()?.takeIf {
                         it in
                             0..MAX_PORT
                     }
                 }
-            if (portText.isNotEmpty() && (port == null || portText.any { !it.isDigit() })) bad("invalid port number")
+            if (portText.isNotEmpty() && port == null) bad("invalid port number")
             return host to port
         }
 

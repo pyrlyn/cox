@@ -27,7 +27,7 @@ public object Budget {
         alreadyWarned: Boolean,
     ): Decision =
         when {
-            cap <= 0.0 || spent >= cap -> Decision.STOP
+            cap.isNaN() || spent.isNaN() || cap <= 0.0 || spent >= cap -> Decision.STOP
             !alreadyWarned && spent >= warnAt * cap -> Decision.WARN
             else -> Decision.PROCEED
         }

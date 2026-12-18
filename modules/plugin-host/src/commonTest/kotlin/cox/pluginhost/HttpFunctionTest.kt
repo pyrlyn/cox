@@ -6,6 +6,7 @@ import cox.provider.testkit.FakeTransport
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** The archive's `cox_http` tests, over a scripted transport instead of a mock server. */
@@ -145,5 +146,11 @@ class HttpFunctionTest {
         const val URL = "http://127.0.0.1:8080"
         const val NET = "net:127.0.0.1"
         const val CHUNK = 64 * 1024
+    }
+
+    @Test
+    fun bracketedIpv6AuthorityRequiresColonBeforePort() {
+        assertFailsWith<Refused> { WebTarget.parse("http://[::1]8080/x") }
+        assertFailsWith<Refused> { WebTarget.parse("http://[::1]foo/x") }
     }
 }

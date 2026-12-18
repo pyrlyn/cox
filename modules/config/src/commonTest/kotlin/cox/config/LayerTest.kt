@@ -132,4 +132,28 @@ class LayerTest {
         assertEquals(tree("""{"a":{"list":[2],"x":2,"y":3}}"""), merge(base, over))
         assertEquals(tree("""{"a":{"list":[1,2],"x":1,"y":3}}"""), adjoin(base, over))
     }
+
+    @Test
+    fun nonFiniteBudgetValuesAreRejectedBySchemaAndGuard() {
+        val nanProject =
+            JsonObject(
+                mapOf(
+                    "budget" to JsonObject(mapOf("session_usd" to JsonPrimitive(Double.NaN))),
+                ),
+            )
+        assertFailsWith<ConfigException> {
+            loadConfig(ConfigSources(project = nanProject))
+        }
+        val infProject =
+            JsonObject(
+                mapOf(
+                    "budget" to JsonObject(mapOf("monthly_usd" to JsonPrimitive(Double.POSITIVE_INFINITY))),
+                ),
+            )
+        assertFailsWith<ConfigException> {
+            loadConfig(ConfigSources(project = infProject))
+        }
+        val (_, violations) = applyProjectGuards(merge(defaultTree, nanProject), defaultTree) { false }
+        assertTrue(violations.any { it.key == "budget.session_usd" })
+    }
 }

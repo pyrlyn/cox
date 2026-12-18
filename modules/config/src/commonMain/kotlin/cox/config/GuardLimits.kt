@@ -26,7 +26,7 @@ private fun guardRaise(
 ) {
     val mine = (guarding.mine(key) as? JsonPrimitive)?.doubleOrNull ?: return
     val theirs = (guarding.theirs(key) as? JsonPrimitive)?.doubleOrNull ?: return
-    if (mine > theirs) guarding.revert(key, number(mine), number(theirs))
+    if (!mine.isFinite() || mine > theirs) guarding.revert(key, number(mine), number(theirs))
 }
 
 private fun guardTurnedOn(

@@ -114,7 +114,11 @@ internal class Schema private constructor(
         val low = (schema[MINIMUM] as? JsonPrimitive)?.doubleOrNull ?: UNSIGNED_MIN.takeIf { format in UNSIGNED }
         val high = (schema[MAXIMUM] as? JsonPrimitive)?.doubleOrNull ?: UINT32_MAX.takeIf { format == UINT32 }
         val inside = (low == null || number >= low) && (high == null || number <= high)
-        return if (inside) null else key to "${value.content} is out of range ${bound(low)}..=${bound(high)}"
+        return when {
+            !number.isFinite() -> key to "${value.content} must be a finite number"
+            inside -> null
+            else -> key to "${value.content} is out of range ${bound(low)}..=${bound(high)}"
+        }
     }
 
     private fun typeMatches(
