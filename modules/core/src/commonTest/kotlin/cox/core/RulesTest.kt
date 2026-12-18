@@ -1,5 +1,9 @@
 package cox.core
 
+import cox.protocol.CallId
+import cox.protocol.Risk
+import cox.protocol.ToolCall
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -132,5 +136,19 @@ class RulesTest {
         assertNull(path("&&"))
         assertNull(RulePaths.tokenPath("~/.ssh/id", null, RULE_CWD), "no home, nothing to compare")
         assertNull(RulePaths.tokenPath("x", RULE_HOME, "relative"), "a relative cwd cannot be compared")
+    }
+
+    @Test
+    fun readPathGuardCatchesFlagAndKeyValuePathOperands() {
+        val guard = ReadPathGuard(listOf(Rule.parse("Read(~/.ssh/**)", RULE_HOME, RULE_CWD)), RULE_HOME, RULE_CWD)
+        for (subject in listOf(
+            "dd if=~/.ssh/id_rsa",
+            "grep --file=~/.ssh/id_rsa needle",
+            "tar --file=/home/u/.ssh/id_rsa -tf -",
+        )) {
+            val call =
+                ToolCall(CallId("01ARZ3NDEKTSV4RRFFQ69G5FAV"), "Bash", JsonObject(emptyMap()), Risk.READ_ONLY, subject)
+            assertEquals("Read(~/.ssh/**)", guard.denied(call), subject)
+        }
     }
 }

@@ -261,4 +261,16 @@ class ElicitTest {
             opened += url
             true
         }
+
+    @Test
+    fun bracketedNonIpv6HostsAndMalformedPortsAreDeclined() {
+        for (url in listOf(
+            "https://[аpple.com]/login",
+            "https://[example.com]/",
+            "https://[::1]8080/",
+            "https://example.com:+80/",
+        )) {
+            assertFailsWith<DeclinedUrl>(url) { urlPrompt("m", url, windows = false) }
+        }
+    }
 }

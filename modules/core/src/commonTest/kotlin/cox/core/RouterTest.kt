@@ -346,4 +346,16 @@ class RouterTest {
             assertEquals(0, third.count<Event.ContextBreakdown>())
             assertEquals(2, provider.requests.size)
         }
+
+    @Test
+    fun budgetDecideStopsOnNanCapOrSpend() {
+        assertEquals(
+            Budget.Decision.STOP,
+            Budget.decide(spent = 1.0, cap = Double.NaN, warnAt = 0.8, alreadyWarned = false),
+        )
+        assertEquals(
+            Budget.Decision.STOP,
+            Budget.decide(spent = Double.NaN, cap = 5.0, warnAt = 0.8, alreadyWarned = false),
+        )
+    }
 }

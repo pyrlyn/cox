@@ -3,7 +3,10 @@ package cox.search
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTime
 
 private suspend fun MemoryFiles.walk(
     root: String = "/r",
@@ -233,4 +236,15 @@ class SearchWalkTest {
                     .file("/r/b.log", "")
             assertEquals(listOf(".gitignore", ".ignore", "inner/a.log"), files.walk())
         }
+
+    @Test
+    fun repeatedDoubleStarsDoNotBacktrackExponentially() {
+        val pattern = IgnorePattern.parse("a" + "/**".repeat(12) + "/z")
+        val path = List(24) { "a" }
+        val elapsed =
+            measureTime {
+                assertFalse(pattern!!.matches(path, directory = false))
+            }
+        assertTrue(elapsed < 500.milliseconds, "expected linear match, took $elapsed")
+    }
 }

@@ -32,19 +32,33 @@ internal class IgnorePattern private constructor(
     fun matches(
         components: List<String>,
         directory: Boolean,
-    ): Boolean = (directory || !directoryOnly) && matchFrom(components, 0, 0)
+    ): Boolean = (directory || !directoryOnly) && matchParts(components)
 
-    private fun matchFrom(
-        path: List<String>,
-        part: Int,
-        at: Int,
-    ): Boolean {
-        val glob = parts.getOrNull(part)
-        return when {
-            part == parts.size -> at == path.size
-            glob == null -> (at..path.size).any { matchFrom(path, part + 1, it) }
-            else -> at < path.size && glob.matches(path[at]) && matchFrom(path, part + 1, at + 1)
+    private fun matchParts(path: List<String>): Boolean {
+        var reachable = BooleanArray(path.size + 1)
+        reachable[0] = true
+        for (glob in parts) {
+            reachable = step(reachable, path, glob)
+            if (reachable.none { it }) return false
         }
+        return reachable[path.size]
+    }
+
+    private fun step(
+        reachable: BooleanArray,
+        path: List<String>,
+        glob: Glob?,
+    ): BooleanArray {
+        val next = BooleanArray(path.size + 1)
+        if (glob == null) {
+            val first = reachable.indexOfFirst { it }
+            if (first >= 0) next.fill(true, first, next.size)
+        } else {
+            for (i in path.indices) {
+                if (reachable[i] && glob.matches(path[i])) next[i + 1] = true
+            }
+        }
+        return next
     }
 
     companion object {
