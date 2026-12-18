@@ -1,3 +1,10 @@
+---
+title: "Modules"
+tags:
+  - cox
+  - module
+---
+
 # Modules
 
 cox is one Gradle build of Kotlin Multiplatform modules under `modules/`; a directory there with a
@@ -73,61 +80,61 @@ names are working names and may change in that milestone's design doc.
   `cox config` since K5; `cox run -p` with text, json, stream-json and `--json-schema` since K5b, held to the
   archive's trycmd cases; `cox mcp`, `--on`, `cox doctor`, `cox completions`, `cox acp` and `cox app-server --stdio`
   since K5; the `--plain` screen-reader surface on every target since K6l
-  ([k6-tui.md](k6-tui.md#plain-surface-and-pointer-k6l)).
+  ([[k6-tui#Plain surface and pointer (K6l)|k6-tui.md]]).
 - `:provider-sidecar` and `:provider-sidecar-jvm` (2026-12-04): the provider sidecar on Koog, its native client
   and the JVM program with its runnable jar; `cox run`, `cox acp` and the terminal UI route provider calls
-  through it when the JVM and the jar are found, the native wires otherwise. See [koog-sidecar.md](koog-sidecar.md).
+  through it when the JVM and the jar are found, the native wires otherwise. See [[koog-sidecar|koog-sidecar.md]].
 - `:protocol`, `:tokens`, `:core` and `:provider-testkit` (K1): the wire contract, the session loop and the scripted
-  provider. See [k1-core-loop.md](k1-core-loop.md).
+  provider. See [[k1-core-loop|k1-core-loop.md]].
 - `:provider`, `:provider-anthropic`, `:provider-openai` and `:models` (K2): the shared provider layer, the three
-  wires and the model catalog. See [k2-providers.md](k2-providers.md). `:provider-gemini` is not created: the
+  wires and the model catalog. See [[k2-providers|k2-providers.md]]. `:provider-gemini` is not created: the
   archive served Gemini through the Chat wire of `:provider-openai`, and K2 ports that; a native wire is an open
   question.
 - `:glob`, `:sanitize`, `:patch`, `:search`, `:syntax`, `:sandbox`, `:sandbox-testkit` and `:tools` (K3): the glob
   matcher, terminal-safe text, the V4A engine, the search engine, tree-sitter outlines and the bash parse tree, path
   confinement with the sandbox and the command runner, and the core tools. The permission engine is in `:core`.
-  See [k3-tools.md](k3-tools.md). Since K6r `:patch` also holds the line diff and its unified hunks, and `:syntax` the
+  See [[k3-tools|k3-tools.md]]. Since K6r `:patch` also holds the line diff and its unified hunks, and `:syntax` the
   highlight queries of every grammar (and the Dockerfile grammar) behind `TreeSitterHighlights`. Since K6p `:glob`
   holds `Utf8Order`, the one UTF-8 string order the sandbox's listings, the search and the pickers sort by, and
   `:search` the picker's rank and the `@` picker's workspace walk.
 - `:store` and `:store-testkit` (K4): the SQLite store (sessions and rollouts, the usage ledger, the tool-output
   archive, full-text search, checkpoint rows, memory entries, session locks, the change feed) and the scratch store
-  the tests run against. See [k4-storage.md](k4-storage.md).
+  the tests run against. See [[k4-storage|k4-storage.md]].
 - `:config` (K5): the layered config checked against the archive's schema, the project guard list, provenance
-  and the comment-keeping edits. See [k5-surfaces.md](k5-surfaces.md).
+  and the comment-keeping edits. See [[k5-surfaces|k5-surfaces.md]].
 - `:session` (K5b): the session assembly every surface opens through: provider, built-in tools over the host's
   files, shell and sandbox, the D7 approval downgrade, store, lock, checkpoints and memory; since K5w the MCP
   servers in effect, run targets from the config, the tools `cox mcp` serves and the shared doctor rows. See
-  [k5-surfaces.md](k5-surfaces.md#session-and-cox-run--p-k5b). Since K6s every session it opens keeps a presence
+  [[k5-surfaces#:session and cox run -p (K5b)|k5-surfaces.md]]. Since K6s every session it opens keeps a presence
   record under the cox home, and lists the other sessions of its project
-  ([k6-tui.md](k6-tui.md#presence-k6s)). Since K7c it reads the instruction files, skills, slash commands and agent
+  ([[k6-tui#Presence (K6s)|k6-tui.md]]). Since K7c it reads the instruction files, skills, slash commands and agent
   definitions through `:ext` when it opens, and adds the `skill` tool
-  ([k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c)). Since K7e it checks and wraps each granted
+  ([[k7-extensions#Claude Code compatibility (K7c)|k7-extensions.md]]). Since K7e it checks and wraps each granted
   plugin's external agents and installs their drivers on the session for K8's dispatch
-  ([k7-extensions.md](k7-extensions.md#external-agents-from-plugins-k7e)), and the cloud agent drivers of its
+  ([[k7-extensions#External agents from plugins (K7e)|k7-extensions.md]]), and the cloud agent drivers of its
   `[[cloud_agents]]` entries beside them.
 - `:cloud-agents` (K7e): the Cursor Cloud Agents wire and client over `:provider`'s transport, with the run stream's
   resume; the `cloud_runs` table in `:store`. See
-  [k7-extensions.md](k7-extensions.md#cursor-cloud-agents-k7e-second-part).
+  [[k7-extensions#Cursor Cloud Agents (K7e, second part)|k7-extensions.md]].
 - `:ext` (K7c): instruction files and their `@` includes, front matter, skills and the `skill` tool, slash
   commands from files, agent definitions with the shipped presets, path rules and output styles; the hook runner and
   Claude Code's `settings.json` import, which `:cli` adds to every config load. See
-  [k7-extensions.md](k7-extensions.md#claude-code-compatibility-k7c).
+  [[k7-extensions#Claude Code compatibility (K7c)|k7-extensions.md]].
 - `:mcp` (K5): the MCP client over stdio and Streamable HTTP, discovery, tool trust, OAuth, elicitation, and the
   server that offers cox's tools over stdio, and the platform keyring. Sessions and `cox mcp` use it since K5w. See
-  [k5-mcp.md](k5-mcp.md).
+  [[k5-mcp|k5-mcp.md]].
 - `:jsonrpc` and `:acp` (K5): the JSON-RPC peer and stdio framing, the ACP server with client-backed tools and the
-  fold of an external agent's updates; `cox acp` in `:cli`. See [k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp).
+  fold of an external agent's updates; `cox acp` in `:cli`. See [[k5-surfaces#:acp and cox acp|k5-surfaces.md]].
   Since K7e `:acp` is also the per-turn ACP client of a plugin's `acp` external agents.
 - `:app` (K5): the app-server wire, the serving loop with its session bookkeeping, and the workspace; `cox
   app-server --stdio` in `:cli`. The timeline fold and the controller come with the desktop clients (K10): the
-  terminal UI folds the session's events itself, as the archive's did ([k6-tui.md](k6-tui.md)). See
-  [k5-surfaces.md](k5-surfaces.md#the-app-server-app-cox-app-server---stdio-and-serve).
+  terminal UI folds the session's events itself, as the archive's did ([[k6-tui|k6-tui.md]]). See
+  [[k5-surfaces#The app server: :app, cox app-server --stdio and :serve|k5-surfaces.md]].
 - `:serve` (K5): the `cox serve` supervisor, its restart policy and its owner-only socket; no command runs it yet.
 - `:render` (K6r): the UI-neutral rendering model: themes and theme files, colour depth, glyphs, the styled
   document, markdown, highlighting colours, the diff model and its lines, word wrap and link marks. `:tui` draws it
   on tessera since K6c; since K6o it also saves the theme editor's file and names the theme files it skipped. See
-  [k6-tui.md](k6-tui.md#render-k6r).
+  [[k6-tui#:render (K6r)|k6-tui.md]].
 - `:tui` (K6t, K6c, K6v, K6m, K6o, K6p, K6s, K6e, K6l): terminal capabilities and escapes, the keymap and its files,
   slash commands, the composer and vim keys, the state with its fold of the session's events, the cells, the status line
   and `[tui]` settings (common code); the loop on tessera's inline screen, the view on tessera's widgets and the
@@ -138,8 +145,8 @@ names are working names and may change in that milestone's design doc.
   `/agents` from the presence records since K6s, the pointer shape under the mouse and a click that folds a card since
   K6l. K6e adds OSC 8 links, the OSC 11 background query, the `tui.status_line` command (run by `:cli`), the `cox
   doctor` rows for the terminal and keybindings, and `/fork` and `/handoff` into child sessions through `:session`'s
-  `SessionSpec.origin`. See [k6-tui.md](k6-tui.md#state-cells-and-frame-k6c), [k6-tui.md](k6-tui.md#pickers-k6p) and
-  [k6-tui.md](k6-tui.md#terminal-extras-k6e).
+  `SessionSpec.origin`. See [[k6-tui#State, cells and frame (K6c)|k6-tui.md]], [[k6-tui#Pickers (K6p)|k6-tui.md]] and
+  [[k6-tui#Terminal extras (K6e)|k6-tui.md]].
 - `:plugin-host` (K7b, K7k): the plugin host on kwa. `PluginLoader` loads a `:plugin-api` manifest and its module;
   `PluginHost` is one worker per plugin with a control and an event lane. Underneath are extism's kernel ABI
   (`extism:host/env`), its call sequence, deadlines as kwa gas, the memory cap as kwa's store cap, WASI preview 1
@@ -154,10 +161,10 @@ names are working names and may change in that milestone's design doc.
   granted plugins on macOS and Linux (`PluginParts` in `HomeParts`). K7u adds installing from a git repository or an
   https archive (`InstallSource`, `fetchSource`, `Staging`), through two seams, `CommandRunner` for `git` and `tar`
   and `ArchiveDownloader` for the bytes. See
-  [k7-extensions.md](k7-extensions.md#the-host-on-kwa-k7k),
-  [k7-extensions.md](k7-extensions.md#the-plugin-lifecycle-k7g),
-  [k7-extensions.md](k7-extensions.md#the-adapters-k7d) and
-  [k7-extensions.md](k7-extensions.md#plugin-distribution-k7u).
+  [[k7-extensions#The host on kwa (K7k)|k7-extensions.md]],
+  [[k7-extensions#The plugin lifecycle (K7g)|k7-extensions.md]],
+  [[k7-extensions#The adapters (K7d)|k7-extensions.md]] and
+  [[k7-extensions#Plugin distribution (K7u)|k7-extensions.md]].
 
 Every other row is filled by its milestone.
 

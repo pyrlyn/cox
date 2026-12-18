@@ -1,3 +1,10 @@
+---
+title: "K7 Extensions and plugins"
+tags:
+  - cox
+  - spec
+---
+
 # K7 Extensions and plugins
 
 K7 rebuilds two parts of the archive. The first is its extension points: instruction files, skills, slash commands,
@@ -23,7 +30,7 @@ it differs from the archive. It grows with each pull request of the milestone.
 | K7u | Distribution: install from git or a URL under the same digest and grant checks (P53) | [#168](https://github.com/pyrlyn/cox/pull/168) |
 | K7j | Jev, the first real plugin again (P21) | [#172](https://github.com/pyrlyn/cox/pull/172) |
 | K7f | The Kerf IDE contract: manifest tables and permission classes (P70, archive T380) | [#163](https://github.com/pyrlyn/cox/pull/163) |
-| K7x | All of the above in one tree and the exit check ([below](#exit-check-k7x)) | this pull request |
+| K7x | All of the above in one tree and the exit check ([[#Exit check (K7x)\|below]]) | this pull request |
 
 K7c needs no WASM and runs in parallel with K7b. K7i is pure Kotlin and can start alongside K7b too. The host
 slices (K7k, K7h, K7g, K7d) follow K7b's numbers.
