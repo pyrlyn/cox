@@ -19,6 +19,6 @@ internal class ReadPathGuard(
         (listOf(call.subject) + call.segments?.commands.orEmpty())
             .asSequence()
             .flatMap(RuleText::words)
-            .mapNotNull { RulePaths.tokenPath(it, home, cwd) }
+            .flatMap { RulePaths.tokenPaths(it, home, cwd) }
             .firstNotNullOfOrNull { path -> rules.firstOrNull { it.coversFile(path) }?.raw }
 }
