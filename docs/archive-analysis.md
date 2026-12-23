@@ -1,3 +1,10 @@
+---
+title: "Analysis of the archived Rust implementation"
+tags:
+  - cox
+  - research
+---
+
 # Analysis of the archived Rust implementation
 
 Source: [pyrlyn-archive/cox](https://github.com/pyrlyn-archive/cox) at `1e4aa23` ("ci: SKIP_CI_TESTS skips only

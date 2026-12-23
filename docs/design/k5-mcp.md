@@ -1,8 +1,15 @@
+---
+title: "K5 MCP: client, server, trust, OAuth, elicitation"
+tags:
+  - cox
+  - spec
+---
+
 # K5 MCP: client, server, trust, OAuth, elicitation
 
 Status: **done and wired**. `:mcp` connects to MCP servers, offers their tools as `cox.protocol.Tool`s, and
 serves cox's own tools over stdio. Sessions connect it and `cox mcp` runs it: see
-[k5-surfaces.md](k5-surfaces.md#mcp-run-targets-doctor-and-completions-k5w).
+[[k5-surfaces#MCP, run targets, doctor and completions (K5w)|k5-surfaces.md]].
 Issues: #8 (the MCP server), #54 (elicitation), #63 (MCP Apps, option (a)), #98 (tool serving tests).
 
 ## What the archive had
@@ -31,7 +38,7 @@ Streamable HTTP client), with 45 tests (`tests/client.rs` 14, `tests/server.rs` 
 MCP over stdio is one JSON object per line, and the client needs a dozen messages: `initialize`, the `initialized`
 notification, `tools/list`, `tools/call`, `ping`, `elicitation/create` and `notifications/cancelled`. The
 `:jsonrpc` module does that in under 400 lines, and ACP runs on the same module (see
-[k5-surfaces.md](k5-surfaces.md#acp-and-cox-acp)); `:mcp` adds only `mcpPeer`, which names MCP's cancellation
+[[k5-surfaces#:acp and cox acp|k5-surfaces.md]]); `:mcp` adds only `mcpPeer`, which names MCP's cancellation
 method. The alternatives were checked on 2026-12-04:
 
 - **The official Kotlin SDK** (`io.modelcontextprotocol:kotlin-sdk` 0.16.0 on Maven Central) has every target cox
@@ -90,7 +97,7 @@ tool without it: the model gets the text and `structuredContent`, nothing else (
 
 | Area | Archive | cox | Why |
 |---|---|---|---|
-| JSON-RPC and transports | `rmcp` | `:jsonrpc`, shared with ACP | See [The JSON-RPC layer is written here](#the-json-rpc-layer-is-written-here) |
+| JSON-RPC and transports | `rmcp` | `:jsonrpc`, shared with ACP | See [[#The JSON-RPC layer is written here\|The JSON-RPC layer is written here]] |
 | URL normalization for URL elicitation | `url` crate, full UTS 46 | own parser: lower case, IDNA labels to punycode, default port dropped, non-ASCII and ``"<>`{}`` percent-encoded | No multiplatform UTS 46 library. Stricter where it matters: user info, backslashes and inner whitespace are declined |
 | A refresh that fails | inside rmcp's `AuthClient`, during the request | before the handshake; a rejected refresh leaves no token, and the 401 that follows is the login path (or `LoginRequired` with "token expired") | Same notice; one path for "no usable token" |
 | Server-to-client GET stream, DELETE on close | opened, sent | not used | cox needs no unsolicited notifications; servers expire sessions on their own |
@@ -98,7 +105,7 @@ tool without it: the model gets the text and `structuredContent`, nothing else (
 | Opening a URL | `open` crate in the client | `Opener` injected through `Auth`; the default opens nothing | Tests never launch a browser; the surface decides |
 | Client version in `initialize` | the crate version | `Implementation` from the caller | `:mcp` does not know the binary's version |
 | JSON key order | `serde_json` `preserve_order` | kotlinx-serialization keeps wire order already | Elicitation asks fields in the order the server sent them |
-| Trust store | `cox-store` table | `TrustStore` interface, `MemoryTrust` | The store-backed one comes with session wiring (see [k4-storage.md](k4-storage.md)) |
+| Trust store | `cox-store` table | `TrustStore` interface, `MemoryTrust` | The store-backed one comes with session wiring (see [[k4-storage\|k4-storage.md]]) |
 | Windows stdio of `cox mcp serve` | Rust's raw handles | the C runtime's `read`/`write` on descriptors 0 and 1, in its default text mode | Not switched to binary yet: a written `\n` becomes `\r\n`, which a JSON reader takes as whitespace. Open until Windows parity (#126) |
 
 ## Parity

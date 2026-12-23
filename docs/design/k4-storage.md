@@ -1,7 +1,14 @@
+---
+title: "K4 Storage, archive, memory"
+tags:
+  - cox
+  - spec
+---
+
 # K4 Storage, archive, memory
 
 Status: **done**: the store, `cox stats`, checkpoints and rewind, and `:memory`. A binary runs none of it in a
-session until session assembly in K5 (see [Left for K5](#left-for-k5)).
+session until session assembly in K5 (see [[#Left for K5|Left for K5]]).
 Exit check ([plan.md](../plan.md), section 7): `cox stats` and the archive's store tests at parity. Issue: [#107](https://github.com/pyrlyn/cox/issues/107); archive phases P10 (memory, #12), P16 (concurrent
 sessions, #18), P26 (checkpoints and rewind, #28); vector memory #94 and #95.
 

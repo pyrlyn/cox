@@ -63,6 +63,8 @@ How the build, the toolchain and CI fit together is in [docs/design/k0-foundatio
 the session loop is in [docs/design/k1-core-loop.md](docs/design/k1-core-loop.md); the provider wires and the
 model catalog are in [docs/design/k2-providers.md](docs/design/k2-providers.md); permissions, path confinement and the tools are in [docs/design/k3-tools.md](docs/design/k3-tools.md); module boundaries are in [docs/design/modules.md](docs/design/modules.md). Agents start with [AGENTS.md](AGENTS.md).
 
+The documentation is an Obsidian vault; its map is [docs/Home.md](docs/Home.md).
+
 ## Plan
 
 The full plan is in [docs/plan.md](docs/plan.md):

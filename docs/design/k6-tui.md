@@ -1,3 +1,10 @@
+---
+title: "K6 Terminal UI"
+tags:
+  - cox
+  - spec
+---
+
 # K6 Terminal UI
 
 K6 rebuilds the archive's terminal UI (`crates/cox-tui`, `crates/cox-render`) on
@@ -66,7 +73,7 @@ tessera is not published to Maven Central yet, so it is an included build like t
 pins it by commit and `scripts/shared_builds.py` checks it out under `build/shared/tessera` (its root build,
 included as `.`). A module names it as `io.github.pyrlyn:tessera-widgets`.
 
-tessera has no `mingwX64` target ([dependencies.md](dependencies.md)), and no JVM target. So:
+tessera has no `mingwX64` target ([[dependencies|dependencies.md]]), and no JVM target. So:
 
 - `:tui` keeps the convention's targets, but only `posixMain` depends on tessera. Everything that does not draw
   (the state, the update function, the keymap, the commands) is common code with JVM tests; the view and the
@@ -82,7 +89,7 @@ tessera has no `mingwX64` target ([dependencies.md](dependencies.md)), and no JV
   tessera (POSIX).
 
 The archive's terminal UI did not use `cox-app`: it folded the session's events itself. The `:app` timeline fold
-and controller that [modules.md](modules.md) placed in K6 serve the desktop clients, so they move to K10.
+and controller that [[modules|modules.md]] placed in K6 serve the desktop clients, so they move to K10.
 
 ## Inline viewport
 
@@ -91,7 +98,7 @@ with `insert_before`, and only the live area at the bottom (the running cell, th
 redrawn. tessera draws a whole screen (alternate screen, absolute positions). [tasks.md](../tasks.md) forbids a
 custom TUI stack and makes tessera's gaps tessera's work, so the inline viewport is a tessera change: an inline mode
 that keeps a live region of a given height at the bottom and prints lines above it into the scrollback. cox pins the
-commit that has it ([dependencies.md](dependencies.md) section 5) until that change is merged in tessera.
+commit that has it ([[dependencies|dependencies.md]] section 5) until that change is merged in tessera.
 Decided by Ivan on 2026-12-04: the change is pushed as a branch of pyrlyn/tessera, and cox pins that branch's
 commit until Ivan merges it.
 
@@ -387,7 +394,7 @@ deferred and 22 not drawn yet.
 
 ### Left for later slices
 
-- ~~Nothing lists the sibling sessions yet~~: done in K6s ([Presence](#presence-k6s)); the runtime sends
+- ~~Nothing lists the sibling sessions yet~~: done in K6s ([[#Presence (K6s)|Presence]]); the runtime sends
   `Msg.Agents` and answers `Ask.Rollout`.
 - The theme picker's `Ctrl+E` that opens the editor on its row, and `/theme` choosing a theme: done by the picker
   slice and the exit check.
@@ -614,7 +621,7 @@ leave the plain-text frames as they were.
 | Total | 107 |
 
 Drawn and corrected by slice: K6c 28 and 22, K6v 4 and 4, K6m 2 and 5, K6o 5 and 3, K6p 4 and 3. K7d draws five of
-the K7 snapshots, the plugin widget renderer's ([k7-extensions.md](k7-extensions.md)); its third part draws ten more
+the K7 snapshots, the plugin widget renderer's ([[k7-extensions|k7-extensions.md]]); its third part draws ten more
 and corrects one (the plugin UI contributions and plugin management). `linked_span_with_osc8` is corrected too:
 tessera writes OSC 8 around the run when it flushes, not inside the first cell as the archive did, and Ivan decided
 on 2026-12-05 that this counts as corrected (`OSC8_AT_FLUSH`).

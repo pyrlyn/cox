@@ -1,14 +1,21 @@
+---
+title: "K3: tools, permissions, sandbox"
+tags:
+  - cox
+  - spec
+---
+
 # K3: tools, permissions, sandbox
 
 Status: **ported, without `web_fetch` and without Windows**. The permission engine with compound commands, path
 confinement with the symlink-swap guard, the sandbox on macOS and Linux applied to a real child, the patch engine,
 the search engine, the syntax trees and the tools `read`, `write`, `edit`, `apply_patch`, `bash`, `grep`, `glob`,
 `todo`, `ask_user`, `tool_search` and `expand` are in the build with the archive's tests. What is left is listed
-under [Not in K3](#not-in-k3).
+under [[#Not in K3|Not in K3]].
 
 The exit check of K3 is "archive security and confinement regressions ported and green". They are ported. They
 are green on macOS (`mise run check`); the Linux ones run only in CI, in two jobs that pin the sandbox backend
-(see [How to check](#how-to-check)).
+(see [[#How to check|How to check]]).
 
 Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106). Open parts have their own issues:
 [#120](https://github.com/pyrlyn/cox/issues/120) (the HTTP engine `web_fetch` waits for),
@@ -181,7 +188,7 @@ a wrong match there is a permission bug. `:search` builds the gitignore rules on
 - `icons` has no JVM target, and every module here has a JVM test target. `truncate` takes the width function as
   a parameter instead; the TUI (K6) passes the real one.
 
-How `pyrlyn/packages` is consumed ([dependencies.md](dependencies.md), section 5) is therefore still not decided
+How `pyrlyn/packages` is consumed ([[dependencies|dependencies.md]], section 5) is therefore still not decided
 by K3.
 
 ### A question is an event, its answer a submission
@@ -251,7 +258,7 @@ Landlock skips a writable path that does not exist; `bwrap` is looked up on `PAT
 ## Libraries
 
 Approved in [#125](https://github.com/pyrlyn/cox/issues/125) and in the build; versions and sources are in
-[toolchain.md](../../toolchain.md) and [dependencies.md](dependencies.md):
+[toolchain.md](../../toolchain.md) and [[dependencies|dependencies.md]]:
 
 | Need | Library |
 |---|---|

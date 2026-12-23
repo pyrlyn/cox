@@ -1,3 +1,10 @@
+---
+title: "K1: protocol and core loop"
+tags:
+  - cox
+  - spec
+---
+
 # K1: protocol and core loop
 
 The second milestone of the [plan](../plan.md#7-milestones): a session that runs turns, calls tools, asks
@@ -77,7 +84,7 @@ results are reported in the model's order whatever order they finished in.
 
 The first row fixes gap 1 (test first: `interruptDuringTheStreamEndsTheTurnInterrupted`). Gap 2 was kept as the
 archive had it in K1 and fixed in K2: the fold answers every `tool_use`
-([k2-providers.md](k2-providers.md#a-tool_use-is-always-answered)). `Session.end()` cancels everything the
+([[k2-providers#A tool_use is always answered|k2-providers.md]]). `Session.end()` cancels everything the
 session started, as `Session::end` did.
 
 **Rollout.** One JSON object per line, `{"seq", "ts", "event"}`, the archive's format. `Rollout.decode` drops one
@@ -102,7 +109,7 @@ the `embedFixtures` task turns the fixture directory into a Kotlin object for th
 
 **Snapshots.** `kotlin-snapshot` is approved but not wired in yet: it is only consumable as an included build,
 which pulls in Kotlin 2.4.21, a JDK 21 toolchain and two more Gradle plugins, and needs a second repository
-checked out in CI (the open question of [dependencies.md](dependencies.md), section 5). K1 compares the archive's
+checked out in CI (the open question of [[dependencies|dependencies.md]], section 5). K1 compares the archive's
 `.events.snap` files as JSON trees after the same redaction the archive's tests applied (ids, timings, token
 counts), which is what those snapshots assert. `kotlin-snapshot` comes in with the first text snapshots (K5
 output fixtures, K6 screens).

@@ -1,3 +1,10 @@
+---
+title: "Dependency approval list"
+tags:
+  - cox
+  - reference
+---
+
 # Dependency approval list
 
 **Status: section 2 was approved by Ivan on 2026-12-03, and its K3 rows on 2026-12-04; section 3 is not approved
@@ -26,7 +33,7 @@ The skeleton cannot exist without these. They are listed so the approval covers 
 
 Approved on 2026-12-03. Rows 1 to 3 are in the build (row 1 since K0, rows 2 and 3 since K1). Row 4 is not wired
 in yet: it can only be consumed as an included build (section 5), and K1 compares the archive's event snapshots
-as JSON trees instead; see [k1-core-loop.md](k1-core-loop.md).
+as JSON trees instead; see [[k1-core-loop|k1-core-loop.md]].
 
 | # | Library | Version | Used by | Why this one |
 |---|---|---|---|---|
@@ -37,7 +44,7 @@ as JSON trees instead; see [k1-core-loop.md](k1-core-loop.md).
 
 Approved on 2026-12-04 for K3 ([#125](https://github.com/pyrlyn/cox/issues/125)). Rows 5 to 7 are in the build.
 Row 8 is approved and **not wired in**: K3 turned out not to need it, for the reasons in
-[k3-tools.md](k3-tools.md#kotlin-kit-is-approved-and-not-wired-in).
+[[k3-tools#kotlin-kit is approved and not wired in|k3-tools.md]].
 
 | # | Library | Version | Used by | Why this one |
 |---|---|---|---|---|
@@ -49,7 +56,7 @@ Row 8 is approved and **not wired in**: K3 turned out not to need it, for the re
 ### Koog and the provider sidecar
 
 Ivan decided on 2026-12-04 that provider work moves to JetBrains Koog, approved, not forked. Koog has no native
-target, so it runs in the JVM sidecar of [koog-sidecar.md](koog-sidecar.md) and nowhere else; nothing below reaches
+target, so it runs in the JVM sidecar of [[koog-sidecar|koog-sidecar.md]] and nowhere else; nothing below reaches
 the `cox` executable.
 
 | Library | Version | Used by | Why this one |
@@ -76,7 +83,7 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | K5 | MCP | rtok-kotlin's MCP code, or the official MCP Kotlin SDK | The plan prefers sharing rtok-kotlin's code; the SDK would bring Ktor server pieces. Decided in the K5 design doc |
 | K6 | Terminal UI | tessera | Required. It has no `mingwX64` target yet, so `:tui` builds for macOS and Linux until tessera gains one |
 | K6 | Markdown parsing for `:render` | `org.jetbrains:markdown` 0.7.18 | **Added in K6r** (approved for the slice): `:render` walks its GFM tree into the event stream the archive's renderer read from pulldown-cmark, so the rendering rules port as they were. Every target and `jvm`. Its HTML entity converter is not used: entities resolve against its entity table into characters |
-| K7 | WebAssembly plugins | kwa | Required. It executes WebAssembly 2.0 without SIMD and has WASI preview 1; the readiness check and the gaps it filed are in [k7-extensions.md](k7-extensions.md#kwa-readiness-k7a). Pinned as an included build: kwa has no tag or Maven artifact. **Added in K7b** at `main` `0e1977c` as `pyrlyn.kwa:runtime`, used only by `:plugin-host` on macOS and Linux; the start and call times against the budgets are in [k7-extensions.md](k7-extensions.md#readiness-benchmark-k7b) |
+| K7 | WebAssembly plugins | kwa | Required. It executes WebAssembly 2.0 without SIMD and has WASI preview 1; the readiness check and the gaps it filed are in [[k7-extensions#kwa readiness (K7a)\|k7-extensions.md]]. Pinned as an included build: kwa has no tag or Maven artifact. **Added in K7b** at `main` `0e1977c` as `pyrlyn.kwa:runtime`, used only by `:plugin-host` on macOS and Linux; the start and call times against the budgets are in [[k7-extensions#Readiness benchmark (K7b)\|k7-extensions.md]] |
 | K8 | Token counts | Estimates only, or vendored tokenizer data | The archive used `tiktoken-rs`; there is no maintained Kotlin/Native port. Decided with the K8 bench |
 | K10 | Voice input | whisper.cpp | C++ through cinterop, off by default as in the archive |
 | K11 | Telemetry | none | OTLP/HTTP is written by hand over the HTTP client; no SDK |

@@ -1,7 +1,14 @@
+---
+title: "K2: providers"
+tags:
+  - cox
+  - spec
+---
+
 # K2: providers
 
 Since 2026-12-04 the calls of these wires are made by Koog in the provider sidecar when it is installed; the
-wires below stay as the fallback and as the rules both engines share. See [koog-sidecar.md](koog-sidecar.md).
+wires below stay as the fallback and as the rules both engines share. See [[koog-sidecar|koog-sidecar.md]].
 
 The third milestone of the [plan](../plan.md#7-milestones): the wires cox speaks to a model over, the layer they
 share, and what cox knows about models. Exit check: **the archive's cassettes replay byte for byte on all
@@ -49,7 +56,7 @@ first event, because a caller that already holds half an answer cannot take it b
 **One seam to the network.** A wire sees `HttpTransport.exchange(call) { reply -> ... }` and nothing else. The
 connection lives as long as the block, so cancelling the collector drops the call. Tests script the seam with
 `FakeTransport`; the engine behind it can change without a wire noticing. **The engine itself is not in K2**: it
-needs a library ([dependencies.md](dependencies.md), section 3), and that needs approval. Until then no wire can
+needs a library ([[dependencies|dependencies.md]], section 3), and that needs approval. Until then no wire can
 make a real call, and nothing reads the environment or a keyring: `Credentials` takes both lookups as functions.
 
 **The SSE parser is ours.** No approved library has one, and the format is small. It follows the standard: `\n`,
