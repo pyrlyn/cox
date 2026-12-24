@@ -58,9 +58,10 @@ The workflows are CUE (`ci/ci.cue`). `mise run ci:gen` writes `.github/workflows
 `workflows.<name>`; `mise run ci:check` fails when a file differs from what CUE produces or was not generated,
 then lints the result with actionlint. CI runs `ci:check` first, so a hand edit of the YAML cannot merge.
 
-One job on Linux x64: install the pinned tools with mise, `ci:check`, the script tests, `./gradlew check`.
+On Linux x64, a lint job (`ci:check`, the data checks, ktlint, detekt) runs first, then the script tests and
+`./gradlew check`; [[Build#CI]] lists the jobs and says what starts them.
 Third-party actions are pinned by commit. macOS is checked on a developer Mac with `mise run check`, which runs
-the same three steps; a macOS and a Windows job are decisions for K11.
+the same steps; a macOS and a Windows job are decisions for K11.
 
 ## Scripts
 

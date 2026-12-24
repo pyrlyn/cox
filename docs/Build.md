@@ -96,11 +96,14 @@ There is no baseline for ktlint or detekt. Tests touch no network and need no AP
 
 ## CI
 
-One workflow, `ci`, runs on pull requests and on pushes to `main`, on `ubuntu-24.04`, with two jobs:
+The workflow `ci` runs on `ubuntu-24.04`: on pushes to `main`, and once per pull request, when it is opened,
+reopened or marked ready for review. Drafts and later pushes start nothing; comment `/ci` or `run ci` on the pull
+request to run it for the last commit (workflow `ci-command`). A failed job stops the rest. The jobs, in order:
 
-- **check**: installs the pinned tools with mise, installs bubblewrap, then runs `mise run ci:check`,
-  `mise run fixtures:check`, `mise run models:check`, `mise run scripts:test` and
-  `./gradlew check --console=plain`. It compiles and tests `linuxX64` with the sandbox tests under bubblewrap,
+- **lint**: installs the pinned tools with mise, then runs `mise run ci:check`, `mise run fixtures:check`,
+  `mise run models:check` and the checkers of `./gradlew check` that compile nothing of cox: ktlint, detekt, the
+  module graph, the toolchain pins and the tracked sources. The two jobs below wait for it.
+- **check**: installs bubblewrap, then runs `mise run scripts:test` and `./gradlew check --console=plain`. It compiles and tests `linuxX64` with the sandbox tests under bubblewrap,
   and compiles `mingwX64`.
 - **sandbox-landlock**: removes bubblewrap and runs
   `./gradlew :sandbox:linuxX64Test :tools:linuxX64Test --console=plain`, so the Landlock fallback is tested
