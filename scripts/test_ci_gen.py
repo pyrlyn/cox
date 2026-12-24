@@ -15,8 +15,8 @@ import ci_gen  # noqa: E402
 def fake_export(expression: str, out: str) -> str:
     answers = {
         ("workflows", "json"): '{"release": {}, "ci": {}}',
-        ("workflows.ci", "yaml"): "name: ci\n",
-        ("workflows.release", "yaml"): "name: release\n",
+        ('workflows["ci"]', "yaml"): "name: ci\n",
+        ('workflows["release"]', "yaml"): "name: release\n",
     }
     return answers[(expression, out)]
 

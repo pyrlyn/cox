@@ -1,18 +1,51 @@
 # Generated from ci/*.cue by `mise run ci:gen`. Do not edit; `mise run ci:check` fails on drift.
 name: ci
 "on":
-  pull_request: {}
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - ready_for_review
   push:
     branches:
       - main
+  workflow_dispatch: {}
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.ref || github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
   cancel-in-progress: true
 permissions:
   contents: read
 jobs:
+  lint:
+    name: lint and generated files
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install the tools pinned in mise.toml
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - name: Restore Gradle downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |-
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+      - name: Generated CI is up to date
+        run: mise run ci:check
+      - name: Scenario fixtures are up to date
+        run: mise run fixtures:check
+      - name: Model data is up to date
+        run: mise run models:check
+      - name: Lint
+        run: ./gradlew ktlint detekt checkModuleGraph checkToolchainPins checkSourcesTracked --console=plain
   check:
     name: check (linuxX64 under bubblewrap, mingwX64 compiled)
+    needs: lint
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -39,18 +72,18 @@ jobs:
           sudo apt-get install -y bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-user --unshare-pid --die-with-parent --ro-bind / / --proc /proc --dev /dev /bin/true
-      - name: Generated CI is up to date
-        run: mise run ci:check
-      - name: Scenario fixtures are up to date
-        run: mise run fixtures:check
-      - name: Model data is up to date
-        run: mise run models:check
       - name: Script tests
         run: mise run scripts:test
       - name: Build, lint and test
         run: ./gradlew check --console=plain
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
   sandbox-landlock:
     name: sandbox tests (linuxX64 under Landlock)
+    needs: lint
+    permissions:
+      contents: read
+      actions: write
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -77,3 +110,17 @@ jobs:
           if command -v bwrap; then echo "bwrap still on PATH" && exit 1; fi
       - name: Sandbox and tool tests
         run: ./gradlew :sandbox:linuxX64Test :tools:linuxX64Test --console=plain
+      - if: failure()
+        uses: pyrlyn/ci/.github/actions/stop-run@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+  manual-result:
+    name: manual result
+    needs:
+      - lint
+      - check
+      - sandbox-landlock
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
