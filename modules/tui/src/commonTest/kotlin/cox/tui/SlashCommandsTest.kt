@@ -91,6 +91,28 @@ class SlashCommandsTest {
     }
 
     @Test
+    fun loopRefusesABudgetItCannotHold() {
+        assertEquals(CommandAction.LoopStart(30.seconds, "ping", 0.0), p("/loop 30s ping --budget 0"))
+        // A NaN cap is never reached, so the loop would run on whatever it spends.
+        assertNotice("/loop 30s ping --budget NaN")
+        assertNotice("/loop 30s ping --budget Infinity")
+        assertNotice("/loop 30s ping --budget -1")
+        // An unreadable amount is not sent to the model as part of the prompt.
+        assertNotice("/loop 30s ping --budget lots")
+        assertNotice("/loop 30s ping --budget")
+    }
+
+    @Test
+    fun anIntervalTooLongToCountIsRefusedRatherThanWrapped() {
+        // Multiplied out, these wrap or overflow the tick counter, which made the loop fire on every tick.
+        assertNull(SlashCommands.parseInterval("9223372036854775807h"))
+        assertNull(SlashCommands.parseInterval("99999999999999h"))
+        assertNull(SlashCommands.parseInterval("${Int.MAX_VALUE.toLong() + 1}"))
+        assertEquals(Int.MAX_VALUE.seconds, SlashCommands.parseInterval("${Int.MAX_VALUE}"))
+        assertNotice("/loop 99999999999999h ping")
+    }
+
+    @Test
     fun pluginNewParsesNameLangAndWith() {
         assertEquals(CommandAction.PluginNew("demo", null, emptyList()), p("/plugin new demo"))
         assertEquals(

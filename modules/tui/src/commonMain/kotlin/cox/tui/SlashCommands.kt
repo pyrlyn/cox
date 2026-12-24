@@ -17,6 +17,10 @@ private const val SECONDS_PER_HOUR = 3600L
 private const val CONTEXT_WIDTH = 8
 private const val LOOP_USAGE = "/loop <interval> <prompt> [--budget usd] | /loop stop"
 
+// The countdown shows a loop's remaining seconds as an Int, and its ticks are seconds times TICKS_PER_SECOND in a Long;
+// both stay in range up to here.
+private const val MAX_INTERVAL_SECONDS = Int.MAX_VALUE.toLong()
+
 /**
  * Slash commands: a line of the composer parsed into what it means. One table ([COMMANDS]) feeds the `/` palette,
  * `/help` and the parser, so they cannot disagree.
@@ -147,12 +151,21 @@ public object SlashCommands {
             ?: CommandAction.Notice("/fork [turn]: `$arg` is not a turn number")
     }
 
-    /** `--budget` may sit anywhere after the interval; a missing interval or prompt is the usage notice. */
+    /**
+     * `--budget` may sit anywhere after the interval; a missing interval or prompt is the usage notice, and so is a
+     * `--budget` without a finite amount of zero or more: a NaN cap would never be reached, and an unreadable value
+     * left in the words would be sent to the model as part of the prompt.
+     */
     private fun loopStart(args: List<String>): CommandAction {
         val interval = args.firstOrNull()?.let(::parseInterval)
         val words = args.drop(1).toMutableList()
         val at = words.indexOf("--budget")
-        val budget = words.getOrNull(at + 1)?.toDoubleOrNull()?.takeIf { at >= 0 }
+        val budget =
+            words
+                .getOrNull(at + 1)
+                ?.toDoubleOrNull()
+                ?.takeIf { at >= 0 && it.isFinite() && it >= 0.0 }
+        if (at >= 0 && budget == null) return CommandAction.Notice(LOOP_USAGE)
         if (budget != null) repeat(FLAG_AND_VALUE) { words.removeAt(at) }
         return if (interval == null || words.isEmpty()) {
             CommandAction.Notice(LOOP_USAGE)
@@ -163,7 +176,8 @@ public object SlashCommands {
 
     /**
      * `<n>s`, `<n>m`, `<n>h`, or a bare `<n>` as seconds. `0` is refused, so a due tick cannot fire on every tick.
-     * `cox run --loop` reads intervals with the same grammar.
+     * `cox run --loop` reads intervals with the same grammar. An interval longer than [MAX_INTERVAL_SECONDS] is
+     * refused too: its seconds would wrap when multiplied out, and a wrapped interval fires on every tick.
      */
     public fun parseInterval(text: String): Duration? {
         val (digits, unit) =
@@ -172,7 +186,10 @@ public object SlashCommands {
                 text.endsWith('m') -> text.dropLast(1) to SECONDS_PER_MINUTE
                 else -> text.removeSuffix("s") to 1L
             }
-        return digits.toLongOrNull()?.takeIf { it > 0 }?.let { (it * unit).seconds }
+        return digits
+            .toLongOrNull()
+            ?.takeIf { it > 0 && it <= MAX_INTERVAL_SECONDS / unit }
+            ?.let { (it * unit).seconds }
     }
 }
 
