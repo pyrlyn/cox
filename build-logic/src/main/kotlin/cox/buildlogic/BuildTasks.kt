@@ -61,8 +61,6 @@ abstract class CheckSourcesTracked : DefaultTask() {
                     "--exclude-standard",
                     "--",
                     ":(glob)**/src/**",
-                    // ci/cue/gen.sh checks pyrlyn/ci out here. Git lists a nested checkout as one path, `src` or not.
-                    ":(exclude)ci/cue/.deps",
                 )
                 standardOutput = output
                 errorOutput = ByteArrayOutputStream()
@@ -73,7 +71,10 @@ abstract class CheckSourcesTracked : DefaultTask() {
             logger.warn("checkSourcesTracked skipped: git ls-files exited with ${result.exitValue}")
             return
         }
-        val ignored = output.toString(Charsets.UTF_8).lines().filter { it.isNotBlank() && !insideBuildOutput(it) }
+        val ignored =
+            output.toString(Charsets.UTF_8).lines().filter {
+                it.isNotBlank() && !insideBuildOutput(it) && !it.startsWith(FETCHED_CI_CONFIG)
+            }
         if (ignored.isNotEmpty()) {
             throw GradleException(
                 "git ignores these source files, so they would be missing from every other checkout:\n" +
@@ -91,6 +92,12 @@ abstract class CheckSourcesTracked : DefaultTask() {
         val build = segments.indexOf("build")
         val src = segments.indexOf("src")
         return build >= 0 && (src < 0 || build < src)
+    }
+
+    private companion object {
+        // ci/cue/gen.sh checks pyrlyn/ci out here. Git lists a nested checkout as one path, with or without a `src`,
+        // and no pathspec excludes it.
+        const val FETCHED_CI_CONFIG = "ci/cue/.deps/"
     }
 }
 
