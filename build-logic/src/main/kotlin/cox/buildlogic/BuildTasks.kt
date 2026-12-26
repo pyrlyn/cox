@@ -61,6 +61,8 @@ abstract class CheckSourcesTracked : DefaultTask() {
                     "--exclude-standard",
                     "--",
                     ":(glob)**/src/**",
+                    // ci/cue/gen.sh checks pyrlyn/ci out here. Git lists a nested checkout as one path, `src` or not.
+                    ":(exclude)ci/cue/.deps",
                 )
                 standardOutput = output
                 errorOutput = ByteArrayOutputStream()
