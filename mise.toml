@@ -14,7 +14,7 @@ kotlin = "2.5.0" # the Kotlin version of the whole build (Gradle plugin, Kotlin/
 gradle = "9.9.3" # regenerates the wrapper (`gradle wrapper`); builds go through ./gradlew
 ktlint = "1.8.0" # formatting check, `./gradlew ktlint`
 "github:detekt/detekt" = { version = "1.23.8", asset_pattern = "detekt-cli-*.zip", strip_components = 1, bin_path = "bin" } # static analysis with MagicNumber on, `./gradlew detekt`
-cue = "0.18.0" # the CI workflows are generated from ci/*.cue
+cue = "0.18.0" # the CI workflows are generated from ci/cue
 actionlint = "1.7.12" # lints the generated workflows in `mise run ci:check`
 python = "3.15.2" # scripts/ (standard library only)
 uv = "0.13.9" # runs the Python scripts and their tests
@@ -30,13 +30,13 @@ wasm-tools = "1.263.0" # turns the archive's WAT fixture into a binary: kwa read
 task.run_auto_install = false
 
 [tasks."ci:gen"]
-description = "Regenerate .github/workflows/*.yml from ci/*.cue"
-run = "uv run --no-project scripts/ci_gen.py"
+description = "Regenerate .github/workflows/*.yml from ci/cue"
+run = "bash ci/cue/gen.sh"
 dir = "{{config_root}}"
 
 [tasks."ci:check"]
-description = "Fail when .github/workflows/*.yml differs from ci/*.cue, then lint the workflows"
-run = ["uv run --no-project scripts/ci_gen.py --check", "actionlint"]
+description = "Fail when .github/workflows/*.yml differs from ci/cue, then lint the workflows"
+run = ["bash ci/cue/gen.sh check", "actionlint"]
 dir = "{{config_root}}"
 
 [tasks."scripts:test"]

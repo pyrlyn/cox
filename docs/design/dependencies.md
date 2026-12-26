@@ -27,7 +27,7 @@ The skeleton cannot exist without these. They are listed so the approval covers 
 | `kotlin-test` | follows the plugin | Kotlin's own test API for `commonTest`; ships with Kotlin |
 | Gradle `kotlin-dsl` plugin | bundled with Gradle 9.9.3 | Compiles the convention plugins in `build-logic/` |
 | Tools from `mise.toml`: JDK (Temurin 25), Gradle, ktlint, detekt, CUE, actionlint, Python, uv | see `mise.toml` | Build, lint, CI generation and scripts; none is linked into cox |
-| GitHub Actions: `actions/checkout`, `jdx/mise-action`, `actions/cache` | pinned by commit in `ci/ci.cue` | Check out, install the pinned tools, cache downloads |
+| GitHub Actions: `actions/checkout`, `jdx/mise-action`, `actions/cache` | pinned by commit in [pyrlyn/ci](https://github.com/pyrlyn/ci) | Check out, install the pinned tools, cache downloads |
 
 ## 2. Approved
 

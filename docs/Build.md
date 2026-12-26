@@ -24,7 +24,7 @@ installed or switched globally. Library versions live in
 | Gradle | 9.9.3 | Regenerates the wrapper; builds go through `./gradlew` |
 | ktlint | 1.8.0 | Formatting check |
 | detekt | 1.23.8 | Static analysis |
-| CUE | 0.18.0 | Generates the CI workflows from `ci/*.cue` |
+| CUE | 0.18.0 | Generates the CI workflows from `ci/cue` |
 | actionlint | 1.7.12 | Lints the generated workflows |
 | Python | 3.15.2 | The scripts in `scripts/` (standard library only) |
 | uv | 0.13.9 | Runs the Python scripts and their tests |
@@ -76,8 +76,8 @@ There is no baseline for ktlint or detekt. Tests touch no network and need no AP
 
 | Task | What it does |
 |---|---|
-| `mise run ci:gen` | Regenerates `.github/workflows/*.yml` from `ci/*.cue` |
-| `mise run ci:check` | Fails when a workflow differs from `ci/*.cue`, then runs actionlint |
+| `mise run ci:gen` | Regenerates `.github/workflows/*.yml` from `ci/cue` |
+| `mise run ci:check` | Fails when a workflow differs from `ci/cue`, then runs actionlint |
 | `mise run scripts:test` | Unit tests of the Python scripts |
 | `mise run fixtures:gen` | Rewrites every `fixtures/scenarios/*.json` from its `.toml` |
 | `mise run fixtures:import -- <dir>` | Copies the listed fixtures from an archive checkout, then regenerates |
@@ -90,7 +90,8 @@ There is no baseline for ktlint or detekt. Tests touch no network and need no AP
 
 ## Generated and vendored files
 
-- `.github/workflows/` is generated from [ci/ci.cue](../ci/ci.cue); never edit it by hand.
+- `.github/workflows/` is generated from [ci/cue](../ci/cue), with the shared rules of
+  [pyrlyn/ci](https://github.com/pyrlyn/ci); never edit it by hand. `bash ci/cue/gen.sh update` takes the newest rules.
 - `fixtures/` is test data taken from the archive by the scripts; never edited by hand.
 - `data/models/` is written only by [scripts/models_data.py](../scripts/models_data.py).
 

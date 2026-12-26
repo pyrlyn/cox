@@ -54,8 +54,8 @@ To change a version: edit `mise.toml`, run `mise install`; for Gradle also
 
 ## CI
 
-The workflows are CUE (`ci/ci.cue`). `mise run ci:gen` writes `.github/workflows/<name>.yml` from
-`workflows.<name>`; `mise run ci:check` fails when a file differs from what CUE produces or was not generated,
+The workflows are CUE (`ci/cue`, on top of [pyrlyn/ci](https://github.com/pyrlyn/ci)). `mise run ci:gen` writes `.github/workflows/<name>.yml` from
+`workflows.<name>`; `mise run ci:check` fails when a file differs from what CUE produces,
 then lints the result with actionlint. CI runs `ci:check` first, so a hand edit of the YAML cannot merge.
 
 On Linux x64, a lint job (`ci:check`, the data checks, ktlint, detekt) runs first, then the script tests and
