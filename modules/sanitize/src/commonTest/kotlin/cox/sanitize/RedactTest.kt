@@ -62,6 +62,21 @@ class RedactTest {
     }
 
     @Test
+    fun scrubLeavesWordsThatOnlyContainAKeyPrefix() {
+        // `sk-`, `AKIA` and `ghp_` inside a word are not the start of a key: package names, CSS and prose stay.
+        val prose = "pip install flask-sqlalchemy; run the task-scheduler and mask-position; xAKIA0123456789ABCDEF"
+        assertSame(prose, scrub(prose))
+        assertEquals("ughp_0123456789abcdef", scrub("ughp_0123456789abcdef"))
+        // After punctuation, a quote or a separator, a key is still a key.
+        assertEquals("(\u00ABredacted\u00BB)", scrub("(sk-abcdefghijk)"))
+        assertEquals("\"\u00ABredacted\u00BB\"", scrub("\"sk-proj-abcdefghijk\""))
+        assertEquals("token:\u00ABredacted\u00BB", scrub("token:ghp_0123456789abcdef"))
+        assertEquals("-\u00ABredacted\u00BB", scrub("-AKIA0123456789ABCDEF"))
+        // A PEM block is redacted wherever it starts.
+        assertEquals("key\u00ABredacted\u00BB", scrub("key-----BEGIN KEY-----\nxx"))
+    }
+
+    @Test
     fun scrubMatchesTheBodyBoundaryExactly() {
         // A key body ends at the first character outside its class; the rest is ordinary text.
         assertEquals("\u00ABredacted\u00BB.tail", scrub("sk-abcdefgh_-9.tail"))

@@ -51,6 +51,11 @@ private fun secretSpan(
     when {
         s.startsWith(BEARER, at) -> BEARER.length + runLength(s, at + BEARER.length) { !isUnicodeWhitespace(it.code) }
 
+        s.startsWith(PEM_BEGIN, at) -> pemLength(s, at)
+
+        // A key starts a word: the `sk-` of `task-scheduler` or `flask-sqlalchemy` is part of the word before it.
+        !startsWord(s, at) -> null
+
         // Anthropic (`sk-ant-api03-...`) and OpenAI project keys carry `-` and `_` in the body.
         s.startsWith(SK, at) -> prefixed(SK, s, at, SK_MIN_BODY) { it.isAsciiAlphanumeric() || it == '-' || it == '_' }
 
@@ -58,10 +63,14 @@ private fun secretSpan(
 
         s.startsWith(GHP, at) -> prefixed(GHP, s, at, GHP_MIN_BODY) { it.isAsciiAlphanumeric() }
 
-        s.startsWith(PEM_BEGIN, at) -> pemLength(s, at)
-
         else -> null
     }
+
+/** Whether [at] is not inside an ASCII word: the start of [s], or after a character that is not a letter or digit. */
+private fun startsWord(
+    s: String,
+    at: Int,
+): Boolean = at == 0 || !s[at - 1].isAsciiAlphanumeric()
 
 /**
  * A PEM block runs to the end of its `-----END ...-----` line; an unterminated one means the key material was pasted
