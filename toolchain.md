@@ -12,7 +12,7 @@ it; versions live in `mise.toml` and are repeated here only to say what was curr
 | Gradle 9.9.3 | The committed wrapper (`./gradlew`); mise holds the pin and regenerates the wrapper | Build and test runner | https://github.com/gradle/gradle |
 | ktlint 1.8.0 | mise | Formatting check in `./gradlew check` | https://github.com/ktlint/ktlint |
 | detekt 1.23.8 | mise (GitHub release) | Static analysis in `./gradlew check`, `MagicNumber` on | https://github.com/detekt/detekt |
-| CUE 0.18.0 | mise | Generates the CI workflows from `ci/*.cue` | https://github.com/cue-lang/cue |
+| CUE 0.18.0 | mise | Generates the CI workflows from `ci/cue` | https://github.com/cue-lang/cue |
 | actionlint 1.7.12 | mise | Lints the generated workflows in `mise run ci:check` | https://github.com/rhysd/actionlint |
 | Python 3.15.2 | mise | Runs `scripts/`; standard library only | https://github.com/python/cpython |
 | uv 0.13.9 | mise | Runs the Python scripts and their tests | https://github.com/astral-sh/uv |

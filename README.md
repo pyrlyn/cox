@@ -41,7 +41,7 @@ can read and control. See [docs/archive-analysis.md](docs/archive-analysis.md).
 | Targets | `macosArm64`, `linuxX64`, `mingwX64` (plus `jvm` for tests) |
 | Build | Gradle (Kotlin DSL) with the wrapper pinned |
 | Tools | mise for every tool version; Python (uv) for scripts and evals |
-| CI | Generated from CUE (`ci/*.cue`, `mise run ci:gen`), with a drift check |
+| CI | Generated from CUE (`ci/cue`, `mise run ci:gen`), with a drift check |
 | Quality | detekt, ktlint, no magic numbers, a test for every bug, no network in tests |
 | Terminal UI | [pyrlyn/tessera](https://github.com/pyrlyn/tessera) is required; cox `:tui` is built on it |
 | WebAssembly plugins | [pyrlyn/kwa](https://github.com/pyrlyn/kwa) is required; do not adopt another WASM engine |

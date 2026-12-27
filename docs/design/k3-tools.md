@@ -287,7 +287,7 @@ Runs the script tests (the fixture and grammar imports among them), `ktlint`, `d
 and every module's tests on `jvm` and the host's native target. On a Mac that covers Seatbelt and the runner; the
 Linux code is compiled and linked there and never run.
 
-CI runs the Linux side twice (`ci/ci.cue`): the `check` job installs bubblewrap and runs everything, and the
+CI runs the Linux side twice (`ci/cue/ci.cue`): the `check` job installs bubblewrap and runs everything, and the
 `sandbox-landlock` job removes it and runs the sandbox and tool tests on the Landlock fallback. Each sets
 `COX_EXPECT_SANDBOX`, and `picksTheBackendTheJobExpects` fails when the host picks another backend, so a refused
 bubblewrap cannot pass as Landlock.

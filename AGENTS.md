@@ -26,7 +26,7 @@ mise run check                    # everything CI runs: ci:check, fixtures:check
 mise exec -- ./gradlew check      # compile and link every target, host tests, ktlint, detekt, module graph
 mise exec -- ./gradlew :core:jvmTest          # one module's common tests, no native link: the fast loop
 mise exec -- ./gradlew :core:macosArm64Test   # one module's tests as native code on the host
-mise run ci:gen                   # after editing ci/*.cue: regenerate .github/workflows/
+mise run ci:gen                   # after editing ci/cue: regenerate .github/workflows/
 mise run fixtures:gen             # after editing fixtures/scenarios/*.toml: rewrite the JSON twins
 mise run fixtures:plugins -- <archive checkout>   # rebuild fixtures/plugins from the archive's plugin sources
 mise run bench:plugins            # the plugin start and call times on kwa (release build, host target)
@@ -107,3 +107,14 @@ notes live in `docs/` and start from `docs/Home.md`.
   issues.
 - After each milestone, report: what was done, the pull requests, the exit check result, open questions and
   what needs approval.
+
+## CI workflows
+
+`.github/workflows/*.yml` are generated from the CUE package in `ci/cue`, which takes the shared
+rules from [pyrlyn/ci](https://github.com/pyrlyn/ci). Edit the CUE, never the YAML:
+
+```bash
+bash ci/cue/gen.sh         # write the workflows
+bash ci/cue/gen.sh check   # fail when they differ
+bash ci/cue/gen.sh update  # take the newest pyrlyn/ci, then write them
+```
