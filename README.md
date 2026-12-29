@@ -1,3 +1,6 @@
+> [!WARNING]
+> **In development.** This project has no stable release yet.
+
 # cox
 
 A modular terminal coding agent with a safe, event-driven core, rewritten from scratch in
