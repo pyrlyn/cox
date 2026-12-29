@@ -1,7 +1,7 @@
 > [!WARNING]
 > **In development.** This project has no stable release yet.
 
-# cox
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> cox</h1>
 
 A modular terminal coding agent with a safe, event-driven core, rewritten from scratch in
 **Kotlin Multiplatform** with **Kotlin/Native** as the runtime.
