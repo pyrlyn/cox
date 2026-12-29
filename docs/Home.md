@@ -36,6 +36,7 @@ as the runtime; start with [[Overview]].
 
 - [[dependencies|Dependency approval list]]: which libraries are in the build, approved or waiting.
 - [[archive-analysis|Analysis of the archived Rust implementation]]: what the previous implementation had.
+- [[2026-12-27-review-notes|Review notes (2026-12-27)]]: remarks from a code review.
 
 ## Plan and repository files
 
