@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="cox logo" width="96" height="96">
+  </picture>
+</p>
+
 # cox
 
 A modular terminal coding agent with a safe, event-driven core, rewritten from scratch in
