@@ -154,7 +154,8 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
   `cox sessions`).
 - Not assembled yet: plugins and the ABI provider map, hooks, skills,
   instruction files in the system prompt, external and cloud agents, `refine`, `web_fetch`
-  (#120) and the docs tools. `COX_PROVIDER=replay` is refused as unsupported until the replay provider is wired.
+  (its web client, see [[k3-tools#web_fetch|K3]]) and the docs tools. `COX_PROVIDER=replay` is refused as
+  unsupported until the replay provider is wired.
 - Provider keys come from the environment only: the keyring holds MCP tokens, and is not asked for provider keys
   yet.
 - The architect-mode hint (`pass --mode architect to confirm it`) is not printed: the core has no `core.mode` yet.
