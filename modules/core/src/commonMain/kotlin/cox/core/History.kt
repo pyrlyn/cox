@@ -25,8 +25,8 @@ import cox.protocol.ToolCall
 public class History {
     private val log = ArrayList<Message>()
 
-    // Tool results wait here until the batch is over: a provider wants every result of one assistant message in
-    // a single user message.
+    // Tool results, and the images beside them, wait here until the batch is over: a provider wants every result of
+    // one assistant message in a single user message.
     private val pending = ArrayList<Content>()
 
     // The calls the model asked for that have not reported back, in the order asked.
@@ -53,7 +53,7 @@ public class History {
 
     /** The conversation the next request sends, results of a finished tool batch included. */
     public val messages: List<Message>
-        get() = if (pending.isEmpty()) log.toList() else log + Message(Role.USER, pending.toList())
+        get() = if (pending.isEmpty()) log.toList() else log + batch(pending)
 
     /** The session-wide grants in force, in the order they were given. */
     public val grants: List<Grant>
@@ -181,6 +181,7 @@ public class History {
                 unanswered -= event.callId
                 event.result.archive?.let { refs[event.callId] = it }
                 pending += Content.ToolResult(event.callId, event.result.visible, isError = !event.result.ok)
+                ToolImages.of(event.result)?.let { pending += Content.Image(it.mediaType.lowercase(), it.dataB64) }
             }
 
             else -> {}
@@ -235,7 +236,7 @@ public class History {
 
     private fun flush() {
         if (pending.isEmpty()) return
-        log += Message(Role.USER, pending.toList())
+        log += batch(pending)
         pending.clear()
     }
 
@@ -251,3 +252,6 @@ public class History {
         }
     }
 }
+
+// A wire wants the results right after the calls they answer, so the images the tools returned follow them all.
+private fun batch(pending: List<Content>): Message = Message(Role.USER, pending.sortedBy { it is Content.Image })
