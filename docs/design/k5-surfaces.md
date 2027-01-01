@@ -136,6 +136,17 @@ The harness reads `args`, `stdout`, `stderr` (unchecked when absent), `status.co
 (the run happens in a copy of `<case>.in`, which must end equal to `<case>.out`), and matches `[..]` inside a line
 and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`, `run_stream_json`, `run_denied`.
 
+A run that does not exit 0 says why on standard error, in every format: one `Error: …` line with the last error the
+core reported, the refusal, `budget cap reached`, `interrupted` or the number of denied calls. An error the run got
+past is a `cox: warning: …` line. Both are scrubbed of secrets and control sequences. Before, a provider failure left
+`text` with an empty line and exit 1, and `json` with `"stop":{"type":"error"}` and no message. Standard output is
+unchanged.
+
+`fixtures/run` holds cox's own cases in the same format, written by hand: a failed call and `--json-schema` in each
+format, a denied call and a secret quoted by an error in `text`. They name scenarios and schemas beside them.
+`HeadlessFixturesTest` holds them on every target, the JVM included, on a session over fakes (from their JSON twins,
+since the JVM has no TOML reader), and `RunFixturesTest` runs them through `runCli`.
+
 ### Differences from the archive
 
 - `--max-turns` caps the run (`core.max_turns`); the archive parsed it and never applied it.

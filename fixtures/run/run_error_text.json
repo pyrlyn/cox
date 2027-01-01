@@ -1,0 +1,23 @@
+{
+  "bin": {
+    "name": "cox"
+  },
+  "args": [
+    "run",
+    "-p",
+    "hi"
+  ],
+  "stdout": "\n",
+  "stderr": "Error: provider error: bad request: boom\n",
+  "status": {
+    "code": 1
+  },
+  "env": {
+    "add": {
+      "COX_SCENARIO": "error.scenario.toml"
+    }
+  },
+  "fs": {
+    "cwd": "."
+  }
+}

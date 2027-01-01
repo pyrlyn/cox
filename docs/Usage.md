@@ -59,7 +59,28 @@ cox run -p "hi"
 | `--continue`, `--resume <ID>` | Continue the most recent session, or resume one by id |
 | `--deep` | Route this run through the `think` tier |
 
-The behaviour of each output format is specified in [[k5-surfaces#:session and cox run -p (K5b)]].
+The result goes to standard output and nothing else does:
+
+| Format | Standard output |
+|---|---|
+| `text` | The final answer |
+| `json` | One line: `session`, `result`, `usage`, `cost_usd`, `turns`, `stop`, `denied`, `exit_code` |
+| `stream-json` | Every event as one JSON line, then the `json` line with `type` (`result`) and `is_error` added |
+
+Warnings and errors go to standard error in every format: `cox: warning: …` for what the run got past, and one
+`Error: …` line when the exit code is not 0. After a `--json-schema` mismatch a `- …` line follows for each thing
+wrong with the last answer.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The run ended cleanly, the `--max-turns` limit included |
+| 1 | An error: the provider failed, the session could not open, a flag's value was refused or the answer does not match `--json-schema` |
+| 2 | A tool call was denied, or the turn was refused. A line the parser cannot read exits with 2 too, and prints its usage on standard error |
+| 3 | The budget cap stopped the run |
+| 4 | The run was interrupted |
+
+The shapes are held by the cases in [fixtures/cmd](../fixtures/cmd) and [fixtures/run](../fixtures/run), and the
+behaviour is specified in [[k5-surfaces#:session and cox run -p (K5b)]].
 
 ### Global flags
 

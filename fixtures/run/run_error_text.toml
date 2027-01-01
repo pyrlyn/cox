@@ -1,0 +1,18 @@
+# A provider that fails mid-answer: the reason is on stderr, never on stdout, and the run exits 1.
+bin.name = "cox"
+args = ["run", "-p", "hi"]
+stdout = """
+
+"""
+stderr = """
+Error: provider error: bad request: boom
+"""
+
+[status]
+code = 1
+
+[env.add]
+COX_SCENARIO = "error.scenario.toml"
+
+[fs]
+cwd = "."

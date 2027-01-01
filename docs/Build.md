@@ -79,9 +79,9 @@ There is no baseline for ktlint or detekt. Tests touch no network and need no AP
 | `mise run ci:gen` | Regenerates `.github/workflows/*.yml` from `ci/cue` |
 | `mise run ci:check` | Fails when a workflow differs from `ci/cue`, then runs actionlint |
 | `mise run scripts:test` | Unit tests of the Python scripts |
-| `mise run fixtures:gen` | Rewrites every `fixtures/scenarios/*.json` from its `.toml` |
+| `mise run fixtures:gen` | Rewrites every `.json` twin (`fixtures/scenarios`, `fixtures/run`, `data/config`, `data/themes`) from its `.toml` |
 | `mise run fixtures:import -- <dir>` | Copies the listed fixtures from an archive checkout, then regenerates |
-| `mise run fixtures:check` | Fails when a scenario JSON differs from its TOML, or a plugin binary from its checksum |
+| `mise run fixtures:check` | Fails when a JSON twin differs from its TOML, or a plugin binary from its checksum |
 | `mise run fixtures:plugins -- <archive checkout>` | Rebuilds `fixtures/plugins` from the archive's plugin sources |
 | `mise run bench:plugins` | Times the plugin fixtures on kwa (`./gradlew :plugin-host:benchPlugins`) |
 | `mise run models:gen -- --archive <dir>` or `-- --models-dev <api.json>` | Rewrites `data/models/*.json` |
@@ -92,7 +92,8 @@ There is no baseline for ktlint or detekt. Tests touch no network and need no AP
 
 - `.github/workflows/` is generated from [ci/cue](../ci/cue), with the shared rules of
   [pyrlyn/ci](https://github.com/pyrlyn/ci); never edit it by hand. `bash ci/cue/gen.sh update` takes the newest rules.
-- `fixtures/` is test data taken from the archive by the scripts; never edited by hand.
+- `fixtures/` is test data taken from the archive by the scripts; never edited by hand. Only `fixtures/run`, cox's own
+  cases of `cox run`, is: edit its `.toml` files and run `mise run fixtures:gen`.
 - `data/models/` is written only by [scripts/models_data.py](../scripts/models_data.py).
 
 ## CI

@@ -1,0 +1,27 @@
+{
+  "bin": {
+    "name": "cox"
+  },
+  "args": [
+    "run",
+    "-p",
+    "hi",
+    "--output-format",
+    "stream-json",
+    "--json-schema",
+    "schemas/answer.json"
+  ],
+  "stdout": "{\"type\":\"session_started\",[..]}\n...\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"sure, here it is\"}]},\"session_id\":\"[..]\"}\n...\n{\"type\":\"turn_done\",[..]}\n...\n{\"type\":\"turn_started\",[..]}\n...\n{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"ok\\\":false}\"}]},\"session_id\":\"[..]\"}\n...\n{\"type\":\"turn_done\",[..]}\n{\"session\":\"[..]\",\"result\":\"{\\\"ok\\\":false}\",\"usage\":{\"input_tokens\":[..],\"output_tokens\":[..],\"cache_read_tokens\":0,\"cache_write_tokens\":0},\"cost_usd\":0.0,\"turns\":2,\"stop\":{\"type\":\"end_turn\"},\"denied\":0,\"exit_code\":0,\"type\":\"result\",\"is_error\":false}\n",
+  "stderr": "",
+  "status": {
+    "code": 0
+  },
+  "env": {
+    "add": {
+      "COX_SCENARIO": "second_try.scenario.toml"
+    }
+  },
+  "fs": {
+    "cwd": "."
+  }
+}
