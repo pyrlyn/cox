@@ -39,23 +39,12 @@ private const val OUTLINE = "outline"
 private const val BINARY_SNIFF_BYTES = 8 * 1024
 
 private const val DESCRIPTION =
-    "Reads a file as `line<TAB>content` text, or a structural outline. " +
-        "Default (mode \"text\", no `lines`) returns the whole file with line-number " +
-        "prefixes and always reports the file's total line count. Pass `lines: \"a-b\"` " +
-        "(1-based, inclusive) to read only that range once you know what you need — from " +
-        "a prior `grep` hit or an `outline` result — instead of paying for the whole " +
-        "file. Pass `mode: \"outline\"` for the file's top-level " +
-        "functions/types/classes/impls (tree-sitter for .rs/.ts/.tsx/.py/.go; markdown " +
-        "headings or definition-keyword lines for everything else). The outline is " +
-        "`start-end: signature`; pass `lines` as that `start-end`. Use outline first on " +
-        "any file you have not read yet, especially a large one, then follow up with " +
-        "`lines` on the range that actually matters. Pass `symbol: \"Foo::bar\"` (a " +
-        "function, method, type or class name; a bare `bar` also finds methods) to get " +
-        "just that definition's lines; several matches are listed with their line ranges " +
-        "instead. A PNG, JPEG, GIF or WebP file (up to 3.75 MB) comes back as the " +
-        "image itself, which you can see; `lines` and `mode` do not apply to it. Pass " +
-        "`anchors: true` to prefix each text line with `N:abc→` instead of `N<TAB>`; " +
-        "`edit` takes those anchors in `ops`. Refuses other binary files."
+    "Read a file as `line<TAB>content` rows with its total line count. `lines: \"a-b\"` (1-based, inclusive) reads " +
+        "only that range; prefer it once `grep` or an outline shows where to look. `mode: \"outline\"` lists " +
+        "top-level definitions as `start-end: signature`; use it first on a large file or one you have not read. " +
+        "`symbol: \"Foo::bar\"` returns just that definition. `anchors: true` starts each row with an `N:abc→` " +
+        "anchor for the `ops` of `edit`. PNG, JPEG, GIF and WebP files (up to 3.75 MB) come back as images; other " +
+        "binary files are refused. Output over 32 KiB is cut and names the range to read next."
 
 // The archive generated this schema from its input type (schemars, JSON Schema 2020-12); the model is shown the same.
 private fun inputSchema(): JsonObject =
