@@ -94,6 +94,12 @@ takes images (`Provider.acceptsImages`) and holds back, with a notice, an image 
 cannot take. Anthropic and Responses take images for every model; a Chat section only for a model whose
 `models` entry says `images = true`.
 
+An image a tool returns in its structured output goes the same way (`ToolImages` in `:core`): it follows the tool
+results of its batch in the same user message. A broken one leaves `[image dropped: <reason>]` in the tool's
+result; for a model that takes no images the turn ends with one notice that counts them. Both are decided before the
+result is recorded, so the fold of a rollout builds the same message. A plugin that called the tool still gets the
+image.
+
 **Replay.** `Replay` answers each call from the next recorded body, through the wire's own machine. The
 archive's cassette store, which finds a recording by a hash of the request and reads it from a file, needs files
 and SHA-256; it comes with `cox record` when those exist (K4 and K5).
@@ -161,8 +167,6 @@ The fixtures are copied from the archive by `mise run fixtures:import`, never ed
 - **Wiring**: choosing a wire from a section's `api`, building a provider from config. It is session assembly
   (`:session`, K5).
 - **The cassette store** by request hash, and `cox record` ([#121](https://github.com/pyrlyn/cox/issues/121)).
-- **Images a tool returns**: `Images.takeStructured` is ported; the loop forwards a tool's image with the real
-  tools (K3, [#122](https://github.com/pyrlyn/cox/issues/122)).
 - **Jev** (`jev.rs`): it arrives with plugins (K7).
 - **`[providers.*]` in a config file**, and the user's `prices.toml`: the config owner is K5.
 

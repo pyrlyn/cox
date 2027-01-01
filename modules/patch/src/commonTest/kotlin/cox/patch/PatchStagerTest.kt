@@ -94,6 +94,27 @@ class PatchStagerTest {
     }
 
     @Test
+    fun aHunkWithOnlyAddedLinesGoesToTheEndOfTheFile() {
+        for ((file, expected) in listOf("x\ny\n" to "x\ny\nnew\n", "x\ny" to "x\ny\nnew", "" to "new\n")) {
+            val (patch, files) = update(file, "@@\n+new")
+            assertEquals(expected, after(files, patch))
+        }
+
+        val (patch, files) = update("x\ny\n", "@@\n-x\n+X\n@@\n+new")
+        assertEquals("X\ny\nnew\n", after(files, patch), "after an earlier hunk")
+    }
+
+    @Test
+    fun aHunkWithOnlyAddedLinesUnderAHeaderSaysWhatToAdd() {
+        val (patch, files) = update("fn a() {\n}\n", "@@ fn a() {\n+  new")
+        assertEquals(
+            "hunk 1 has only `+` lines: add the unchanged lines around them, or drop the `@@` header to add them at " +
+                "the end of the file",
+            assertIs<ToolError.Denied>(error(files, patch)).why,
+        )
+    }
+
+    @Test
     fun endOfFileThatDoesNotMatchTheTailIsRefused() {
         val denied =
             assertIs<ToolError.Denied>(
@@ -189,6 +210,23 @@ class PatchStagerTest {
                 error(mapOf("a" to "x\n"), "*** Begin Patch\n*** Delete File: a\n*** Delete File: a\n*** End Patch"),
             )
         assertEquals("patch touches a twice", denied.why)
+    }
+
+    @Test
+    fun aMoveOntoAPathOfAnotherOpIsRefused() {
+        val files = mapOf("a" to "x\n", "b" to "x\n", "c" to "x\n")
+        val moveToB = "*** Update File: a\n*** Move to: b\n@@\n-x\n+y\n"
+        for (other in listOf(
+            "*** Delete File: b\n",
+            "*** Update File: b\n@@\n-x\n+z\n",
+            "*** Update File: b\n*** Move to: d\n@@\n-x\n+z\n",
+            "*** Update File: c\n*** Move to: b\n@@\n-x\n+z\n",
+        )) {
+            for (body in listOf(moveToB + other, other + moveToB)) {
+                val denied = assertIs<ToolError.Denied>(error(files, "*** Begin Patch\n$body*** End Patch"), body)
+                assertEquals("patch touches b twice", denied.why, body)
+            }
+        }
     }
 
     @Test
