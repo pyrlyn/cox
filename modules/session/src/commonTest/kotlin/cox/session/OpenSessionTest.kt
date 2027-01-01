@@ -17,6 +17,7 @@ import cox.protocol.TierConfig
 import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
+import cox.protocol.ToolResult
 import cox.protocol.ToolSpec
 import cox.provider.Credentials
 import cox.provider.testkit.FakeTransport
@@ -140,6 +141,11 @@ class OpenSessionTest {
         machine: Machine,
     ): Opened = coroutineScope { openSession(spec, machine, NO_KEY, this) }
 
+    private fun resultOf(events: List<Event>): ToolResult {
+        val done = events.filterIsInstance<Event.ToolCallDone>()
+        return done.single().result
+    }
+
     @Test
     fun aScriptedTurnRunsThroughTheAssembledSession() =
         withHome { home ->
@@ -190,7 +196,7 @@ class OpenSessionTest {
         withHome { home ->
             val seen = turnWith(home, QUESTION, asks = true, answer = "staging")
             assertEquals("which env?", seen.filterIsInstance<Event.QuestionAsked>().single().question)
-            assertEquals("staging", seen.filterIsInstance<Event.ToolCallDone>().single().result.visible)
+            assertEquals("staging", resultOf(seen).visible)
         }
 
     @Test
@@ -199,8 +205,8 @@ class OpenSessionTest {
             val fixed = turnWith(home, QUESTION, answer = "prod")
             val none = turnWith(home, QUESTION)
             assertTrue((fixed + none).none { it is Event.QuestionAsked }, "nobody is there to ask")
-            assertEquals("prod", fixed.filterIsInstance<Event.ToolCallDone>().single().result.visible)
-            assertFalse(none.filterIsInstance<Event.ToolCallDone>().single().result.ok)
+            assertEquals("prod", resultOf(fixed).visible)
+            assertFalse(resultOf(none).ok)
         }
 
     @Test
