@@ -5,6 +5,8 @@ import cox.memory.memoryHome
 import cox.protocol.ApprovalPolicy
 import cox.protocol.Concurrency
 import cox.protocol.Config
+import cox.protocol.DecidedBy
+import cox.protocol.Decision
 import cox.protocol.Effort
 import cox.protocol.Event
 import cox.protocol.Level
@@ -15,6 +17,7 @@ import cox.protocol.TierConfig
 import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
+import cox.protocol.ToolResult
 import cox.protocol.ToolSpec
 import cox.provider.Credentials
 import cox.provider.testkit.FakeTransport
@@ -40,12 +43,15 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val WORK = "/work"
 private val NO_KEY = Credentials({ null }, { null })
+private const val USER_HOME = "/home/u"
+private const val QUESTION = """{"name":"ask_user","input":{"question":"which env?","options":["staging","prod"]}}"""
 private const val HELLO = """{"turn":[{"text":"hello from scripted"}]}"""
 
 /** A tool some other party backs, known only by its name. */
@@ -99,11 +105,46 @@ class OpenSessionTest {
             standIns = StandIns(provider = Scripted(Scenario.parse(HELLO))),
         )
 
+    /** One turn whose model makes [call], then says it is done; the events of it, with [answer] to any question. */
+    private suspend fun turnWith(
+        home: Path,
+        call: String,
+        asks: Boolean = false,
+        answer: String? = null,
+    ): List<Event> {
+        val scenario = Scenario.parse("""{"turn":[{"tool_calls":[$call]},{"text":"done"}]}""")
+        val spec =
+            SessionSpec(
+                config = Config(),
+                places = Places(WORK, home, userHome = USER_HOME),
+                answer = if (asks) null else answer,
+                standIns = StandIns(provider = Scripted(scenario), asks = asks),
+            )
+        val opened = open(spec, machine(FakeHost.MAC, shell = true))
+        val seen = mutableListOf<Event>()
+        coroutineScope {
+            launch {
+                for (event in opened.session.events) {
+                    seen += event
+                    if (event is Event.QuestionAsked) opened.session.submit(Submission.Answer(event.callId, answer))
+                }
+            }
+            opened.session.submit(Submission.UserTurn("go", emptyList(), confirmThink = false))
+            opened.close()
+        }
+        return seen
+    }
+
     // Nothing in these tests starts a detached command, so the test's own scope can stand in for the session's.
     private suspend fun open(
         spec: SessionSpec,
         machine: Machine,
     ): Opened = coroutineScope { openSession(spec, machine, NO_KEY, this) }
+
+    private fun resultOf(events: List<Event>): ToolResult {
+        val done = events.filterIsInstance<Event.ToolCallDone>()
+        return done.single().result
+    }
 
     @Test
     fun aScriptedTurnRunsThroughTheAssembledSession() =
@@ -138,6 +179,34 @@ class OpenSessionTest {
             assertEquals(ApprovalPolicy.ON_REQUEST, opened.config.permissions.approval)
             assertEquals(Level.SECURITY, (notice as Event.Notice).level)
             assertContains(notice.text, "forced to `on-request` (D7)")
+        }
+
+    // Without the user's home a deny rule under `~/` expands to nothing, and only the path guard would refuse the call.
+    @Test
+    fun theUsersHomeReachesTheReadDenyRules() =
+        withHome { home ->
+            val seen = turnWith(home, """{"name":"read","input":{"path":"$USER_HOME/.ssh/id_rsa"}}""")
+            val decided = seen.filterIsInstance<Event.ApprovalDecided>().single()
+            assertEquals(DecidedBy.RULE, decided.by)
+            assertIs<Decision.Deny>(decided.decision)
+        }
+
+    @Test
+    fun aQuestionReachesASurfaceThatCanAnswerIt() =
+        withHome { home ->
+            val seen = turnWith(home, QUESTION, asks = true, answer = "staging")
+            assertEquals("which env?", seen.filterIsInstance<Event.QuestionAsked>().single().question)
+            assertEquals("staging", resultOf(seen).visible)
+        }
+
+    @Test
+    fun aHeadlessQuestionTakesTheFixedAnswerOrFails() =
+        withHome { home ->
+            val fixed = turnWith(home, QUESTION, answer = "prod")
+            val none = turnWith(home, QUESTION)
+            assertTrue((fixed + none).none { it is Event.QuestionAsked }, "nobody is there to ask")
+            assertEquals("prod", resultOf(fixed).visible)
+            assertFalse(resultOf(none).ok)
         }
 
     @Test
