@@ -36,7 +36,6 @@ import cox.store.SessionLock
 import cox.store.SqliteStore
 import cox.store.claimSession
 import cox.store.cloudRuns
-import cox.store.plugins
 import cox.telemetry.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -231,11 +230,7 @@ public suspend fun openSession(
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
         // Picked ahead: a plugin's `cox_init` runs for the session before its tools join it.
         val id = spec.resume ?: SessionId.new()
-        plugins =
-            machine.home.plugins?.let {
-                val wrap = agentWrap(machine, settled)
-                PluginAssembly(it, settled, places, store.plugins(), pluginSurface(spec.surface), wrap).load(id)
-            }
+        plugins = loadPlugins(spec, machine, settled, store, id)
         // After the plugins started: a section one of them serves can be the session's provider.
         val served = plugins?.let { pluginProviders(settled, it.live, credentials) }
         // A tier left on a section that moved to a plugin opens on the default tier rather than failing.
