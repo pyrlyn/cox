@@ -37,6 +37,9 @@ internal class Dials(
     // Completed by an interrupt. Every turn gets its own, so an interrupt between turns stops nothing.
     var interrupt = CompletableDeferred<Unit>()
     var ended = false
+
+    // How many of the first turns the last request carried with their tool results replaced.
+    var clearedTurns = 0
     val waiting = HashMap<CallId, CompletableDeferred<Decision>>()
 
     // The questions tools asked the person; a reply of null dismisses one.
