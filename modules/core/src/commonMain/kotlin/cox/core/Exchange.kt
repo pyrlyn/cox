@@ -1,5 +1,6 @@
 package cox.core
 
+import cox.protocol.CompactReason
 import cox.protocol.CoreError
 import cox.protocol.Event
 import cox.protocol.Job
@@ -27,7 +28,7 @@ internal class Exchange(
 
     /** The reason the turn stops here, or `null` when the model wants another call. */
     suspend fun run(route: Route): StopReason? {
-        val request = request(route)
+        val request = fitted(route)
         live.emit(Event.ContextBreakdown(turn, breakdown(route, request)))
         val reply = Reply(live)
         val asked = setup.timeSource.markNow()
@@ -49,6 +50,14 @@ internal class Exchange(
                 settle(route, reply, usage)
             }
         }
+    }
+
+    // Still too long after a compaction, it is sent all the same: the estimate is rough, and the provider knows.
+    private suspend fun fitted(route: Route): Request {
+        val request = request(route)
+        val compaction = Compaction(live, interrupt)
+        val shorter = compaction.due(request, window(route)) && compaction.run(CompactReason.PRE_CALL)
+        return if (shorter) request(route) else request
     }
 
     private suspend fun request(route: Route): Request {
@@ -74,12 +83,15 @@ internal class Exchange(
         }
     }
 
-    // The window is the configured row of the model, else what the provider itself reports when that is a real
-    // number.
     private suspend fun breakdown(
         route: Route,
         request: Request,
-    ): cox.protocol.ContextBreakdown {
+    ): cox.protocol.ContextBreakdown =
+        Context.breakdown(request, estimate(request).tokens, window(route), live.dial { lastUsage })
+
+    // The window is the configured row of the model, else what the provider itself reports when that is a real
+    // number.
+    private fun window(route: Route): Int? {
         val config = setup.config
         val listed =
             config.providers
@@ -90,7 +102,7 @@ internal class Exchange(
         val reported =
             setup.provider.capabilities.maxContext
                 .takeIf { it > 0 && it < Int.MAX_VALUE }
-        return Context.breakdown(request, estimate(request).tokens, listed ?: reported, live.dial { lastUsage })
+        return listed ?: reported
     }
 
     // A provider that reports no usage still gets a ledger row, marked as an estimate.

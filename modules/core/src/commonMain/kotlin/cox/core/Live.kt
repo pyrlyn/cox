@@ -40,6 +40,9 @@ internal class Dials(
 
     // How many of the first turns the last request carried with their tool results replaced.
     var clearedTurns = 0
+
+    // The turn a compaction last failed in.
+    var compactionFailedIn: Int? = null
     val waiting = HashMap<CallId, CompletableDeferred<Decision>>()
 
     // The questions tools asked the person; a reply of null dismisses one.
