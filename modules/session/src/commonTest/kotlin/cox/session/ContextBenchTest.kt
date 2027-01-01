@@ -18,10 +18,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 private const val TENTHS = 10
 private const val PER_MILLE = 1000.0
+private const val PERCENT = 100
 
 /** The cost of a replay without one mechanism and with it, all others being on. */
 private class BenchRow(
@@ -29,6 +29,9 @@ private class BenchRow(
     val before: BenchCost,
     val after: BenchCost,
 ) {
+    /** At least one percent; less can come from the way the bench turns a mechanism off. */
+    val saves: Boolean get() = (before.input - after.input) * PERCENT >= before.input
+
     fun line(): String =
         "| $name | ${before.input} | ${after.input} | ${saved(before.input, after.input)} | " +
             "${saved(before.priced, after.priced)} |"
@@ -101,9 +104,8 @@ class ContextBenchTest {
             val rows = rows { bench.replayEach(BenchSession.all(), it) }
             print("Six sessions of six turns", rows)
 
-            // Six turns are never old, so nothing is cleared.
-            val idle = rows.filter { it.before.input <= it.after.input }.map { it.name }
-            assertEquals(listOf("old results"), idle)
+            // The results of six turns are never old, so nothing is cleared.
+            assertEquals(listOf("outlines", "old results"), rows.filterNot { it.saves }.map { it.name })
         }
 
     @Test
@@ -118,9 +120,7 @@ class ContextBenchTest {
             print("One session of 36 turns", all)
 
             // The sessions also read an outlined file whole, and a pointer to that text is shorter than an outline.
-            (all.associateBy { it.name } - "outlines").values.forEach {
-                assertTrue(it.before.input > it.after.input, it.line())
-            }
+            assertEquals(listOf("outlines"), all.filterNot { it.saves }.map { it.name })
             assertEquals(shipped, bench.replay(session), "a replay is the same every time")
         }
 }
