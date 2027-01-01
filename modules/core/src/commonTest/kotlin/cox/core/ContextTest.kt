@@ -78,7 +78,7 @@ class ContextTest {
     }
 
     @Test
-    fun instructionFilesPrecedeTheSkillsIndexInTheInstructionsBlock() {
+    fun instructionFilesThenSkillsThenMemoryFillTheInstructionsBlock() {
         val head = assemble(emptyList()).system[2].text
         val block = "# Instructions\n## AGENTS.md\nBe terse.\n"
         val index = "# Skills\n- a: b\n"
@@ -95,6 +95,9 @@ class ContextTest {
                 .text
         assertEquals("$head\n$block\n$index", two(Stable(block, index)))
         assertEquals("$head\n$index", two(Stable(skillsIndex = index)))
+        val facts = "Memory index:\n- auth-flow: Login goes through auth.rs.\n"
+        assertEquals("$head\n$block\n$index\n$facts", two(Stable(block, index, facts)))
+        assertEquals("$head\n$facts", two(Stable(memoryIndex = facts)))
         assertEquals("$head\n$block", two(Stable(instructions = block)))
         assertEquals(head, two(Stable()))
     }

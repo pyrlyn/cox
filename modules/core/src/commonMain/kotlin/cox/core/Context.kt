@@ -30,18 +30,25 @@ public data class Surroundings(
 }
 
 /**
- * The repository's text that joins the instructions block: the instruction files and the skills index. The session
- * reads them once when it opens, so the block stays byte for byte the same for every call; this module reads no
- * files.
+ * The repository's text that joins the instructions block: the instruction files, the skills index and the
+ * memory index. The session reads them once when it opens, so the block stays byte for byte the same for every call;
+ * this module reads no files.
  */
 public data class Stable(
     /** The instruction files, as `:ext` renders them; empty when there are none. */
     public val instructions: String = "",
     /** The names and descriptions of the skills the `skill` tool loads; empty when there are none. */
     public val skillsIndex: String = "",
+    /**
+     * The names and descriptions of the facts `memory_get` reads; empty when there are none. It comes last, since a
+     * saved fact changes it for the next session while the parts before it stay the same.
+     */
+    public val memoryIndex: String = "",
 ) {
     internal fun block(head: String): String =
-        listOf(instructions, skillsIndex).filter { it.isNotEmpty() }.fold(head) { block, part -> "$block\n$part" }
+        listOf(instructions, skillsIndex, memoryIndex)
+            .filter { it.isNotEmpty() }
+            .fold(head) { block, part -> "$block\n$part" }
 }
 
 /**
