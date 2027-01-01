@@ -19,6 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -215,5 +216,14 @@ class ChatRequestTest {
                     base("qwen3-coder").copy(messages = listOf(Message(Role.ASSISTANT, emptyList()))),
                 ).messages()
         assertEquals(JsonPrimitive(""), messages.last().jsonObject["content"])
+    }
+
+    // This API caches prefixes by itself: the breakpoints of the core must never leak Anthropic's mark into the body.
+    @Test
+    fun breakpointsNeverReachTheWire() {
+        val request = base("gpt-5").copy(messages = listOf(userText("one"), userText("two")))
+        val body = ChatRequest.body(request.copy(cacheBreakpoints = listOf(1, 2, 3)))
+        assertEquals(ChatRequest.body(request).toString(), body.toString())
+        assertFalse("cache_control" in body.toString())
     }
 }
