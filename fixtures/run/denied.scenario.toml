@@ -1,0 +1,5 @@
+[[turn]]
+tool_calls = [{ name = "write", input = { path = "new.txt", content = "x" } }]
+
+[[turn]]
+text = "done"

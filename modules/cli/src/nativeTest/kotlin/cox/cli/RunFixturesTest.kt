@@ -1,22 +1,22 @@
 package cox.cli
 
+import cox.config.parseToml
 import cox.store.testkit.withHome
 import kotlinx.io.files.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 // Where the archive kept the cases and the scenarios they name; the cases point from one to the other by a relative
 // path, so the scratch tree keeps the archive's layout.
 private const val CASES = "crates/cox/tests/cmd"
 private const val SCENARIOS = "crates/cox-core/tests/scenarios"
 
-/** The archive's trycmd cases of `cox run -p`, each run through the command line in a scratch home. */
+/** The trycmd cases of `cox run -p`, the archive's and cox's own, run through the command line in a scratch home. */
 class RunFixturesTest {
     private val cases =
         CmdFixtures.files
             .filterKeys { '/' !in it && it.endsWith(".toml") }
-            .map { (name, text) -> TrycmdCase.parse(name, text) }
+            .map { (name, text) -> TrycmdCase.of(name.removeSuffix(".toml"), parseToml(text, name)) }
 
     @Test
     fun everyVendoredCaseIsRun() {
@@ -41,6 +41,17 @@ class RunFixturesTest {
     @Test
     fun runDenied() = check("run_denied")
 
+    @Test
+    fun everyOwnCaseHolds() {
+        for (case in ownRunCases()) {
+            withHome { root ->
+                val cwd = Path(root, "work")
+                writeTree(cwd, RunFixtures.files)
+                run(case, cwd, Path(root, "home"))
+            }
+        }
+    }
+
     private fun check(name: String) =
         withHome { root ->
             val case = cases.single { it.name == name }
@@ -52,29 +63,20 @@ class RunFixturesTest {
                 } else {
                     Path(root, CASES)
                 }
-            val home = Path(root, "home")
-            val environment =
-                mapOf("COX_HOME" to home.toString(), "HOME" to home.toString(), "COX_PROVIDER" to "scripted") +
-                    case.env
-            val console = RecordingConsole()
-            val exit = runCli(case.args, Host(console, environment, cwd))
-            val stdout = console.out.joinToString("") { "$it\n" }
-            val stderr = console.err.joinToString("") { "$it\n" }
-            assertEquals(case.expected.code, exit, "exit code of $name; stderr:\n$stderr")
-            case.expected.stdout?.let {
-                assertTrue(
-                    trycmdMatches(it, stdout),
-                    "stdout of $name:\n$stdout\nwanted:\n$it",
-                )
-            }
-            case.expected.stderr?.let {
-                assertTrue(
-                    trycmdMatches(it, stderr),
-                    "stderr of $name:\n$stderr\nwanted:\n$it",
-                )
-            }
+            run(case, cwd, Path(root, "home"))
             if (case.sandbox) assertEquals(inputs(name, ".out"), filesUnder(cwd), "the folder $name leaves")
         }
+
+    private suspend fun run(
+        case: TrycmdCase,
+        cwd: Path,
+        home: Path,
+    ) {
+        val environment =
+            mapOf("COX_HOME" to home.toString(), "HOME" to home.toString(), "COX_PROVIDER" to "scripted") + case.env
+        val console = RecordingConsole()
+        case.check(runCli(case.args, Host(console, environment, cwd)), console)
+    }
 
     private fun inputs(
         name: String,

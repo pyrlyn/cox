@@ -1,0 +1,17 @@
+# A schema with a keyword cox does not check is refused before any session opens.
+bin.name = "cox"
+args = ["run", "-p", "hi", "--json-schema", "schemas/unread.json"]
+stdout = """
+"""
+stderr = """
+Error: --json-schema schemas/unread.json: cox does not check `unevaluatedProperties`
+"""
+
+[status]
+code = 1
+
+[env.add]
+COX_SCENARIO = "match.scenario.toml"
+
+[fs]
+cwd = "."

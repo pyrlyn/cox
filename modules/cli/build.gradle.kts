@@ -79,9 +79,17 @@ kotlin {
             implementation(libs.pyrlyn.kit.loopback)
         }
     }
-    sourceSets.commonTest.dependencies {
-        implementation(libs.kotlinx.coroutines.test)
-        implementation(project(":store-testkit"))
+    sourceSets.commonTest {
+        // cox's own cases of `cox run`: common tests hold them on a session over fakes, native tests through the
+        // command line.
+        kotlin.srcDir(embeddedFixtures("fixtures/run", "cox.cli", "RunFixtures"))
+        dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":provider-testkit"))
+            implementation(project(":sandbox-testkit"))
+            implementation(project(":store-testkit"))
+            implementation(project(":tools"))
+        }
     }
 }
 
