@@ -1,6 +1,6 @@
 package cox.cli
 
-import cox.config.parseToml
+import cox.protocol.CoxJson
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -10,6 +10,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** What a case checks: [stdout] and [stderr] when given (absent is unchecked), and the exit [code]. */
 internal class Expected(
@@ -19,7 +21,7 @@ internal class Expected(
 )
 
 /**
- * One trycmd case of the archive, read the way trycmd reads it: [args] run as `cox`, [expected] checked, [env]
+ * One trycmd case, the archive's or cox's own, read the way trycmd reads it: [args] run as `cox`, [expected] checked, [env]
  * added to the run, and with [sandbox] the run happens in a copy of `<case>.in` that must end up equal to
  * `<case>.out`.
  */
@@ -30,14 +32,26 @@ internal class TrycmdCase(
     val env: Map<String, String>,
     val sandbox: Boolean,
 ) {
+    /** Holds what the run printed on [console] and its [exit] code to what the case expects. */
+    fun check(
+        exit: Int,
+        console: RecordingConsole,
+    ) {
+        val stdout = console.out.joinToString("") { "$it\n" }
+        val stderr = console.err.joinToString("") { "$it\n" }
+        assertEquals(expected.code, exit, "exit code of $name; stderr:\n$stderr")
+        expected.stdout?.let { assertTrue(trycmdMatches(it, stdout), "stdout of $name:\n$stdout\nwanted:\n$it") }
+        expected.stderr?.let { assertTrue(trycmdMatches(it, stderr), "stderr of $name:\n$stderr\nwanted:\n$it") }
+    }
+
     companion object {
-        fun parse(
+        /** The case [name] whose TOML reads as [doc]. */
+        fun of(
             name: String,
-            text: String,
-        ): TrycmdCase {
-            val doc = parseToml(text, name)
-            return TrycmdCase(
-                name = name.removeSuffix(".toml"),
+            doc: JsonObject,
+        ): TrycmdCase =
+            TrycmdCase(
+                name = name,
                 args = (doc["args"] as JsonArray).map { (it as JsonPrimitive).content },
                 expected =
                     Expected(
@@ -51,11 +65,18 @@ internal class TrycmdCase(
                         .orEmpty(),
                 sandbox = ((doc["fs"] as? JsonObject)?.get("sandbox") as? JsonPrimitive)?.content == "true",
             )
-        }
 
         private fun JsonObject.text(key: String): String? = (get(key) as? JsonPrimitive)?.content
     }
 }
+
+/** cox's own cases of `cox run` (`fixtures/run`), read from their JSON twins, since the JVM has no TOML reader. */
+internal fun ownRunCases(): List<TrycmdCase> =
+    RunFixtures.files
+        .filterKeys { it.startsWith("run_") && it.endsWith(JSON) }
+        .map { (name, text) -> TrycmdCase.of(name.removeSuffix(JSON), CoxJson.parseToJsonElement(text) as JsonObject) }
+
+private const val JSON = ".json"
 
 private const val ANY_LINES = "..."
 private const val ANY_TEXT = "[..]"

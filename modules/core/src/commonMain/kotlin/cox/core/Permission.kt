@@ -125,13 +125,23 @@ public class Permission private constructor(
             rule != null -> verdict(Why.RuleAsk(rule), policy)
             granted(call, grants) -> Outcome.Allow(DecidedBy.SESSION)
             policy == ApprovalPolicy.UNTRUSTED && call.risk != Risk.READ_ONLY -> verdict(Why.Policy(policy), policy)
-            else -> verdict(byRisk(call.risk, mode, policy, sandbox), policy)
+            else -> verdict(byRisk(call.risk, mode, policy, confinement(call, sandbox)), policy)
         }
     }
+
+    // `on-failure` trusts the sandbox, so it must not skip the question for a call that never runs in it.
+    private fun confinement(
+        call: ToolCall,
+        sandbox: SandboxMode,
+    ): SandboxMode = if (canonicalTool(call.name) in UNCONFINED) SandboxMode.DANGER_FULL_ACCESS else sandbox
 
     public companion object {
         private const val PLAN_ONLY_READS = "plan mode: only read-only tools run; describe the change instead"
         private const val SHELL = "bash"
+        private const val WEB_FETCH = "web_fetch"
+
+        // Exec calls that cox makes itself, outside the sandbox.
+        private val UNCONFINED = setOf(WEB_FETCH)
 
         // Other harnesses' tool names, mapped onto the tools that do the same work here. A grant or a rule written
         // for one name must hold when the same action arrives under another: `project` runs a shell command and
@@ -140,7 +150,7 @@ public class Permission private constructor(
             mapOf(
                 "project" to SHELL,
                 "rename_symbol" to "edit",
-                "webfetch" to "web_fetch",
+                "webfetch" to WEB_FETCH,
                 "websearch" to "web_search",
                 "multiedit" to "edit",
                 "notebookedit" to "edit",

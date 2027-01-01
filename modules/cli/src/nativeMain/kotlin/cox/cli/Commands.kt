@@ -7,6 +7,7 @@ import cli.ValueKind
 import cli.command
 
 internal const val BIN = "cox"
+internal const val SESSIONS = "sessions"
 internal const val STATS = "stats"
 
 /**
@@ -36,6 +37,7 @@ internal fun coxCommand(): Command =
         }
         runCommand()
         sessionsCommand()
+        expandCommand()
         statsCommand()
         configCommand()
         mcpCommand()
@@ -152,7 +154,7 @@ private fun CommandBuilder.globalFlag(
 }
 
 private fun CommandBuilder.sessionsCommand() {
-    subcommand("sessions") {
+    subcommand(SESSIONS) {
         doc("List / search rollouts.")
         positional("id") {
             valueName = "ID"

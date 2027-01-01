@@ -101,7 +101,8 @@ internal fun String.toCodePoints(): IntArray {
     return out.copyOf(count)
 }
 
-internal fun StringBuilder.appendCp(cp: Int): StringBuilder {
+/** Appends the code point [cp], as a surrogate pair when it needs one. */
+public fun StringBuilder.appendCp(cp: Int): StringBuilder {
     if (cp < SUPPLEMENTARY_START) {
         append(cp.toChar())
     } else {

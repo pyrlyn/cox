@@ -230,6 +230,14 @@ class PermissionTableTest {
                 want = Want.ALLOW,
             ),
             Row(
+                "on-failure asks for an exec call the sandbox does not hold",
+                tool = "web_fetch",
+                subject = "https://example.com/a",
+                risk = Risk.EXEC,
+                policy = ApprovalPolicy.ON_FAILURE,
+                want = Want.ASK,
+            ),
+            Row(
                 "on-failure still asks for writes",
                 tool = "edit",
                 subject = "/repo/a.rs",

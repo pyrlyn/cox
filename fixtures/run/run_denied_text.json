@@ -1,0 +1,23 @@
+{
+  "bin": {
+    "name": "cox"
+  },
+  "args": [
+    "run",
+    "-p",
+    "hi"
+  ],
+  "stdout": "done\n",
+  "stderr": "Error: 1 tool call denied\n",
+  "status": {
+    "code": 2
+  },
+  "env": {
+    "add": {
+      "COX_SCENARIO": "denied.scenario.toml"
+    }
+  },
+  "fs": {
+    "cwd": "."
+  }
+}

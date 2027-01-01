@@ -21,6 +21,7 @@ import cox.tools.TodoTool
 import cox.tools.ToolSearchTool
 import cox.tools.WriteTool
 import cox.tools.shell.ShellClassifier
+import cox.tools.web.WebFetchTool
 import kotlinx.coroutines.CoroutineScope
 
 /** What the built-in tools are made from, beside the [Machine]. */
@@ -84,6 +85,7 @@ public fun builtinTools(
                 MemoryGetTool(sources.memory),
             )
     }
+    machine.web?.let { tools += WebFetchTool(it) }
     tools += extra
     val served = sources.served.associateBy { it.spec.name }
     val local = tools.map { it.spec.name }.toSet()

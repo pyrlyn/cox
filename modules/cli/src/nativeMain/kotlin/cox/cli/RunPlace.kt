@@ -15,13 +15,9 @@ import cox.protocol.ProviderError
 import cox.protocol.ProviderException
 import cox.protocol.SessionId
 import cox.protocol.StoreException
-import cox.protocol.Submission
-import cox.protocol.Tier
 import cox.provider.Credentials
 import cox.provider.testkit.Scenario
 import cox.provider.testkit.Scripted
-import cox.sanitize.sanitize
-import cox.sanitize.scrub
 import cox.session.McpHost
 import cox.session.Opened
 import cox.session.Origin
@@ -44,7 +40,6 @@ import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.readString
 import kotlinx.serialization.SerializationException
-import kotlin.time.Duration.Companion.seconds
 
 /** Where one `cox run` runs: the folder of the line (after `--cwd`), the cox home, and the host it reads from. */
 internal class RunPlace(
@@ -92,33 +87,28 @@ internal suspend fun runHeadless(
     return guarded(console) { detached ->
         // Both are refused before a session opens, so a mistyped line costs nothing.
         val prompt = prompt(matches, place.host) ?: throw Refused(NO_LISTING)
-        val asked = Asked(prompt, format(matches), answerSchema(matches, place.cwd))
-        val opened = open(matches, loaded, place, detached)
-        // A server that did not start or could not be sandboxed: the run goes on without it.
-        opened.warnings.forEach { console.err("cox: warning: ${sanitize(scrub(it))}") }
-        val outcome =
-            try {
-                turn(opened, matches, place.host, asked)
-            } finally {
-                opened.close()
-            }
-        print(outcome, asked.format, console)
-        outcome.exitCode()
+        val asked = asked(prompt, matches, place.cwd)
+        headless(open(matches, loaded, place, detached), asked, console, place.host.stdin)
     }
 }
 
 // The archive's `cox run` without a prompt listed the sessions to resume; that listing comes with `cox sessions`.
 private const val NO_LISTING = "`cox run` needs a prompt (-p or --prompt-stdin); the resume listing is not built yet"
 
-private class Asked(
-    val prompt: String,
-    val format: OutputFormat,
-    val schema: AnswerSchema?,
-)
-
-private fun format(matches: Matches): OutputFormat {
-    val wire = matches.value("output_format") ?: OutputFormat.TEXT.wire
-    return OutputFormat.of(wire) ?: throw Refused("unknown --output-format `$wire` (text | json | stream-json)")
+private fun asked(
+    prompt: String,
+    matches: Matches,
+    cwd: Path,
+): Asked {
+    val deep = matches.flag("deep")
+    return Asked(
+        prompt = prompt,
+        format = outputFormat(matches.value("output_format")),
+        schema = answerSchema(matches, cwd),
+        deep = deep,
+        // Only a flag is think consent: `--deep`, or `--mode architect` like it.
+        confirmThink = deep || matches.value("mode") == ARCHITECT,
+    )
 }
 
 private suspend fun prompt(
@@ -137,45 +127,6 @@ private suspend fun open(
     val resume = resumed(matches, place.home, Path(place.places().cwd))
     // Headless: no login prompt, so a server that wants one is a warning and the run goes on.
     return place.open(config, matches.value("answer"), resume?.let(Origin::Resume), detached)
-}
-
-private suspend fun turn(
-    opened: Opened,
-    matches: Matches,
-    host: Host,
-    asked: Asked,
-): Outcome {
-    val session = opened.session
-    val deep = matches.flag("deep")
-    // Only a flag is think consent: `--deep`, or `--mode architect` like it.
-    val confirmThink = deep || matches.value("mode") == ARCHITECT
-    if (deep) session.submit(Submission.SwitchModel(Tier.THINK))
-    // With any policy but `never` a driver answers asks on stdin, within `hooks.timeout_s`.
-    val timeout =
-        if (opened.config.permissions.approval == ApprovalPolicy.NEVER) null else opened.config.hooks.timeoutS.seconds
-    val approver = Approver(timeout) { host.stdin() }
-    val output = Output(asked.format, host.console)
-    val outcome = drive(session, Submission.UserTurn(asked.prompt, emptyList(), confirmThink), approver, output)
-    asked.schema?.hold(outcome) { retry ->
-        drive(session, Submission.UserTurn(retry, emptyList(), confirmThink), approver, output, outcome)
-    }
-    return outcome
-}
-
-private fun print(
-    outcome: Outcome,
-    format: OutputFormat,
-    console: Console,
-) {
-    when (format) {
-        OutputFormat.TEXT -> console.out(outcome.result)
-        OutputFormat.JSON -> console.out(outcome.summary().toString())
-        OutputFormat.STREAM_JSON -> console.out(outcome.resultLine().toString())
-    }
-    if (outcome.schemaErrors.isNotEmpty()) {
-        console.err("Error: the answer does not match --json-schema after one retry:")
-        outcome.schemaErrors.forEach { console.err("- $it") }
-    }
 }
 
 private const val ARCHITECT = "architect"
