@@ -422,8 +422,8 @@ class TurnTest {
             val opened = open(scenario("text_only"))
             opened.session.events.receive()
 
-            opened.session.submit(Submission.Compact())
+            opened.session.submit(Submission.Rename("name"))
 
-            assertEquals(Event.Notice(Level.WARN, "Compact is not supported yet"), opened.session.events.receive())
+            assertEquals(Event.Notice(Level.WARN, "Rename is not supported yet"), opened.session.events.receive())
         }
 }

@@ -159,7 +159,11 @@ public class Session private constructor(
             }
 
             is Submission.Rewind, Submission.Redo, is Submission.RevertFile, is Submission.RevertHunk -> {
-                rewind(submission)
+                rewrite { idle -> Rewinder(live, idle).handle(submission) }
+            }
+
+            is Submission.Compact -> {
+                rewrite { idle -> Compaction.asked(live, idle, submission.focus) }
             }
 
             Submission.Shutdown -> {}
@@ -210,10 +214,10 @@ public class Session private constructor(
     }
 
     // Files and history must not move under a running turn; holding the turn lock also keeps one from starting.
-    private suspend fun rewind(submission: Submission) {
+    private suspend fun rewrite(work: suspend (idle: Boolean) -> Unit) {
         val idle = turns.tryLock()
         try {
-            Rewinder(live, idle).handle(submission)
+            work(idle)
         } catch (e: StoreException) {
             live.emit(Event.Error(CoreError.Store(e.error), fatal = false))
         } finally {

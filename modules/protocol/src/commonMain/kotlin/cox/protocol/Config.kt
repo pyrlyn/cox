@@ -179,6 +179,8 @@ public data class ContextConfig(
     public val toolOutputTailLines: Int = DEFAULT_TOOL_OUTPUT_TAIL_LINES,
     /** A read repeated within this many provider calls becomes a pointer to the earlier result; 0 turns that off. */
     public val dedupWindowTurns: Int = DEFAULT_DEDUP_WINDOW_TURNS,
+    /** A request over this part of the model's window has the conversation compacted first. */
+    public val compactAt: Double = DEFAULT_COMPACT_AT,
     /** The newest turns, the running one included, that always reach the model as they were. */
     public val keepTurns: Int = DEFAULT_KEEP_TURNS,
     /** The turns a tool result stays whole, its own included; then a marker for its archive row may replace it. */
@@ -189,6 +191,7 @@ public data class ContextConfig(
         public const val DEFAULT_TOOL_OUTPUT_HEAD_LINES: Int = 60
         public const val DEFAULT_TOOL_OUTPUT_TAIL_LINES: Int = 20
         public const val DEFAULT_DEDUP_WINDOW_TURNS: Int = 8
+        public const val DEFAULT_COMPACT_AT: Double = 0.75
         public const val DEFAULT_KEEP_TURNS: Int = 2
         public const val DEFAULT_MICROCOMPACT_AFTER_TURNS: Int = 6
         public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000

@@ -8,14 +8,14 @@ tags:
 # K8: context economy
 
 Status: **started**. What a tool result costs a request is limited: a long result is cut, a repeated read becomes a
-pointer, an old result becomes a marker. The rest of the milestone is listed under [[#Left in K8|Left in K8]].
+pointer, an old result becomes a marker. Near the limit of the window the old turns become a summary. The rest of the milestone is listed under [[#Left in K8|Left in K8]].
 
 The exit check in [plan.md](../plan.md) is a bench table with measured numbers, so no saving is claimed here yet.
 Tracking issue: [#111](https://github.com/pyrlyn/cox/issues/111).
 
 ## The rule
 
-**Nothing is lost.** The loop archives every tool output whole before anything shortens it, and what stands in its
+**Nothing is lost** from the rollout and the archive. The loop archives every tool output whole before anything shortens it, and what stands in its
 place names the archive row, so `expand` (which asks nobody for approval) shows the rest. A result that could not be
 archived is never shortened.
 
@@ -82,6 +82,30 @@ Which turns are cleared is computed from the messages alone, by playing the sess
 kept and no event is written, so a resumed session sends what the live one did. A clearing also empties the table of
 repeated reads: a pointer should not send the model to a result the request no longer carries.
 
+## Compaction
+
+`Compaction` and `Summariser` in `:core`, the archive's `compact.rs`. One summary takes the place of every turn but the
+last `context.keep_turns` (2, never fewer than the running one).
+
+**When.** Before a provider call whose estimated request is over `context.compact_at` (0.75) of the model's window, also
+in the middle of a turn; and on `/compact [focus]` between turns. The estimate counts the request as it is sent, after
+old results were replaced. A request that is still over the limit afterwards is sent, and the provider decides.
+
+**How.** The `PreCompact` hook may block it. The model of the `compact` job (`cheap` by default) gets the old turns as
+plain text and writes the summary under fixed headings. The call is a row in the usage ledger and counts against the
+budget. Then three events follow: the summary's `ItemStarted` and `ItemDone`, and `Compacted` with the prompts of the
+turns that went. `PostCompact` runs last.
+
+**It only appends.** The rollout keeps every event. The fold of `Compacted` in `History` drops the turns and puts the
+summary first, for the live session and for a resumed one alike. The turns that stay keep their numbers, so `/rewind`
+still finds them. A rewind to a turn that was compacted away leaves the summary, which may speak of that turn.
+
+**When the small model's window is too short** it is asked again with each tool call and result cut to 200 characters
+at either end, then with the middle of the whole transcript left out.
+
+**When it fails** (no answer, or under 500 characters, which would throw the session's memory away for nothing) a notice
+says why and the conversation stays. The turn goes on without a second try; the next turn tries again.
+
 ## Where it differs from the archive
 
 | Subject | Archive | Here | Why |
@@ -91,13 +115,21 @@ repeated reads: a pointer should not send the model to a result the request no l
 | `expand` repeated | a pointer | the text | It is how a pointer is followed |
 | An old result | a text block in place of the result | a tool result with the marker as its text | Anthropic's API refuses a `tool_use` that the next message does not answer |
 | When old results go | each turn, those of one more turn | together, when that frees enough | The prompt cache |
+| A request still too long after compaction | the turn stops with `Budget` | it is sent | The limit is three quarters of the window and the estimate is rough |
+| Old results when the limit is near | all but those of `keep_turns` go before a compaction | no extra step | The next turn would clear them anew, and the prompt cache with them |
+| After a failed summary | paused until `/compact` | tried again in the next turn | One failed call should not turn it off for the session |
+| A transcript too long for the summariser | ends with the facts read from tool calls | ends with the two ends of the transcript | Those facts are not ported yet |
+| `/compact` during a turn | runs beside it | a notice | The turn compacts by itself when it has to |
 | A conversation rewind | keeps the table | clears it | The pointer would name a result the model no longer has |
 | The output of a plugin's own tool call | cut | whole | A program asked for it, not the model |
 | A JSON value on one line | folded as a tree | whole | `json_tree.rs` is not ported yet |
 
 ## Left in K8
 
-- Folding of JSON output, compaction and the summary it writes.
+- Folding of JSON output.
+- In compaction: the files, errors and last request read from the tool calls instead of the model's memory
+  (`compaction.strategy`), the list of archive rows that still expand, the running tasks and open todos, a retry after
+  the provider refused a request as too long, and the plugin advice to compact earlier (`decide.compact`).
 - Subagents and background tasks, the repo map, LSP diagnostics, worktrees.
 - The bench that measures all of it.
 
@@ -105,5 +137,5 @@ repeated reads: a pointer should not send the model to a result the request no l
 
 ```sh
 ./gradlew :core:jvmTest --tests "cox.core.ShownTest" --tests "cox.core.VisibleTextTest" \
-  --tests "cox.core.Microcompact*"
+  --tests "cox.core.Microcompact*" --tests "cox.core.CompactionTest"
 ```

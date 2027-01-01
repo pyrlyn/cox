@@ -1,5 +1,6 @@
 package cox.core
 
+import cox.protocol.ItemId
 import cox.protocol.TurnId
 
 /**
@@ -19,7 +20,13 @@ internal class TurnMarks {
     // A checkpoint names its turn by id, a mark by seq.
     private val seqs = HashMap<TurnId, Int>()
 
+    // The item that holds the prompt of a turn, by seq: what a compaction names the turns it took by.
+    private val asked = HashMap<Int, ItemId>()
+
     val all: List<TurnMark> get() = marks.toList()
+
+    /** The prompt of each turn in [all]. */
+    val prompts: List<ItemId?> get() = marks.map { asked[it.seq] }
 
     fun start(
         turn: TurnId,
@@ -28,6 +35,25 @@ internal class TurnMarks {
     ) {
         seqs[turn] = seq
         marks += TurnMark(seq, index)
+    }
+
+    /** [item] is the prompt of the turn that started last, unless that turn has one. */
+    fun prompt(item: ItemId) {
+        val turn = marks.lastOrNull()?.seq ?: return
+        if (turn !in asked) asked[turn] = item
+    }
+
+    /**
+     * Forgets the turns whose prompts are in [dropped], with the turns before them. One message, the summary, stands
+     * for them, so the rest move up. Returns where the messages of the rest began; null when nothing was forgotten.
+     */
+    fun compact(dropped: List<ItemId>): Int? {
+        val last = prompts.indexOfLast { it in dropped }
+        val cut = marks.getOrNull(last + 1)?.index
+        if (last < 0 || cut == null) return null
+        marks.subList(0, last + 1).clear()
+        marks.forEachIndexed { at, mark -> marks[at] = mark.copy(index = mark.index - cut + 1) }
+        return cut
     }
 
     /** [files] more files checkpointed in [turn]; a turn that is not a main one, or was cut, has no mark to count. */

@@ -64,6 +64,10 @@ public class History {
     internal val turnMarks: List<TurnMark>
         get() = marks.all
 
+    /** The item that holds the prompt of each turn in [turnMarks]; null for one that never got its prompt. */
+    internal val turnPrompts: List<ItemId?>
+        get() = marks.prompts
+
     /** Where the full output of every finished call was archived. */
     public val archives: Map<CallId, ArchiveRef>
         get() = refs.toMap()
@@ -99,7 +103,7 @@ public class History {
             }
 
             is Event.ModelSwitched -> {
-                forgetThinking()
+                log.forgetThinking()
             }
 
             is Event.TurnDone -> {
@@ -111,12 +115,29 @@ public class History {
                 marks.checkpoint(event.turn, event.files.size)
             }
 
-            // The user's cut: the conversation stops before the turn. The rollout keeps every line, so the cut is
-            // the fold's to replay.
+            is Event.Rewound, is Event.Compacted -> {
+                shorten(event)
+            }
+
+            else -> {}
+        }
+    }
+
+    // The rollout keeps every line, so what shortens the conversation is the fold's to replay.
+    private fun shorten(event: Event) {
+        when (event) {
+            // The user's cut: the conversation stops before the turn.
             is Event.Rewound -> {
                 if (event.conversation) {
                     flush()
                     marks.cut(event.toTurn)?.let { log.subList(it, log.size).clear() }
+                }
+            }
+
+            is Event.Compacted -> {
+                marks.compact(event.dropped)?.let { cut ->
+                    log.replaceWithLast(cut)
+                    turnStart = (turnStart - cut + 1).coerceAtLeast(0)
                 }
             }
 
@@ -158,6 +179,7 @@ public class History {
             is ItemKind.UserMessage -> {
                 val hooked = kind.context?.let { listOf(Content.Text(it)) }.orEmpty()
                 log += Message(Role.USER, Context.attachedContent(kind.text, kind.attachments) + hooked)
+                marks.prompt(item)
             }
 
             is ItemKind.Summary -> {
@@ -218,13 +240,6 @@ public class History {
         }
     }
 
-    // A signature binds a thinking block to the model that wrote it.
-    private fun forgetThinking() {
-        val kept = Router.stripThinking(log)
-        log.clear()
-        log += kept
-    }
-
     // A wire refuses a `tool_use` that the next message does not answer. So a batch that was stopped keeps the
     // results it has, a stopped call's "cancelled" included, and a call that never reported back is answered here.
     // The fold does it, not the loop, so a resumed session sends what the live one would have.
@@ -260,6 +275,20 @@ public class History {
             return history
         }
     }
+}
+
+// A signature binds a thinking block to the model that wrote it.
+private fun MutableList<Message>.forgetThinking() {
+    val kept = Router.stripThinking(this)
+    clear()
+    addAll(kept)
+}
+
+// A summary is recorded after the turns it stands for and read before the ones that were kept.
+private fun MutableList<Message>.replaceWithLast(until: Int) {
+    val summary = removeAt(lastIndex)
+    subList(0, until).clear()
+    add(0, summary)
 }
 
 // A wire wants the results right after the calls they answer, so the images the tools returned follow them all.
