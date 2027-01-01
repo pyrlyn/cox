@@ -99,9 +99,9 @@ silence. The order of the decision is the archive's:
 
 The exec cell of the matrix lets `on-failure` run a command without asking when a sandbox would hold it. The gate
 therefore judges with the mode in effect, not the configured one: `SessionSetup.confines` is false by default, and
-then the decision is made as for `danger-full-access`, which asks. `BashTool` does confine its command now, but
-nothing assembles a session with it yet. Whoever does (K5, [#127](https://github.com/pyrlyn/cox/issues/127))
-sets the flag together with the tool, and only on a host where `Sandbox.active` names a backend.
+then the decision is made as for `danger-full-access`, which asks. Since K5 `openSession` of `:session` sets the
+flag, and only on a host where a sandbox backend is found; without one `on-failure` becomes `on-request` and the
+session opens with a security notice ([[k5-surfaces|K5]]).
 
 ### A call is told its workspace
 
@@ -273,8 +273,8 @@ Approved in [#125](https://github.com/pyrlyn/cox/issues/125) and in the build; v
   `PathProbe`, a command runner, and with it `bash`, which refuses on Windows as it did in the archive. The
   common guard already knows Windows paths (drive letters, UNC, reserved names) and is tested against a
   Windows-style tree.
-- A session with these tools ([#127](https://github.com/pyrlyn/cox/issues/127), K5): nobody constructs
-  `BashTool` with `PosixCommandRunner` and `posixBashHost()` or sets `SessionSetup.confines` yet.
+- A session with these tools ([#127](https://github.com/pyrlyn/cox/issues/127)) came with K5: `openSession` and
+  `builtinTools` of `:session` put them together from the `Machine` of the host.
 - The subagent half of the question test (K8).
 
 ## How to check
