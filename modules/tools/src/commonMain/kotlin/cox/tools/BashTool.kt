@@ -58,14 +58,12 @@ private const val UNAVAILABLE = "`bash` is not available on Windows yet"
 private val FIXED_ENV: Map<String, String> = mapOf("NO_COLOR" to "1", "PAGER" to "cat", "GIT_PAGER" to "cat")
 
 private fun description(defaultShell: String): String =
-    "Runs a shell command line in the workspace and returns its output (stdout and stderr interleaved, ANSI " +
-        "stripped) followed by `[exit <code> in <ms>]`. Output streams while the command runs; a long-running " +
-        "command is stopped after `$TIMEOUT_S` seconds (default $DEFAULT_TIMEOUT_S). Prefer the dedicated `read`, " +
-        "`grep`, `glob` and `edit` tools for file work; use `bash` for builds, tests, git and anything that needs " +
-        "a process. `$SHELL` picks the interpreter ($defaultShell by default, or " +
+    "Run a shell command line in the workspace; returns stdout and stderr interleaved (ANSI stripped), then " +
+        "`[exit <code> in <ms>]`. Stopped after `$TIMEOUT_S` seconds (default $DEFAULT_TIMEOUT_S). Use `read`, " +
+        "`grep`, `glob` and `edit` for file work, `bash` for builds, tests, git and anything that needs a process. " +
+        "`$SHELL` picks the interpreter ($defaultShell by default, or " +
         ShellName.entries.filter { it != ShellName.SH }.joinToString(", ") { "`${it.id}`" } +
-        " when the command line needs that shell's syntax); it errors if the shell is not installed. Pass " +
-        "`$BACKGROUND: true` for a server or watcher you do not want to wait for."
+        ", if installed). `$BACKGROUND: true` for a server or watcher you do not want to wait for."
 
 private fun inputSchema(): JsonObject =
     buildJsonObject {

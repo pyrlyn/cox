@@ -248,6 +248,8 @@ Found and not fixed: a wrapper flag that takes a value hides the wrapped command
 | The network test of the sandbox | fetched `example.com` | a listener on `127.0.0.1` | No test reaches outside the machine, and the allowed run proves the listener was reachable |
 | `atomic_write_trusted` | writes the docs cache outside every root | not ported | Its only caller is the docs tool (K8) |
 | `Relay.ask` | takes the asking subagent as `source` | no `source` yet | There are no subagents before K8 |
+| A long `read` | capped at 64 KiB, with a hint to raise the cap | capped at 32 KiB at a line boundary; the last line names the range to read next | A large file costs half as much per call, and the model goes on from where it stopped ([#93](https://github.com/pyrlyn/cox/issues/93)) |
+| Tool descriptions | as long as they grew | `read`, `edit` and `bash` at most 600 characters, and all specs a request always carries at most 9,200 bytes (`ToolSpecBudgetTest`) | They are sent with every call |
 | A real path of `PATH_MAX` bytes or more on Linux | read in full | refused as an I/O error | `readlink` cannot say a result was cut short, and a cut path must not pass the root check |
 
 Kept as the archive had it, and worth knowing: a run that ends on its own does not signal its process group, so
