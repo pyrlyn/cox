@@ -30,6 +30,7 @@ internal class Turn(
 ) {
     private val id = TurnId.new()
     private val setup = live.setup
+    private val images = ToolImages(live)
     private var providerCalls = 0
     private var started = false
     private var done = false
@@ -144,6 +145,7 @@ internal class Turn(
     private suspend fun finish(stop: StopReason) {
         if (done) return
         done = true
+        images.report()
         // Informational: the verdict is not applied, and only a turn that ended by itself has one.
         if (stop == StopReason.EndTurn) HookSite(live).fire(HookEvent.STOP)
         live.emit(Event.TurnDone(id, stop))
@@ -184,7 +186,8 @@ internal class Turn(
         return decision == Budget.Decision.STOP
     }
 
-    private suspend fun call(route: Route): StopReason? = Exchange(live, id, providerCalls, interrupt).run(route)
+    private suspend fun call(route: Route): StopReason? =
+        Exchange(live, id, providerCalls, interrupt, images).run(route)
 
     private companion object {
         const val TIERS_KEY = "tiers"

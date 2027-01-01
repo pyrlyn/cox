@@ -21,6 +21,7 @@ internal class Exchange(
     // Which provider call of the turn this is, from 1.
     private val ordinal: Int,
     private val interrupt: Deferred<Unit>,
+    private val images: ToolImages,
 ) {
     private val setup = live.setup
 
@@ -115,7 +116,7 @@ internal class Exchange(
             }
 
             else -> {
-                ToolBatch(live, turn, interrupt).run(reply.calls)
+                ToolBatch(live, turn, interrupt, images, route.model).run(reply.calls)
                 if (interrupt.isCompleted) StopReason.Interrupted else null
             }
         }
