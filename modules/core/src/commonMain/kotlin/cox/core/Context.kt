@@ -265,6 +265,4 @@ public object Context {
 
     // In the order the shares are rounded: a later segment takes what rounding left over.
     private enum class Segment { TOOLS, SYSTEM, INSTRUCTIONS, VOLATILE, HISTORY }
-
-    private fun utf8Bytes(text: String): Long = text.encodeToByteArray().size.toLong()
 }

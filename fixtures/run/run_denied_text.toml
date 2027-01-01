@@ -1,0 +1,18 @@
+# A call nobody approved: the answer is on stdout as always, and stderr says why the run exits 2.
+bin.name = "cox"
+args = ["run", "-p", "hi"]
+stdout = """
+done
+"""
+stderr = """
+Error: 1 tool call denied
+"""
+
+[status]
+code = 2
+
+[env.add]
+COX_SCENARIO = "denied.scenario.toml"
+
+[fs]
+cwd = "."

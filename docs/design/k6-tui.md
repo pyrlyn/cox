@@ -344,8 +344,6 @@ the two whole-screen shots are corrected, and differ from the archive only in th
 - The subagent's name on a relayed approval or question (`approval_modal_shows_source_agent`,
   `ask_user_surface_shows_which_agent_is_asking`): drawn by the same `askedBy` row, deferred to K8 with subagents.
 - The plugin grant and removal dialogs: K7. `ask` and `askNext` are where a K7 grant joins the same queue.
-- Wiring an MCP server's elicitation from `:mcp` into the session's `QuestionAsked` with an `mcp:<server>` source;
-  the modal is ready for it.
 
 ## Overlays, agents and themes (K6o)
 

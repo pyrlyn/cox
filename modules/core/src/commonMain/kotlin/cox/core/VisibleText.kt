@@ -16,7 +16,6 @@ internal data class VisibleLimits(
 internal object VisibleText {
     // Two equal lines cost about as much as the count that would replace them.
     private const val MIN_RUN = 3
-    private const val KIB = 1024
     private const val FOLDED = "repeated lines folded"
     private val DIAGNOSTIC_WORDS = listOf("error", "panicked", "failed", "warning:")
     private val DIGITS = Regex("[0-9]+")
@@ -83,8 +82,6 @@ internal object VisibleText {
         return pieces.dropLast(1).map { it.removeSuffix("\r") } + if (last.isEmpty()) emptyList() else listOf(last)
     }
 
-    private fun utf8Bytes(text: String): Int = text.encodeToByteArray().size
-
     /** Cuts [lines] of a text of [bytes] bytes. Folded lines are not [ranged]: their numbers are not the archive's. */
     private class Cut(
         private val lines: List<String>,
@@ -112,10 +109,9 @@ internal object VisibleText {
             head: Int,
             tail: Int,
         ): String {
-            val kib = (bytes + KIB - 1) / KIB
             val where =
                 if (ranged) "expand #$id lines ${head + 1}–${lines.size - tail}" else "$FOLDED; expand #$id"
-            return "[… $kib KiB archived; $where]"
+            return "[… ${kib(bytes.toLong())} KiB archived; $where]"
         }
     }
 }

@@ -116,7 +116,10 @@ public class StandIns(
     public val provider: Provider? = null,
     /** Tools another party backs (the ACP client's), which take the place of the built-in ones of their names. */
     public val tools: List<Tool> = emptyList(),
-    /** Someone is at the surface to answer `ask_user`, so its questions are asked and [SessionSpec.answer] unused. */
+    /**
+     * Someone is at the surface to answer: `ask_user`'s questions are asked and [SessionSpec.answer] is unused, and an
+     * MCP server may elicit.
+     */
     public val asks: Boolean = false,
     /**
      * The provider sidecar that makes the configured provider's calls in place of its native wire, by Koog in a JVM
@@ -215,10 +218,14 @@ public suspend fun openSession(
     var servers: Connections? = null
     var plugins: SessionPlugins? = null
     var opened = false
+    val asker = SessionAsker()
     try {
         spec.resume?.let { lock = claim(store, it, spec.surface) }
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
-        if (mcp != null && settled.mcp.enabled) servers = McpServers(settled, places, machine, mcp).connect(store)
+        if (mcp != null && settled.mcp.enabled) {
+            val person = asker.takeIf { spec.standIns.asks }
+            servers = McpServers(settled, places, machine, mcp).connect(store, ask = person)
+        }
         val memory = memoryHome(places.home, places.cwd)
         val extensions = readExtensions(places, settled, machine.home.headers, memory)
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
@@ -246,6 +253,7 @@ public suspend fun openSession(
         val claimed = lock ?: claim(store, session.id, spec.surface)
         firstNotices(session, plugins?.live, approval, runsCommands = shell != null, config)
         plugins?.bind(session, detached)
+        asker.bind(session)
         val warnings = extensions.notices + servers?.notices.orEmpty() + joined.warnings + moved
         presence?.begin(session.id)
         export.telemetry?.start()

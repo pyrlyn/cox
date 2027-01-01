@@ -4,10 +4,13 @@ import cox.protocol.CallId
 import cox.protocol.Event
 import cox.protocol.Level
 import cox.protocol.ProviderEvent
+import cox.protocol.Source
 import cox.protocol.StopReason
 import cox.protocol.Submission
 import cox.tools.Answers
 import cox.tools.AskUserTool
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,6 +106,36 @@ class QuestionTest {
 
             assertEquals(StopReason.Interrupted, stopOf(events))
             assertFalse(toolResults(events).single().first, "the call did not get an answer")
+            assertTrue(late.text.startsWith("no question pending"), late.text)
+        }
+
+    /** An MCP server asks through the session itself, with no call and no turn of its own. */
+    @Test
+    fun someoneElseAsksInTheirOwnNameOutsideATurn() =
+        runTest {
+            val opened = open(Staged({ say("a") }))
+            val session = opened.session
+            val answer = async { session.ask("mcp:forms", "your name?", listOf("Ada")) }
+
+            val asked = session.events.until { it is Event.QuestionAsked }.last() as Event.QuestionAsked
+            session.submit(Submission.Answer(asked.callId, "Ada"))
+
+            assertEquals("Ada", answer.await())
+            assertEquals(Source(session.id, "mcp:forms"), asked.source)
+            assertTrue(asked in opened.store.rolloutRead(session.id).events)
+        }
+
+    @Test
+    fun anAskerThatGoesAwayWithdrawsItsQuestion() =
+        runTest {
+            val session = open(Staged({ say("a") })).session
+            val answer = async { session.ask("mcp:forms", "your name?", emptyList()) }
+
+            val asked = session.events.until { it is Event.QuestionAsked }.last() as Event.QuestionAsked
+            answer.cancelAndJoin()
+            session.submit(Submission.Answer(asked.callId, "Ada"))
+
+            val late = session.events.until { it is Event.Notice }.last() as Event.Notice
             assertTrue(late.text.startsWith("no question pending"), late.text)
         }
 }

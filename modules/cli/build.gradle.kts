@@ -39,6 +39,9 @@ kotlin {
             // Claude Code's settings.json joins the config load as the import layer.
             implementation(project(":ext"))
             implementation(project(":sanitize"))
+            // `cox expand` picks lines as the `expand` tool does; the terminal UI lists the `@` files through the
+            // tools' confined walk.
+            implementation(project(":tools"))
             // The terminal UI, whose terminal is POSIX only (tessera has no Windows target, so Windows keeps the
             // message); `cox sessions` indents a child session as its `/resume` picker does on every target.
             implementation(project(":tui"))
@@ -61,8 +64,7 @@ kotlin {
     }
     sourceSets.named("posixMain") {
         dependencies {
-            // The terminal UI's lists: the `@` files through the tools' confined walk, `/resume`'s project slug.
-            implementation(project(":tools"))
+            // The terminal UI's `/resume` list: the project slug.
             implementation(project(":memory"))
         }
     }
@@ -77,9 +79,17 @@ kotlin {
             implementation(libs.pyrlyn.kit.loopback)
         }
     }
-    sourceSets.commonTest.dependencies {
-        implementation(libs.kotlinx.coroutines.test)
-        implementation(project(":store-testkit"))
+    sourceSets.commonTest {
+        // cox's own cases of `cox run`: common tests hold them on a session over fakes, native tests through the
+        // command line.
+        kotlin.srcDir(embeddedFixtures("fixtures/run", "cox.cli", "RunFixtures"))
+        dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(project(":provider-testkit"))
+            implementation(project(":sandbox-testkit"))
+            implementation(project(":store-testkit"))
+            implementation(project(":tools"))
+        }
     }
 }
 

@@ -53,13 +53,25 @@ internal class Exchange(
 
     private suspend fun request(route: Route): Request {
         val moved = live.dial { routed != null }
-        val (messages, turnStart, found) = live.read { Triple(messages, turnStart, foundTools) }
+        val (cleared, turnStart, found) = live.read { Triple(cleared(), turnStart, foundTools) }
+        forgetCleared(cleared.turns)
+        val all = cleared.messages
         // A turn moved to another tier must not replay the thinking of earlier turns: a signature binds a block
         // to the model that wrote it. Only this request leaves them out; the history keeps them.
-        val sent =
-            if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
+        val sent = if (moved) Router.stripThinking(all.take(turnStart)) + all.drop(turnStart) else all
         val around = Surroundings(setup.cwd, date = "", mode = live.mode(), hookContext = live.dial { startupContext })
         return Context.assemble(sent, route, offeredTools(setup.tools.map { it.spec }, found), around, setup.stable)
+    }
+
+    private fun History.cleared(): Microcompact.Cleared =
+        Microcompact(setup.config.context).clear(messages, turnMarks.map { it.index }, archives)
+
+    // A pointer must not send the model to a result that this request no longer carries.
+    private suspend fun forgetCleared(turns: Int) {
+        live.dial {
+            if (turns != clearedTurns) dedup.clear()
+            clearedTurns = turns
+        }
     }
 
     // The window is the configured row of the model, else what the provider itself reports when that is a real
