@@ -236,6 +236,7 @@ Found and not fixed: a wrapper flag that takes a value hides the wrapped command
 | Whitespace in `scrub`, anchors and `edit` | Rust `char::is_whitespace` | the same Unicode set, written out once in `:sanitize` | Kotlin's `isWhitespace` differs (U+001C..U+001F, U+0085) |
 | Order of staged changes | byte order of the path | UTF-16 order | Differs only for paths with characters above U+FFFF |
 | Tokens of `tool_search` | Rust `char::is_alphanumeric` | `isLetterOrDigit` plus letter and other numbers | The same for all text in the Basic Multilingual Plane |
+| What `tool_search` found | any tool's `structured.discovered` counts; forgotten when the session is resumed | only the answer of `tool_search` counts; part of the history fold, so a resumed or rewound session keeps it | Another tool's structured output is its own data, and the calls in the history need their schemas |
 | Archive ids in `expand` | any case | upper-cased before parsing | The Kotlin `ArchiveId` accepts upper case only |
 | The file tools | free functions over `std::fs` | classes constructed with a `ConfinedFiles` | Common code has no filesystem, and the same tool then runs against the in-memory tree |
 | Input schemas | derived with `schemars` | written by hand | No derive of that kind in Kotlin; the wording of an input error differs with it |
@@ -256,6 +257,14 @@ Kept as the archive had it, and worth knowing: a run that ends on its own does n
 a background job that stays quiet outlives the call (one that keeps writing is killed after half a second);
 Landlock skips a writable path that does not exist; `bwrap` is looked up on `PATH`
 ([#130](https://github.com/pyrlyn/cox/issues/130)).
+
+### Deferred tools
+
+A deferred tool (`ask_user`, the memory tools, MCP and plugin tools) is not in the request until the model finds it.
+`offeredTools` in `:core` builds the list: the core tools by name, then the found ones in the order they were found.
+A find therefore appends to the list and moves nothing, and the provider's prompt cache starts over once, which a
+notice says. The permission engine judges a found tool like any other.
+`context.deferred_tools = false`, which offered everything at once in the archive, is not read yet.
 
 ## Libraries
 

@@ -79,7 +79,10 @@ internal class ToolBatch(
         }
         results += execute(cleared)
         val done = calls.map { it.id to (results[it.id] ?: failed("tool did not return")) }
+        val known = live.read { foundTools }
         done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, images.admit(result, model))) }
+        val added = live.read { foundTools } - known.toSet()
+        if (added.isNotEmpty()) live.emit(FoundTools.notice(added))
         // Tool results are text the user will search for.
         live.index(done.joinToString("\n") { it.second.visible })
         return done

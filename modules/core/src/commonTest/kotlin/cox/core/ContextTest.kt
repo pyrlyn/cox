@@ -55,9 +55,7 @@ class ContextTest {
         Context.assemble(
             messages,
             route,
-            STUB_TOOLS.map {
-                it.spec
-            },
+            offeredTools(STUB_TOOLS.map { it.spec }),
             Surroundings(CWD, date = "2026-12-03", mode = mode),
         )
 
