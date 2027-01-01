@@ -19,7 +19,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The state of a session that is not a fold of its events: it lasts as long as the process. */
-internal class Dials {
+internal class Dials(
+    /** The read-only results the model saw lately. */
+    val dedup: Dedup,
+) {
     var overrides = Overrides()
 
     // The tier one turn was moved to; set for that turn only.
@@ -27,6 +30,9 @@ internal class Dials {
     var spentUsd = 0.0
     var budgetWarned = false
     var lastUsage: Usage? = null
+
+    // The provider calls the session answered so far; the dedup window counts these.
+    var rounds = 0
 
     // Completed by an interrupt. Every turn gets its own, so an interrupt between turns stops nothing.
     var interrupt = CompletableDeferred<Unit>()
@@ -80,7 +86,7 @@ internal class Live(
     private val out = Channel<Event>(EVENT_BUFFER)
     private val recording = Mutex()
     private val guard = Mutex()
-    private val dials = Dials()
+    private val dials = Dials(Dedup(setup.config.context.dedupWindowTurns))
 
     val events: ReceiveChannel<Event> get() = out
 

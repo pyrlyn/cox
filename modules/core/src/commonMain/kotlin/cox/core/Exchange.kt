@@ -105,6 +105,7 @@ internal class Exchange(
         setup.store.usageInsert(row)
         live.dial {
             lastUsage = usage
+            rounds += 1
             if (Budget.counts(route.tier, setup.config.budget.cheapCounts)) spentUsd += usage.costUsd
         }
         live.emit(Event.Usage(turn, usage))

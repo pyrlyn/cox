@@ -30,6 +30,7 @@ as the runtime; start with [[Overview]].
 - [[k6-tui|K6 Terminal UI]]: the terminal UI on tessera, rendering and the plain surface.
 - [[k7-extensions|K7 Extensions and plugins]]: WebAssembly plugins on kwa, Claude Code compatibility, external
   and cloud agents.
+- [[k8-context|K8 Context economy]]: what a tool result costs a request, cut and repeated reads.
 - [[koog-sidecar|The provider sidecar on Koog]]: the JVM process that can make the provider calls.
 
 ## Reference and research

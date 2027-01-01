@@ -37,6 +37,7 @@ SCENARIO_NAMES = (
     "allow_for_session",
     "ask_then_approve",
     "ask_then_deny",
+    "big_tool_output",
     "checkpoint_edit",
     "checkpoint_parallel_unknown",
     "checkpoint_shell",
@@ -53,6 +54,7 @@ SCENARIO_NAMES = (
 SNAPSHOT_NAMES = (
     "ask_then_approve",
     "ask_then_deny",
+    "big_tool_output",
     "interrupt",
     "max_turns",
     "one_tool",
