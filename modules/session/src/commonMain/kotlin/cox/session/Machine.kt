@@ -44,7 +44,7 @@ public class Machine(
     public val web: WebClient? = null,
 )
 
-/** What a machine keeps under a cox home besides the store, and how it reads extension files; `null` is left out. */
+/** What a machine keeps under a cox home besides the store, and what it reads from outside one; `null` is left out. */
 public class HomeParts(
     /** The checkpointer of the cox home it is given, over the machine's files; `null` keeps no checkpoints. */
     public val checkpoints: ((home: String, files: ConfinedFiles) -> Checkpointer)? = null,
@@ -57,4 +57,6 @@ public class HomeParts(
     public val headers: HeaderReader? = null,
     /** How plugins under the cox home and the project are found and run; `null` loads none. */
     public val plugins: PluginParts? = null,
+    /** What the optional span export reads of this machine. */
+    public val telemetry: TelemetryParts = TelemetryParts(),
 )

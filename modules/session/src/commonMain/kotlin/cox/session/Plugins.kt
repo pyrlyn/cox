@@ -49,6 +49,8 @@ import cox.protocol.Tool
 import cox.protocol.ToolException
 import cox.protocol.ToolResult
 import cox.provider.HttpTransport
+import cox.store.SqliteStore
+import cox.store.plugins
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -180,6 +182,19 @@ internal class LateSeams :
         }
     }
 }
+
+/** The plugins of the session [id], started, or `null` on a machine without plugins. */
+internal suspend fun loadPlugins(
+    spec: SessionSpec,
+    machine: Machine,
+    settled: Config,
+    store: SqliteStore,
+    id: SessionId,
+): SessionPlugins? =
+    machine.home.plugins?.let {
+        val wrap = agentWrap(machine, settled)
+        PluginAssembly(it, settled, spec.places, store.plugins(), pluginSurface(spec.surface), wrap).load(id)
+    }
 
 /**
  * The plugin side of session assembly (the archive's `load_plugins_for_surface` and `plugin_tools`): discovers the

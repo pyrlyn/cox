@@ -36,7 +36,7 @@ import cox.store.SessionLock
 import cox.store.SqliteStore
 import cox.store.claimSession
 import cox.store.cloudRuns
-import cox.store.plugins
+import cox.telemetry.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -183,6 +183,8 @@ public class Opened internal constructor(
                 held.mcp.forEach { it.close() }
                 // After the session ended, so the plugins heard its `SessionEnd`, and before the store their kv uses.
                 held.plugins?.close()
+                // The session's last events have been offered; what the collector does not take in time is given up.
+                held.telemetry?.close()
                 held.lock.release()
                 store.close()
             }
@@ -228,11 +230,7 @@ public suspend fun openSession(
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
         // Picked ahead: a plugin's `cox_init` runs for the session before its tools join it.
         val id = spec.resume ?: SessionId.new()
-        plugins =
-            machine.home.plugins?.let {
-                val wrap = agentWrap(machine, settled)
-                PluginAssembly(it, settled, places, store.plugins(), pluginSurface(spec.surface), wrap).load(id)
-            }
+        plugins = loadPlugins(spec, machine, settled, store, id)
         // After the plugins started: a section one of them serves can be the session's provider.
         val served = plugins?.let { pluginProviders(settled, it.live, credentials) }
         // A tier left on a section that moved to a plugin opens on the default tier rather than failing.
@@ -243,7 +241,8 @@ public suspend fun openSession(
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
         val agents = sessionAgents(plugins, config, spec, machine, AgentInputs(id, store.cloudRuns(), credentials))
         val hook = sessionHook(config, machine, places.cwd, plugins?.hooks.orEmpty())
-        val joined = Joined(id, hook, plugins, served, agents)
+        val export = sessionExport(id, config, tools, machine)
+        val joined = Joined(id, hook, plugins, served, agents, export)
         val parts = SessionParts(provider, tools, store, approval, machine, presence)
         val session = start(spec, config, parts, extensions.stable, joined)
         val claimed = lock ?: claim(store, session.id, spec.surface)
@@ -252,7 +251,8 @@ public suspend fun openSession(
         asker.bind(session)
         val warnings = extensions.notices + servers?.notices.orEmpty() + joined.warnings + moved
         presence?.begin(session.id)
-        val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins)
+        export.telemetry?.start()
+        val held = Held(store, claimed, servers?.clients.orEmpty(), presence, plugins, export.telemetry)
         return Opened(session, config, warnings, extensions, held).also { opened = true }
     } finally {
         // A failed open gives back what it took, so the store and the session are free for the next attempt.
@@ -290,6 +290,7 @@ internal class Held(
     val mcp: List<McpClient>,
     val presence: PresenceWriter?,
     val plugins: SessionPlugins?,
+    val telemetry: Telemetry?,
 )
 
 private class SessionParts(
@@ -349,7 +350,7 @@ private suspend fun start(
             hook = joined.hook,
             id = joined.id,
             advisors = joined.plugins?.advisors().orEmpty(),
-            tap = joined.plugins?.tap,
+            tap = bothTaps(joined.plugins?.tap, joined.export.telemetry),
             pluginProviders = joined.served?.served.orEmpty(),
             externalAgents = joined.agents.first,
         )
@@ -369,9 +370,11 @@ private class Joined(
     val served: PluginProviders?,
     /** The drivers of the plugins' external and cloud agents, and why any entry was left out. */
     val agents: Pair<List<ExternalAgent>, List<String>>,
+    val export: Export,
 ) {
-    /** Why a plugin, a provider row or an external agent a plugin declared was skipped. */
-    val warnings: List<String> get() = plugins?.report?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second
+    /** Why a plugin, a provider row or an external agent a plugin declared was skipped, or the export is off. */
+    val warnings: List<String> get() =
+        plugins?.report?.warnings.orEmpty() + served?.warnings.orEmpty() + agents.second + export.warnings
 }
 
 /** The session's own parts an agent driver records against: its id, the cloud runs table, the key lookup. */
