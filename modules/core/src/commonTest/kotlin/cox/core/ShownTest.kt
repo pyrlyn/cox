@@ -10,6 +10,7 @@ import cox.protocol.Submission
 import cox.protocol.Tool
 import cox.protocol.ToolCx
 import cox.protocol.ToolOutput
+import cox.protocol.ToolResult
 import cox.protocol.ToolSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -133,5 +134,28 @@ class ShownTest {
 
             assertTrue(again.any { it is Event.Rewound })
             assertEquals(listOf(true to LONG), toolResults(again))
+        }
+
+    /** Ids, hits and what `expand` shows have to be the bytes themselves. */
+    @Test
+    fun aJsonAnswerIsFoldedUnlessItsToolShowsTheTextItself() =
+        runTest {
+            val node = """{"type":"ROW","fill":{"color":"red","blend":"multiply"},"visible":true}"""
+            val json = List(20) { node }.joinToString(",", "[", "]")
+
+            suspend fun answerOf(tool: String): ToolResult {
+                val listing = Listing(stubSpec(tool, "a stub", Risk.READ_ONLY, Concurrency.PARALLEL), json)
+                val opened = open(scripted(calls(tool)), tools = listOf(listing))
+                val result = runTurn(opened, "go").filterIsInstance<Event.ToolCallDone>().single().result
+                assertEquals(json, opened.store.get(result.archive!!.id).decodeToString())
+                return result
+            }
+
+            listOf("bash", "query").forEach { tool ->
+                val result = answerOf(tool)
+                assertEquals(20, result.visible.lines().count { it == "[ROW] template=e1" })
+                assertTrue(result.visible.endsWith("JSON folded; expand #${result.archive!!.id}]"), result.visible)
+            }
+            listOf("read", "grep", "expand").forEach { assertEquals(json, answerOf(it).visible) }
         }
 }
