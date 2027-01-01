@@ -115,6 +115,29 @@ class ContextTest {
         assertEquals(listOf(2), assemble(emptyList()).cacheBreakpoints)
     }
 
+    // The archive's plan (PR #490): one mark after the stable system blocks, then the previous and the newest message.
+    @Test
+    fun theBreakpointsStayAscendingInRangeAndAtMostThree() {
+        assertEquals(listOf(2), Context.breakpoints(SYSTEM_BLOCKS, 0))
+        assertEquals(listOf(2, 4), Context.breakpoints(SYSTEM_BLOCKS, 1))
+        assertEquals(listOf(2, 4, 5), Context.breakpoints(SYSTEM_BLOCKS, 2))
+        assertEquals(listOf(2, 12, 13), Context.breakpoints(SYSTEM_BLOCKS, 10))
+        for (messages in 0..MANY_MESSAGES) {
+            val marks = Context.breakpoints(SYSTEM_BLOCKS, messages)
+            assertTrue(marks.size <= MAX_MARKS, "$messages: $marks")
+            assertEquals(marks.sorted().distinct(), marks)
+            assertTrue(marks.all { it in 0 until SYSTEM_BLOCKS + messages }, "$messages: $marks")
+        }
+    }
+
+    @Test
+    fun theSystemBreakpointNamesACachedBlockAndTheLastOneTheNewestMessage() {
+        val request = assemble(listOf(user("one"), Message(Role.ASSISTANT, listOf(Content.Text("ok"))), user("two")))
+
+        assertTrue(request.system[request.cacheBreakpoints.first()].cache)
+        assertEquals(request.system.size + request.messages.lastIndex, request.cacheBreakpoints.last())
+    }
+
     @Test
     fun aTextFileJoinsTheMessageAsATaggedBlockAfterTheText() {
         val notes = attach("notes \"v2\".md", "Text/Markdown", "# hi".encodeToByteArray())
@@ -317,6 +340,9 @@ class ContextTest {
     private companion object {
         const val MAX_TOKENS = 1024
         const val STABLE_BLOCKS = 3
+        const val SYSTEM_BLOCKS = 4
+        const val MAX_MARKS = 3
+        const val MANY_MESSAGES = 32
         const val LONG_RESULT = 4000
         const val CACHED = 77
         val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)

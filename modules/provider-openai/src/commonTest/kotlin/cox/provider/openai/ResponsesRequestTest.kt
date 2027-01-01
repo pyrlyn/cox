@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -102,5 +103,14 @@ class ResponsesRequestTest {
     fun mediumEffortIsSentAsMedium() {
         val body = ResponsesRequest.body(base("gpt-5.1").copy(effort = Effort.MEDIUM))
         assertEquals(JsonPrimitive("medium"), body.getValue("reasoning").jsonObject["effort"])
+    }
+
+    // This API caches prefixes by itself: the breakpoints of the core must never leak Anthropic's mark into the body.
+    @Test
+    fun breakpointsNeverReachTheWire() {
+        val request = base("gpt-5").copy(messages = listOf(userText("one"), userText("two")))
+        val body = ResponsesRequest.body(request.copy(cacheBreakpoints = listOf(1, 2, 3)))
+        assertEquals(ResponsesRequest.body(request).toString(), body.toString())
+        assertFalse("cache_control" in body.toString())
     }
 }

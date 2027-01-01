@@ -88,6 +88,12 @@ from the archive's rows (`mise run models:gen -- --archive <dir>`) or from a mod
 layers config, user prices, plugin rows and what a server reports on top, in the archive's order. `PriceTable` is
 immutable; which unpriced models a session already warned about is the session's state, not the table's.
 
+**What keeps a cache hit a hit is tested by bytes.** A provider finds a cached prefix by its bytes, so the tests the
+archive proposed in its PR #490 ([#98](https://github.com/pyrlyn/cox/issues/98)) compare text: `CachePrefixTest` in
+`:provider-anthropic` (where a mark lands, its TTL, the prefix unchanged by a later turn or a new date and changed by a
+new prompt or tool), `ContextTest` in `:core` (at most three breakpoints, ascending and in range), and a test per OpenAI
+wire that the breakpoints never reach its body.
+
 **Images.** `Images` in `:protocol` is the one check: the format by the first bytes, the size cap of 3,750,000
 raw bytes, the base64, a declared type the bytes contradict. `Context.admit` asks the provider whether the model
 takes images (`Provider.acceptsImages`) and holds back, with a notice, an image that is broken or that the model
