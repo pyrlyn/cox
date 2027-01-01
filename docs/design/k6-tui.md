@@ -271,7 +271,8 @@ placed. All 22 corrected snapshots differ only in the status row.
   `T2 · 0 files · "prompt"` (the prompt on one line, cut at 48 characters), from the `TurnRow`s K6c folds from
   `TurnStarted`, the user message and `Checkpoint`. Picking a turn opens the what-to-restore picker (both, code,
   talk); its answer is the existing `Submission.Rewind(toTurn, code, conversation)`, and the core's `Rewound` cuts
-  the transcript as K6c already did. A busy session or one without turns gets a notice instead of an empty picker.
+  the transcript as K6c already did. The `/todo` panel goes back with it, to the last list written before the cut
+  (the archive kept the list of the rewound turn). A busy session or one without turns gets a notice instead of an empty picker.
 - The archive's `tests/it/diff.rs` and `tests/it/rewind.rs` (common, on the JVM and natively), and the three
   screenshots (native). `:render` needed nothing new: K6r had already ported the word diff and both layouts.
 

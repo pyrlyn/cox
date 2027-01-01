@@ -8,10 +8,15 @@ import cox.protocol.ItemId
 import cox.protocol.ItemKind
 import cox.protocol.Job
 import cox.protocol.ModelId
+import cox.protocol.Risk
 import cox.protocol.StopReason
 import cox.protocol.Submission
 import cox.protocol.Tier
+import cox.protocol.ToolCall
+import cox.protocol.ToolResult
 import cox.protocol.TurnId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -45,6 +50,21 @@ class RewindTest {
             rewindTurn(it, 1, "add the cache column", CACHE_FILES)
             rewindTurn(it, 2, "now a very long prompt that the timeline shortens so the row stays one line", 0)
         }
+
+    private fun planTurn(
+        state: State,
+        seq: Int,
+        step: String,
+    ) {
+        val turn = TurnId.new()
+        val call = ToolCall(CallId.new(), "todo", JsonObject(emptyMap()), Risk.READ_ONLY, "1 item")
+        val items = Json.parseToJsonElement("""[{"id":"1","text":"$step","state":"pending"}]""")
+        session(state, Event.TurnStarted(turn, seq, Job.Main, Tier.CODE, ModelId("claude-sonnet-5")))
+        session(state, Event.ItemStarted(ItemId.new(), ItemKind.UserMessage("plan: $step", emptyList())))
+        session(state, Event.ToolCallRequested(call))
+        session(state, Event.ToolCallDone(call.id, ToolResult(true, step, null, 0, 1, null, items)))
+        session(state, Event.TurnDone(turn, StopReason.EndTurn))
+    }
 
     private fun picker(state: State): Picker = assertIs<Modal.Choose>(state.modal, "no picker").picker
 
@@ -106,6 +126,21 @@ class RewindTest {
         assertEquals(1, state.turns.size)
     }
 
+    /** The panel shows what the model still knows: the list of a rewound turn is gone, the one before it is back. */
+    @Test
+    fun rewoundConversationRestoresThePlanBeforeTheTurn() {
+        val state = fresh()
+        planTurn(state, 1, "read the loop")
+        planTurn(state, 2, "write the cells")
+        rewindTurn(state, LAST_PLAN_SEQ, "no plan in this one", 0)
+        session(state, Event.Rewound(2, code = true, conversation = false, emptyList(), emptyList()))
+        assertEquals(listOf("write the cells"), state.todo.map { it.text })
+        session(state, Event.Rewound(2, code = false, conversation = true, emptyList(), emptyList()))
+        assertEquals(listOf("read the loop"), state.todo.map { it.text })
+        session(state, Event.Rewound(1, code = false, conversation = true, emptyList(), emptyList()))
+        assertEquals(emptyList(), state.todo)
+    }
+
     /** `/undo` is a code-only rewind of the last turn, `/redo` the core's one-step way back. */
     @Test
     fun undoAndRedoSubmitOneStep() {
@@ -142,5 +177,6 @@ class RewindTest {
     private companion object {
         const val CACHE_FILES = 3
         const val SEQ = 7
+        const val LAST_PLAN_SEQ = 3
     }
 }
