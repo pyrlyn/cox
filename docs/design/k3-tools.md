@@ -7,8 +7,8 @@ tags:
 
 # K3: tools, permissions, sandbox
 
-Status: **ported, without `web_fetch` and without Windows**. The permission engine with compound commands, path
-confinement with the symlink-swap guard, the sandbox on macOS and Linux applied to a real child, the patch engine,
+Status: **ported, without a web client for `web_fetch` and without Windows**. The permission engine with compound
+commands, path confinement with the symlink-swap guard, the sandbox on macOS and Linux applied to a real child, the patch engine,
 the search engine, the syntax trees and the tools `read`, `write`, `edit`, `apply_patch`, `bash`, `grep`, `glob`,
 `todo`, `ask_user`, `tool_search` and `expand` are in the build with the archive's tests. What is left is listed
 under [[#Not in K3|Not in K3]].
@@ -18,7 +18,7 @@ are green on macOS (`mise run check`); the Linux ones run only in CI, in two job
 (see [[#How to check|How to check]]).
 
 Tracking issue: [#106](https://github.com/pyrlyn/cox/issues/106). Open parts have their own issues:
-[#120](https://github.com/pyrlyn/cox/issues/120) (the HTTP engine `web_fetch` waits for),
+[#120](https://github.com/pyrlyn/cox/issues/120) (the HTTP engine; the web client of [[#web_fetch]] is open),
 [#126](https://github.com/pyrlyn/cox/issues/126) (Windows),
 [#127](https://github.com/pyrlyn/cox/issues/127) (wiring the tools into a session, K5),
 [#128](https://github.com/pyrlyn/cox/issues/128) (wrapper flags in the shell classifier),
@@ -56,7 +56,7 @@ gate runner of autonomous runs to K8.
 | `:syntax` | - | `SyntaxParser` and `SyntaxNode` as interfaces, outlines over them; on the native targets `TreeSitterParser` over five grammars | `cox-syntax` |
 | `:sandbox` | `:protocol` | `confine` over a `PathProbe`; `ConfinedFiles`, the reads and writes that survive a symlink swap; the Seatbelt profile, the bubblewrap argv, the Landlock plan, backend selection; `CommandRunner`, and on macOS and Linux the runner that starts a command on a terminal and stops its process group | `cox-sandbox`, and the run loop of `cox-tools/bash` |
 | `:sandbox-testkit` | `:protocol`, `:sandbox` | `FakeTree` (an in-memory tree with symbolic links), `FakeConfinedFiles`, `FakeHost`, `FakeCommandRunner` | the `tempfile` and `swap_fixture` setups of the archive tests |
-| `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | `ReadTool`, `WriteTool`, `EditTool`, `ApplyPatchTool`, `BashTool`, `GrepTool`, `GlobTool`, `TodoTool`, `AskUserTool`, `ToolSearchTool`, `ExpandTool`; line anchors, unified diffs, the all-or-nothing rewrite of several files, the shell choice and the shell classifier | `cox-tools` |
+| `:tools` | `:protocol`, `:sandbox`, `:patch`, `:search`, `:syntax`, `:sanitize` | `ReadTool`, `WriteTool`, `EditTool`, `ApplyPatchTool`, `BashTool`, `GrepTool`, `GlobTool`, `TodoTool`, `AskUserTool`, `ToolSearchTool`, `ExpandTool`, `WebFetchTool` over a `WebClient`; line anchors, unified diffs, the all-or-nothing rewrite of several files, the shell choice and the shell classifier | `cox-tools` |
 | `:protocol` | - | adds `SandboxMode`, `LinuxBackend`, `SandboxConfig`, `SandboxPolicy`, the rule lists of `PermissionsConfig`, `Workspace` and `Relay` on `ToolCx`, and the environment allowlist of a child | `cox-protocol` |
 
 `:glob` and `:sandbox-testkit` are new in the module table. The permission engine (in `:core`) and the file search
@@ -159,6 +159,41 @@ reaps the child, and the cancellation propagates. There is no cancelled result; 
 interrupt, as it does for every tool since K1. A `background` run is launched in a scope the session owns and
 archives its output under the call when it ends.
 
+### web_fetch
+
+`web_fetch` reads one public page as text. It is deferred, so `tool_search` finds it. The tool decides where a request
+may go, and a `WebClient` of the machine carries it out.
+
+**Permission.** The archive rated the tool read-only, so it ran without a question. A URL can carry out what the model
+has read, so here it is an exec call: a host is asked for unless a rule allows it (`WebFetch(domain:example.com)`, in
+the grammar that was there before), and plan mode refuses it. `on-failure` does not skip the question either: that
+policy trusts the sandbox, and a fetch never runs in it. The subject the rules see is the URL in one spelling (lower
+case, no final dot, no default port), which is also what the client is given. An allow for the session covers that URL.
+
+**Redirects.** A redirect on the same scheme, host and port is followed, at most five times, and so is the step from
+http to https. Any other target is reported to the model and not fetched. Reading it takes a new call, which passes the
+hooks, the rules and the person again. The rules judge the URL a call names, not each hop on the same site.
+
+**Addresses.** A host must have public addresses only, all of them, on every hop: loopback, private, link-local,
+carrier-grade NAT, multicast and reserved blocks are refused, in IPv6 and inside IPv6 too. The metadata services of cloud
+machines are in those blocks, or named. An address in the URL is checked the same way. A URL with a user name, a
+backslash, a host that is a number in another notation or a name that is not ASCII is refused, not guessed at.
+
+**Limits.** 10 seconds for everything together, `max_bytes` of body (100 KiB by default, 10 MiB at most), counted after
+decompression. The request has an `accept` and a `user-agent` header; no cookies and no credentials.
+
+**The text.** HTML is reduced as in the archive. The result is cleaned of escape sequences and hidden characters and
+stands between `<untrusted_web_content>` tags, which the tool's description explains; the page cannot write that tag
+itself. The tags help the model, they are not a guard: the guards are the ones above. A line range read back with
+`expand` comes without them. Text is read as UTF-8.
+
+**The web client.** A check of the address is worth something only when the connection goes to the address that was
+checked. So the contract of `WebClient` is that the client connects to an address it is given and never looks the host
+up again, follows no redirect and keeps no cookies. The Ktor engines in the build look a host up themselves and take no
+address, so no machine has a `WebClient` yet, and a session is not offered the tool until one has. How to build it is
+open: a client over the platform's sockets and TLS, libcurl through cinterop, or a local proxy that connects to the
+checked address.
+
 ### Syntax trees behind an interface
 
 `:syntax` exposes `SyntaxParser` and `SyntaxNode` and writes the outlines and the shell classifier's walk against
@@ -250,6 +285,8 @@ Found and not fixed: a wrapper flag that takes a value hides the wrapped command
 | `atomic_write_trusted` | writes the docs cache outside every root | not ported | Its only caller is the docs tool (K8) |
 | `Relay.ask` | takes the asking subagent as `source` | no `source` yet | There are no subagents before K8 |
 | A long `read` | capped at 64 KiB, with a hint to raise the cap | capped at 32 KiB at a line boundary; the last line names the range to read next | A large file costs half as much per call, and the model goes on from where it stopped ([#93](https://github.com/pyrlyn/cox/issues/93)) |
+| `web_fetch` | read-only, never asked for; follows redirects to any public host | an exec call, asked for per host; a redirect to another site is a new call | [[#web_fetch]] |
+| Addresses `web_fetch` refuses | the ones that are not public are dropped, and the rest is used | one of them refuses the host; more blocks are refused | No public site needs a name that mixes both |
 | Tool descriptions | as long as they grew | `read`, `edit` and `bash` at most 600 characters, and all specs a request always carries at most 9,200 bytes (`ToolSpecBudgetTest`) | They are sent with every call |
 | A real path of `PATH_MAX` bytes or more on Linux | read in full | refused as an I/O error | `readlink` cannot say a result was cut short, and a cut path must not pass the root check |
 
@@ -279,7 +316,7 @@ Approved in [#125](https://github.com/pyrlyn/cox/issues/125) and in the build; v
 
 ## Not in K3
 
-- `web_fetch`: waits for the HTTP engine ([#120](https://github.com/pyrlyn/cox/issues/120)).
+- The `WebClient` of a real machine, which [[#web_fetch]] waits for.
 - Windows ([#126](https://github.com/pyrlyn/cox/issues/126)): the `mingwMain` side of `ConfinedFiles` and
   `PathProbe`, a command runner, and with it `bash`, which refuses on Windows as it did in the archive. The
   common guard already knows Windows paths (drive letters, UNC, reserved names) and is tested against a

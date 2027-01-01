@@ -39,6 +39,8 @@ kotlin {
             api(project(":jsonrpc"))
             // An external agent's stderr and error text are agent-written strings, made terminal-safe before shown.
             implementation(project(":sanitize"))
+            // The optional export of a session's spans, which the assembly offers the session's events.
+            implementation(project(":telemetry"))
             // A plugin's cloud agents run on Cursor's Cloud Agents API through its client.
             implementation(project(":cloud-agents"))
         }

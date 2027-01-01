@@ -9,6 +9,7 @@ import cox.sandbox.HostProbe
 import cox.sandbox.PathProbe
 import cox.syntax.SyntaxParser
 import cox.tools.BashHost
+import cox.tools.web.WebClient
 
 /** What `bash` runs on: the process runner, the filesystem probe the sandbox reads, and the shells of this host. */
 public class ShellParts(
@@ -22,8 +23,10 @@ public class ShellParts(
 /**
  * This machine as a session sees it. The platform builds the real one; a test hands in doubles, so assembling a
  * session never needs a real disk, shell or network. A part this host lacks is `null`, and the tools built on it
- * are left out instead of failing at their first call.
+ * are left out instead of failing at their first call. It takes one parameter per part: grouping two that have nothing
+ * in common would only hide them.
  */
+@Suppress("LongParameterList")
 public class Machine(
     /** How a provider reaches its server. */
     public val http: HttpTransport,
@@ -37,9 +40,11 @@ public class Machine(
     public val shell: ShellParts?,
     /** What the machine keeps under a cox home besides the store, and how it reads the homes' extension files. */
     public val home: HomeParts = HomeParts(),
+    /** How `web_fetch` reaches the web; `null` where no client keeps to what [WebClient] asks for. */
+    public val web: WebClient? = null,
 )
 
-/** What a machine keeps under a cox home besides the store, and how it reads extension files; `null` is left out. */
+/** What a machine keeps under a cox home besides the store, and what it reads from outside one; `null` is left out. */
 public class HomeParts(
     /** The checkpointer of the cox home it is given, over the machine's files; `null` keeps no checkpoints. */
     public val checkpoints: ((home: String, files: ConfinedFiles) -> Checkpointer)? = null,
@@ -52,4 +57,6 @@ public class HomeParts(
     public val headers: HeaderReader? = null,
     /** How plugins under the cox home and the project are found and run; `null` loads none. */
     public val plugins: PluginParts? = null,
+    /** What the optional span export reads of this machine. */
+    public val telemetry: TelemetryParts = TelemetryParts(),
 )

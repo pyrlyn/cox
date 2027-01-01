@@ -1,0 +1,8 @@
+{
+  "turn": [
+    {
+      "text": "partial",
+      "error": "boom"
+    }
+  ]
+}

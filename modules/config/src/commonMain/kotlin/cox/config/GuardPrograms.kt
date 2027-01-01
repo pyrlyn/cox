@@ -18,6 +18,8 @@ internal fun guardPrograms(guarding: Guarding) {
     // driver runs, and the limits go with them so a project cannot stretch a run either.
     guardWholeTable(guarding, "voice")
     guardWholeTable(guarding, "autonomous")
+    // The collector learns when, how much and on which model the user works, so only the user names it.
+    guardWholeTable(guarding, "telemetry")
     // The status-line command runs on every TUI start, before any prompt.
     val statusLine = "tui.status_line.command"
     guarding.revertChanged(statusLine, { text(guarding.mine(statusLine)) }, { text(guarding.theirs(statusLine)) })

@@ -46,7 +46,7 @@ complexity, return and parameter counts), so keep functions small.
 | `build-logic/` | Convention plugins (`cox.module`, `cox.root`) and the tasks behind `check` |
 | `ci/` | The CI workflows in CUE. `.github/workflows/` is generated; never edit it |
 | `config/detekt.yml` | detekt rules that differ from the defaults |
-| `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`, and the archive's plugins built by `scripts/plugin_fixtures.py` into `fixtures/plugins`; never edited by hand. A module embeds a directory of it into its tests with `embedFixtures` |
+| `fixtures/` | Test data taken from the archive by `scripts/archive_fixtures.py`, and the archive's plugins built by `scripts/plugin_fixtures.py` into `fixtures/plugins`; never edited by hand. The exception is `fixtures/run`, cox's own `cox run` cases: edit the `.toml` and run `mise run fixtures:gen`. A module embeds a directory of it into its tests with `embedFixtures` |
 | `data/models/` | The model and price rows `:models` embeds; written only by `scripts/models_data.py`, never by hand |
 | `scripts/` | Python scripts (standard library only) with their tests |
 | `docs/` | Plan, tasks, archive analysis and design docs |

@@ -1,0 +1,25 @@
+{
+  "bin": {
+    "name": "cox"
+  },
+  "args": [
+    "run",
+    "-p",
+    "hi",
+    "--json-schema",
+    "schemas/answer.json"
+  ],
+  "stdout": "{\"ok\":true}\n",
+  "stderr": "",
+  "status": {
+    "code": 0
+  },
+  "env": {
+    "add": {
+      "COX_SCENARIO": "match.scenario.toml"
+    }
+  },
+  "fs": {
+    "cwd": "."
+  }
+}

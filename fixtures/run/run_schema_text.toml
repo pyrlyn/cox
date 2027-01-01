@@ -1,0 +1,17 @@
+# An answer that matches `--json-schema` is printed as the model wrote it.
+bin.name = "cox"
+args = ["run", "-p", "hi", "--json-schema", "schemas/answer.json"]
+stdout = """
+{"ok":true}
+"""
+stderr = """
+"""
+
+[status]
+code = 0
+
+[env.add]
+COX_SCENARIO = "match.scenario.toml"
+
+[fs]
+cwd = "."

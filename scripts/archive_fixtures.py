@@ -26,11 +26,14 @@ ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE_SCENARIOS = Path("crates/cox-core/tests/scenarios")
 SCENARIOS = Path("fixtures/scenarios")
 
+# cox's own cases of `cox run`, written here by hand beside the archive's in fixtures/cmd.
+RUN_CASES = Path("fixtures/run")
+
 # Directories whose TOML files each have a generated JSON twin: the scenarios, the shipped default config, which
-# `:config` reads on every target, the JVM test bed included, where no TOML parser runs, and the built-in colour
-# themes `:render` offers there too.
+# `:config` reads on every target, the JVM test bed included, where no TOML parser runs, the built-in colour
+# themes `:render` offers there too, and the `cox run` cases the JVM tests hold.
 THEMES = Path("data/themes")
-TWINS = (SCENARIOS, Path("data/config"), THEMES)
+TWINS = (SCENARIOS, Path("data/config"), THEMES, RUN_CASES)
 
 # Scenarios the rewrite runs so far; a milestone adds the ones it makes pass.
 SCENARIO_NAMES = (
