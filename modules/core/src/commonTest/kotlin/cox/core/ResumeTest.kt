@@ -41,7 +41,7 @@ class ResumeTest {
     ) = Context.assemble(
         messages,
         route(opened),
-        STUB_TOOLS.map { it.spec },
+        offeredTools(STUB_TOOLS.map { it.spec }),
         Surroundings(CWD, date = "", mode = PermissionMode.DEFAULT),
     )
 

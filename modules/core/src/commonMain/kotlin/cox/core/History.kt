@@ -35,6 +35,7 @@ public class History {
     private val calls = HashMap<CallId, ToolCall>()
     private val held = ArrayList<Grant>()
     private val refs = LinkedHashMap<CallId, ArchiveRef>()
+    private val discovered = LinkedHashSet<String>()
 
     // Where each main turn starts in the log, for a rewind that cuts the conversation.
     private val marks = TurnMarks()
@@ -66,6 +67,13 @@ public class History {
     /** Where the full output of every finished call was archived. */
     public val archives: Map<CallId, ArchiveRef>
         get() = refs.toMap()
+
+    /**
+     * The deferred tools the model found through `tool_search`, in the order it found them. They stay for the whole
+     * session, a rewind of the conversation included: taking one out again would only re-cache the prefix.
+     */
+    public val foundTools: List<String>
+        get() = discovered.toList()
 
     /** Takes [event] into account. */
     public fun apply(event: Event) {
@@ -180,6 +188,7 @@ public class History {
             is Event.ToolCallDone -> {
                 unanswered -= event.callId
                 event.result.archive?.let { refs[event.callId] = it }
+                if (calls[event.callId]?.name == FoundTools.SEARCH) discovered += FoundTools.of(event.result)
                 pending += Content.ToolResult(event.callId, event.result.visible, isError = !event.result.ok)
             }
 
