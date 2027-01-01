@@ -177,14 +177,14 @@ class ApplyPatchToolTest {
             swap.file("p.txt", "p\n")
             val patches =
                 listOf(
-                    "*** Update File: a.txt\n@@\n-a\n+A\n*** Update File: ./a.txt\n@@\n-b\n+B\n" to "a.txt",
+                    "*** Update File: a.txt\n@@\n-a\n+A\n*** Update File: ./a.txt\n@@\n-b\n+B\n" to "$ROOT/a.txt",
                     "*** Delete File: a.txt\n*** Update File: p.txt\n*** Move to: a.txt\n@@\n-p\n+P\n" to "a.txt",
-                    "*** Update File: p.txt\n*** Move to: ./p.txt\n@@\n-p\n+P\n" to "p.txt",
+                    "*** Update File: p.txt\n*** Move to: ./p.txt\n@@\n-p\n+P\n" to "$ROOT/p.txt",
                 )
 
             for ((body, twice) in patches) {
                 val error = tool.failure(patch(body), swap.cx())
-                assertEquals(ToolError.Denied("patch touches $ROOT/$twice twice"), error, body)
+                assertEquals(ToolError.Denied("patch touches $twice twice"), error, body)
                 assertEquals("a\nb\n", tree.text("$ROOT/a.txt"), body)
                 assertEquals("p\n", tree.text("$ROOT/p.txt"), body)
             }

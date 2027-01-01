@@ -18,9 +18,10 @@ public object V4a {
 
     /**
      * Resolves [patch] against the contents [read] returns for a path (`null` when the file does not exist),
-     * matching each hunk exactly, then ignoring trailing whitespace, then ignoring all whitespace. Returns the
-     * changes sorted by source path. Throws `ToolException` with `Denied` (stale or ambiguous hunk, clobbering
-     * add, path touched twice) or `NotFound` (an updated or deleted file is missing).
+     * matching each hunk exactly, then ignoring trailing whitespace, then ignoring all whitespace. A hunk with only
+     * `+` lines and a bare `@@` goes to the end of the file. Returns the changes sorted by source path. Throws
+     * `ToolException` with `Denied` (stale or ambiguous hunk, clobbering add, a path touched twice, a move's target
+     * included) or `NotFound` (an updated or deleted file is missing).
      */
     public fun stage(
         patch: Patch,

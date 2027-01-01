@@ -8,18 +8,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /**
- * A pipe that hands out [input] a few bytes at a time, so lines arrive split across reads, and keeps what is
+ * A pipe that hands out [input] [step] bytes at a time, so lines arrive split across reads, and keeps what is
  * written.
  */
 private class BytePipe(
     private val input: ByteArray,
+    private val step: Int = 3,
 ) : Pipe {
     private var at = 0
     val written = StringBuilder()
 
     override suspend fun read(buffer: ByteArray): Int {
         if (at >= input.size) return -1
-        val count = minOf(STEP, buffer.size, input.size - at)
+        val count = minOf(step, buffer.size, input.size - at)
         input.copyInto(buffer, 0, at, at + count)
         at += count
         return count
@@ -30,10 +31,6 @@ private class BytePipe(
     }
 
     override suspend fun close(): Unit = Unit
-
-    private companion object {
-        const val STEP = 3
-    }
 }
 
 internal fun json(text: String): JsonObject = Json.parseToJsonElement(text) as JsonObject
@@ -51,4 +48,29 @@ class LineTransportTest {
             transport.send(json("""{"c":2}"""))
             assertEquals("{\"c\":2}\n", pipe.written.toString())
         }
+
+    @Test
+    fun aLineOverTheLimitIsDroppedAndTheNextOneIsRead() =
+        runTest {
+            val long = "x".repeat(LIMIT + 1)
+            val endless = "x".repeat(LIMIT * 5)
+            val fits = "y".repeat(LIMIT)
+            val input = "a\n$long\n$fits\n$endless\n$long\n\nb\n$endless"
+            val lines = PipeLines(BytePipe(input.encodeToByteArray()), LIMIT)
+            assertEquals(listOf("a", fits, "", "b", null), List(5) { lines.next() })
+        }
+
+    @Test
+    fun theTransportDropsAMessageOverTheLimitAndGoesOn() =
+        runTest {
+            val huge = "{\"a\":\"${"x".repeat(OVER_THE_LIMIT)}\"}\n"
+            val transport = LineTransport(BytePipe((huge + "{\"b\":1}\n").encodeToByteArray(), step = Int.MAX_VALUE))
+            assertEquals(json("""{"b":1}"""), transport.receive())
+            assertNull(transport.receive())
+        }
+
+    private companion object {
+        const val LIMIT = 20
+        const val OVER_THE_LIMIT = 16 * 1024 * 1024
+    }
 }

@@ -53,10 +53,13 @@ internal class PatchStager(
     private val read: (String) -> String?,
 ) {
     fun stage(patch: Patch): List<Change> {
-        // Keyed so a later op sees an earlier op's path as taken, and two ops on one path are caught as a conflict.
         val staged = mutableMapOf<String, Change>()
+        // A move touches the path it reads and the one it writes: neither may be another op's.
+        val touched = mutableSetOf<String>()
         for (op in patch.ops) {
-            if (op.path in staged) throw denied("patch touches ${op.path} twice")
+            for (path in setOfNotNull(op.path, (op as? FileOp.Update)?.moveTo)) {
+                if (!touched.add(path)) throw denied("patch touches $path twice")
+            }
             staged[op.path] = stageOp(op)
         }
         return staged.entries.sortedBy { it.key }.map { it.value }
@@ -104,7 +107,7 @@ internal class HunkApplier(
             val new = hunk.lines.filter { it !is HunkLine.Del }.map { it.text }
             val from = seekContext(hunk.context, cursor)
             val at =
-                when (val where = HunkLocator(lines).locate(old, from, hunk.eof)) {
+                when (val where = place(hunk, old, from)) {
                     is Location.At -> where.index
                     is Location.Miss -> throw ToolException(ToolError.Denied("hunk ${n + 1} ${where.why}"))
                 }
@@ -114,6 +117,19 @@ internal class HunkApplier(
         }
         return lines.joinToString("\n")
     }
+
+    // Codex adds a hunk with only `+` lines at the end of the file. A header names another place, so there the model is
+    // asked for the lines around the new ones instead of guessing.
+    private fun place(
+        hunk: Hunk,
+        old: List<String>,
+        from: Int,
+    ): Location =
+        if (old.isEmpty() && !hunk.eof && hunk.context.any { it.isNotBlank() }) {
+            Location.Miss(ONLY_ADDS)
+        } else {
+            HunkLocator(lines).locate(old, from, eof = hunk.eof || old.isEmpty())
+        }
 
     // A header that is not found is skipped rather than fatal: it is a locator hint, and the hunk body itself is
     // the real anchor.
@@ -127,5 +143,11 @@ internal class HunkApplier(
             if (hit >= 0) at += hit + 1
         }
         return at
+    }
+
+    private companion object {
+        const val ONLY_ADDS =
+            "has only `+` lines: add the unchanged lines around them, or drop the `@@` header to add them at the end " +
+                "of the file"
     }
 }
