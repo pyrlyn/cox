@@ -7,8 +7,9 @@ tags:
 
 # K8: context economy
 
-Status: **started**. What a tool result costs a request is limited: a long result is cut, a repeated read becomes a
-pointer, an old result becomes a marker. Near the limit of the window the old turns become a summary. The rest of the milestone is listed under [[#Left in K8|Left in K8]].
+Status: **started**. What a tool result costs a request is limited: a long result is cut, a JSON dump is folded, a
+repeated read becomes a pointer, an old result becomes a marker. Near the limit of the window the old turns become a
+summary. The rest of the milestone is listed under [[#Left in K8|Left in K8]].
 
 The exit check in [plan.md](../plan.md) is a bench table with measured numbers, so no saving is claimed here yet.
 Tracking issue: [#111](https://github.com/pyrlyn/cox/issues/111).
@@ -36,8 +37,33 @@ When that is still too long, lines go from the tail first, then from the head.
 
 Output of `bash` is folded first: three or more lines in a row that differ only in their digits become the first one
 and a count (`Compiling 1/9 (×9)`). A line with `error`, `failed`, `panicked` or `warning:` folds only with its exact
-repeats, because its digits are what tells two diagnostics apart. Nothing else is folded: an edit has to match what
-`read` and `grep` showed.
+repeats, because its digits are what tells two diagnostics apart.
+
+## Folded JSON
+
+`JsonFold` in `:core`, the archive's `json_tree.rs`. A JSON dump on one line has no lines the cut could keep, so it
+becomes one line per object first. A value that repeats is written once under `VARS`, a set of fields that repeats once
+under `ELEMENTS`:
+
+```
+VARS
+v1 {"color":"red","opacity":1}
+ELEMENTS
+e1 fill=v1 visible=true
+[ROW] "Title" #r1 template=e1
+[ROW] "Body" #r2 template=e1
+[… 42 KiB archived; JSON folded; expand #01ARZ3NDEKTSV4RRFFQ69G5FAV]
+```
+
+- **Lines.** The objects of the root array, and below them those of `children`, indented. `type`, `name` and `id` have a
+  place of their own in the line. Every node keeps its line, also when all of it repeats.
+- **Nothing is dropped.** Numbers keep their digits, and a string that could be read as a number, a literal, `v1` or
+  `e1` is quoted. Only the cut, which runs on these lines, leaves something out.
+- **What stays JSON.** A value whose fold with the marker is not shorter; a table, that is an array of objects with the
+  same three or more scalar fields; an object that holds its list under another key than `children`, unless its values
+  repeat enough; nesting deeper than 128 levels.
+- **Which tools.** All but `read`, `grep` and `expand`: an edit has to match what the first two showed, and `expand` is
+  how the raw text is reached.
 
 ## Repeated reads
 
@@ -122,11 +148,13 @@ says why and the conversation stays. The turn goes on without a second try; the 
 | `/compact` during a turn | runs beside it | a notice | The turn compacts by itself when it has to |
 | A conversation rewind | keeps the table | clears it | The pointer would name a result the model no longer has |
 | The output of a plugin's own tool call | cut | whole | A program asked for it, not the model |
-| A JSON value on one line | folded as a tree | whole | `json_tree.rs` is not ported yet |
+| A folded JSON result under the limit | says nothing of it | names its row | The model must be able to reach the raw text |
+| A set of fields that repeats | always named | named when that is shorter | A name can cost more than two short fields |
+| A JSON answer of `expand` | folded | whole | It is how the raw text is reached |
+| A folded JSON result of `bash` | its lines are folded too | its lines stay | Lines that differ only in an id are different nodes |
 
 ## Left in K8
 
-- Folding of JSON output.
 - In compaction: the files, errors and last request read from the tool calls instead of the model's memory
   (`compaction.strategy`), the list of archive rows that still expand, the running tasks and open todos, a retry after
   the provider refused a request as too long, and the plugin advice to compact earlier (`decide.compact`).
@@ -137,5 +165,6 @@ says why and the conversation stays. The turn goes on without a second try; the 
 
 ```sh
 ./gradlew :core:jvmTest --tests "cox.core.ShownTest" --tests "cox.core.VisibleTextTest" \
+  --tests "cox.core.JsonFoldTest" \
   --tests "cox.core.Microcompact*" --tests "cox.core.CompactionTest"
 ```
