@@ -199,9 +199,10 @@ public class History {
 
     private fun grant(event: Event) {
         when (event) {
-            // An edited call asks again under its new input; a grant given to that question is for the edit.
+            // An edited call asks again under its new input; a grant given to that question is for the edit. A
+            // subagent's call is only shown here: a grant given to it is the subagent's own, never this session's.
             is Event.ApprovalRequired -> {
-                calls[event.call.id] = event.call
+                if (event.source?.preset == null) calls[event.call.id] = event.call
             }
 
             is Event.ApprovalDecided -> {

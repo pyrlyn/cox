@@ -44,7 +44,7 @@ internal class ToolBatch(
 ) {
     private val checkpoints = Checkpoints(live)
     private val setup = live.setup
-    private val tools = setup.tools.associateBy { it.spec.name }
+    private val tools = setup.tools.map { (it as? AgentTool)?.of(live) ?: it }.associateBy { it.spec.name }
     private val hooks = ToolHooks(live)
 
     /**

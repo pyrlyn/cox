@@ -11,7 +11,7 @@ class PlatformSqliteTest {
         try {
             CoxDatabase.Schema.create(driver)
             val db = CoxDatabase(driver)
-            db.sessionsQueries.insert("s1", "t", "t", "/w", "w", null, null, "/r.jsonl")
+            db.sessionsQueries.insert("s1", "t", "t", "/w", "w", null, null, "/r.jsonl", null)
             assertEquals(
                 "/w",
                 db.sessionsQueries

@@ -1,0 +1,4 @@
+-- K8: the name of the subagent a session ran for (`explore-1`), NULL for a session a person talks to. `parent_id` alone
+-- cannot tell the two apart: a fork and a handoff have a parent too.
+
+ALTER TABLE sessions ADD COLUMN subagent TEXT;

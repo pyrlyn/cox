@@ -69,7 +69,7 @@ class OpeningTest {
     private suspend fun damagedStore(home: Path): Path {
         withStore(home) { store ->
             store.connection.immediate { db ->
-                repeat(FILLER_SESSIONS) { db.sessionsQueries.insert("s$it", "", "", "/w", "", null, null, "") }
+                repeat(FILLER_SESSIONS) { db.sessionsQueries.insert("s$it", "", "", "/w", "", null, null, "", null) }
             }
         }
         val db = Path(home, "cox.db")

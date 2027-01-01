@@ -29,6 +29,13 @@ internal class Dials(
     var routed: Tier? = null
     var spentUsd = 0.0
     var budgetWarned = false
+
+    // What the running subagents hold: how many there are, and the budget set aside for them.
+    var subagents = 0
+    var lentUsd = 0.0
+
+    // Subagents started so far; numbers their names.
+    var subagentSeq = 0
     var lastUsage: Usage? = null
 
     // The provider calls the session answered so far; the dedup window counts these.
@@ -82,6 +89,10 @@ internal class Live(
     private val history: History,
     /** The rules of [setup], compiled once for the session. */
     val permission: Permission,
+    /** What the provider calls of this session are recorded as. */
+    val job: Job = Job.Main,
+    // The widest mode a subagent may run in at this moment: the one its parent is in.
+    private val ceiling: (suspend () -> PermissionMode)? = null,
 ) {
     private val out = Channel<Event>(EVENT_BUFFER)
     private val recording = Mutex()
@@ -127,8 +138,14 @@ internal class Live(
 
     suspend fun <T> dial(block: Dials.() -> T): T = withContext(NonCancellable) { guard.withLock { dials.block() } }
 
-    /** The permission mode in force: the last one recorded, else the configured one. */
-    suspend fun mode(): PermissionMode = read { permissionMode } ?: setup.config.permissions.mode
+    /**
+     * The permission mode in force: the last one recorded, else the configured one. A subagent's is never wider than
+     * what its parent runs in now, so narrowing the parent narrows the subagents already at work.
+     */
+    suspend fun mode(): PermissionMode {
+        val own = read { permissionMode } ?: setup.config.permissions.mode
+        return ceiling?.let { Permission.narrower(own, it()) } ?: own
+    }
 
     /** Where a main turn goes now. */
     suspend fun route(confirmThink: Boolean): Routed {

@@ -179,6 +179,8 @@ public data class SessionRow(
     public val parentId: SessionId? = null,
     /** Where the session's JSONL rollout lives. */
     public val rolloutPath: String,
+    /** The subagent's name when the session is one, such as `explore-1`; `null` for a session the user talks to. */
+    public val subagent: String? = null,
 )
 
 /** The ledger row of one provider call. A cost that is not a row here does not exist. */

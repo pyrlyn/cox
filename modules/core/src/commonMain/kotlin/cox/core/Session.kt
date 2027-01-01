@@ -12,6 +12,7 @@ import cox.protocol.ExternalAgent
 import cox.protocol.Hook
 import cox.protocol.HookEvent
 import cox.protocol.HunkReverter
+import cox.protocol.Job
 import cox.protocol.Level
 import cox.protocol.Message
 import cox.protocol.Provider
@@ -295,6 +296,27 @@ public class Session private constructor(
             setup.store.sessionCreate(row(setup, id, parent))
             (listOf(started(setup, id)) + seed).forEach { setup.store.rolloutAppend(id, it) }
             return reopened(Live(id, setup, History.of(seed), permission), truncated = false)
+        }
+
+        /**
+         * The session of subagent [name], started by [parent] for one task. Its mode can only be narrower than the
+         * parent's, now and while it runs, and it starts with none of the parent's grants.
+         */
+        internal suspend fun subagent(
+            setup: SessionSetup,
+            parent: Live,
+            job: Job,
+            name: String,
+        ): Session {
+            val permission = permission(setup)
+            val id = SessionId.new()
+            setup.store.sessionCreate(row(setup, id, parent.id).copy(subagent = name))
+            val live = Live(id, setup, History(), permission, job, ceiling = parent::mode)
+            val models = parent.dial { overrides.models }
+            live.dial { overrides = Overrides(models = models) }
+            live.emit(started(setup, id), Reach.ROLLOUT)
+            live.emit(Event.StateChanged(live.mode()), Reach.ROLLOUT)
+            return Session(live)
         }
 
         // Compiled once per session, before the session leaves a trace, so a broken rule stops it at the start

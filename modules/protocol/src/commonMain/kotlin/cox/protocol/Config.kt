@@ -52,12 +52,15 @@ public data class CoreConfig(
     public val maxTurns: Int = DEFAULT_MAX_TURNS,
     /** Tool calls of one batch that may run at once. */
     public val parallelTools: Int = DEFAULT_PARALLEL_TOOLS,
+    /** Subagents of one session that may run at once. */
+    public val maxConcurrentSubagents: Int = DEFAULT_MAX_CONCURRENT_SUBAGENTS,
     /** The roots a tool's path must stay under; empty means the session's working directory. */
     public val workspaceRoots: List<String> = emptyList(),
 ) {
     public companion object {
         public const val DEFAULT_MAX_TURNS: Int = 200
         public const val DEFAULT_PARALLEL_TOOLS: Int = 4
+        public const val DEFAULT_MAX_CONCURRENT_SUBAGENTS: Int = 8
     }
 }
 

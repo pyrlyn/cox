@@ -27,6 +27,19 @@ class SessionsTest {
             }
         }
 
+    @Test
+    fun aSubagentsSessionIsNeverTheLatestButAForkIs() =
+        withHome { home ->
+            withStore(home) { store ->
+                val (parent, fork, subagent) = List(3) { SessionId.new() }
+                store.sessionCreate(sessionRow(parent, cwd = CWD))
+                store.sessionCreate(sessionRow(fork, cwd = CWD).copy(parentId = parent))
+                store.sessionCreate(sessionRow(subagent, cwd = CWD).copy(parentId = fork, subagent = "explore-1"))
+                assertEquals(fork, store.latestSessionFor(CWD))
+                assertEquals(listOf(subagent), store.children(fork))
+            }
+        }
+
     /** Ported from `a_user_rename_survives_a_later_generated_title` (T37.22.9). */
     @Test
     fun aUserRenameSurvivesALaterGeneratedTitle() =

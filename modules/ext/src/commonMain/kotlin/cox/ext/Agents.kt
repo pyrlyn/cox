@@ -70,6 +70,9 @@ public object Agents {
         return Found(kept + found.items, skipped + caveats + found.notices)
     }
 
+    /** Whether [def] is one of the presets the binary ships, not a file that replaced it. */
+    public fun isPreset(def: AgentDef): Boolean = def.path.startsWith("$EMBEDDED/")
+
     /** One definition file, read as [discover] reads one: a granted plugin's agent files live outside the dirs. */
     public fun parseFile(
         path: Path,
