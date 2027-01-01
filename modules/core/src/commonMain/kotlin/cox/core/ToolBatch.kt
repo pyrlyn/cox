@@ -7,6 +7,7 @@ import cox.protocol.Concurrency
 import cox.protocol.Event
 import cox.protocol.ItemId
 import cox.protocol.ItemKind
+import cox.protocol.ModelId
 import cox.protocol.Risk
 import cox.protocol.StoreException
 import cox.protocol.Tool
@@ -35,6 +36,9 @@ internal class ToolBatch(
     private val live: Live,
     private val turn: TurnId,
     private val interrupt: Deferred<Unit>,
+    private val images: ToolImages,
+    // The model that reads the results.
+    private val model: ModelId?,
     // Who asked for the calls when it is not the model; the approval names it.
     private val origin: String? = null,
 ) {
@@ -43,7 +47,10 @@ internal class ToolBatch(
     private val tools = setup.tools.associateBy { it.spec.name }
     private val hooks = ToolHooks(live)
 
-    /** Runs [requested] and answers each call's result, in the order asked. */
+    /**
+     * Runs [requested] and answers each call's result, in the order asked. An image the model cannot have is only
+     * left out of what is recorded.
+     */
     suspend fun run(requested: List<Requested>): List<Pair<CallId, ToolResult>> {
         val calls = requested.map(::rated)
         announce(requested, calls)
@@ -74,7 +81,10 @@ internal class ToolBatch(
         // A plugin asked for the output itself; the limits are for what the model reads.
         results += if (origin == null) Shown(live).shape(cleared.map { it.call }, outputs) else outputs
         val done = calls.map { it.id to (results[it.id] ?: failed("tool did not return")) }
-        done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, result)) }
+        val known = live.read { foundTools }
+        done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, images.admit(result, model))) }
+        val added = live.read { foundTools } - known.toSet()
+        if (added.isNotEmpty()) live.emit(FoundTools.notice(added))
         // Tool results are text the user will search for.
         live.index(done.joinToString("\n") { it.second.visible })
         return done

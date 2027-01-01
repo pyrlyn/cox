@@ -24,6 +24,9 @@ buffers bytes until it sees a newline, however many there are. A peer that write
 out of memory, and only then does the session end. Suggest a cap of a few MiB per line. Past the cap, skip to the
 next newline and drop the line, the way a non-JSON line is already dropped.
 
+Fixed in [#188](https://github.com/pyrlyn/cox/issues/188): a line over 16 MiB is dropped as it arrives, and reading
+goes on after the next newline.
+
 ## A hunk with only `+` lines can never be placed
 
 [HunkLocator.kt](../../modules/patch/src/commonMain/kotlin/cox/patch/HunkLocator.kt) line 60: with no old lines,
@@ -34,6 +37,10 @@ grammar comes from, appends such a hunk at the end of the file. Check what the a
 the same way, or refuse with a message that says what to add ("a hunk with only `+` lines needs context lines or
 `*** End of File`").
 
+Fixed in [#188](https://github.com/pyrlyn/cox/issues/188): under a bare `@@` the lines go to the end of the file, as
+in Codex. Under a header that names a place the hunk is refused with what to add, because the end of the file is not
+the place the model meant.
+
 ## The patch engine does not see a move onto another op's path
 
 [PatchStager.kt](../../modules/patch/src/commonMain/kotlin/cox/patch/PatchStager.kt): `stage` keys changes by
@@ -42,3 +49,6 @@ changes that both end at `b`. `ApplyPatchTool.refuseRepeated` catches this befor
 tool is safe. `V4a.stage` itself still returns the conflicting set, and any other caller (the golden corpus test
 already applies changes itself) would apply them in key order. Suggest moving the check into `stage`, keyed by
 each change's final path, so every caller gets it.
+
+Fixed in [#188](https://github.com/pyrlyn/cox/issues/188): `stage` refuses a path that two operations read or write,
+a move's target included. The tool keeps its own check, which also sees two spellings of one path.

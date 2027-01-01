@@ -21,6 +21,7 @@ internal class Exchange(
     // Which provider call of the turn this is, from 1.
     private val ordinal: Int,
     private val interrupt: Deferred<Unit>,
+    private val images: ToolImages,
 ) {
     private val setup = live.setup
 
@@ -52,13 +53,13 @@ internal class Exchange(
 
     private suspend fun request(route: Route): Request {
         val moved = live.dial { routed != null }
-        val (messages, turnStart) = live.read { messages to turnStart }
+        val (messages, turnStart, found) = live.read { Triple(messages, turnStart, foundTools) }
         // A turn moved to another tier must not replay the thinking of earlier turns: a signature binds a block
         // to the model that wrote it. Only this request leaves them out; the history keeps them.
         val sent =
             if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
         val around = Surroundings(setup.cwd, date = "", mode = live.mode(), hookContext = live.dial { startupContext })
-        return Context.assemble(sent, route, setup.tools.map { it.spec }, around, setup.stable)
+        return Context.assemble(sent, route, offeredTools(setup.tools.map { it.spec }, found), around, setup.stable)
     }
 
     // The window is the configured row of the model, else what the provider itself reports when that is a real
@@ -116,7 +117,7 @@ internal class Exchange(
             }
 
             else -> {
-                ToolBatch(live, turn, interrupt).run(reply.calls)
+                ToolBatch(live, turn, interrupt, images, route.model).run(reply.calls)
                 if (interrupt.isCompleted) StopReason.Interrupted else null
             }
         }

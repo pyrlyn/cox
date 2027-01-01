@@ -52,7 +52,11 @@ public class PluginCalls internal constructor(
         val origin = "plugin $pluginId"
         live.emit(Event.Notice(Level.INFO, "$origin runs $name"))
         val asked = Requested(CallId.new(), name, input, signature = null)
-        return ToolBatch(live, TurnId.new(), signal, origin).run(listOf(asked)).single().second
+        val images = ToolImages(live)
+        val model = (live.route(confirmThink = true) as? Routed.To)?.route?.model
+        val result = ToolBatch(live, TurnId.new(), signal, images, model, origin).run(listOf(asked)).single().second
+        images.report()
+        return result
     }
 
     /**

@@ -34,6 +34,8 @@ public data class Config(
     public val desktop: DesktopConfig = DesktopConfig(),
     /** How the system prompt is filled. */
     public val context: ContextConfig = ContextConfig(),
+    /** What a session keeps across runs. */
+    public val memory: MemoryConfig = MemoryConfig(),
     /** The user's hook commands and how long one may run. */
     public val hooks: HooksConfig = HooksConfig(),
     /** `[plugins]`: whether plugins load, each plugin's own table and who answers the decision points. */
@@ -167,6 +169,8 @@ public data class DecideConfig(
 public data class ContextConfig(
     /** The instruction files that fit in this many tokens join the system prompt; the rest drop with a notice. */
     public val instructionBudgetTokens: Int = DEFAULT_INSTRUCTION_BUDGET_TOKENS,
+    /** The memory index entries that fit in this many tokens join the system prompt; `0` leaves the index out. */
+    public val memoryBudgetTokens: Int = DEFAULT_MEMORY_BUDGET_TOKENS,
     /** A tool result over this many bytes is cut to its first and last lines; the archive keeps it whole. */
     public val toolOutputVisibleBytes: Int = DEFAULT_TOOL_OUTPUT_VISIBLE_BYTES,
     /** The first lines a cut keeps. */
@@ -182,8 +186,16 @@ public data class ContextConfig(
         public const val DEFAULT_TOOL_OUTPUT_TAIL_LINES: Int = 20
         public const val DEFAULT_DEDUP_WINDOW_TURNS: Int = 8
         public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000
+        public const val DEFAULT_MEMORY_BUDGET_TOKENS: Int = 800
     }
 }
+
+/** The part of `[memory]` a session reads when it opens. */
+@Serializable
+public data class MemoryConfig(
+    /** Whether the memory index joins the system prompt; the memory tools stay either way. */
+    public val enabled: Boolean = true,
+)
 
 /** One routing tier: the provider section and model it sends to, and how. */
 @Serializable

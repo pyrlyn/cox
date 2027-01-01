@@ -88,11 +88,23 @@ from the archive's rows (`mise run models:gen -- --archive <dir>`) or from a mod
 layers config, user prices, plugin rows and what a server reports on top, in the archive's order. `PriceTable` is
 immutable; which unpriced models a session already warned about is the session's state, not the table's.
 
+**What keeps a cache hit a hit is tested by bytes.** A provider finds a cached prefix by its bytes, so the tests the
+archive proposed in its PR #490 ([#98](https://github.com/pyrlyn/cox/issues/98)) compare text: `CachePrefixTest` in
+`:provider-anthropic` (where a mark lands, its TTL, the prefix unchanged by a later turn or a new date and changed by a
+new prompt or tool), `ContextTest` in `:core` (at most three breakpoints, ascending and in range), and a test per OpenAI
+wire that the breakpoints never reach its body.
+
 **Images.** `Images` in `:protocol` is the one check: the format by the first bytes, the size cap of 3,750,000
 raw bytes, the base64, a declared type the bytes contradict. `Context.admit` asks the provider whether the model
 takes images (`Provider.acceptsImages`) and holds back, with a notice, an image that is broken or that the model
 cannot take. Anthropic and Responses take images for every model; a Chat section only for a model whose
 `models` entry says `images = true`.
+
+An image a tool returns in its structured output goes the same way (`ToolImages` in `:core`): it follows the tool
+results of its batch in the same user message. A broken one leaves `[image dropped: <reason>]` in the tool's
+result; for a model that takes no images the turn ends with one notice that counts them. Both are decided before the
+result is recorded, so the fold of a rollout builds the same message. A plugin that called the tool still gets the
+image.
 
 **Replay.** `Replay` answers each call from the next recorded body, through the wire's own machine. The
 archive's cassette store, which finds a recording by a hash of the request and reads it from a file, needs files
@@ -161,8 +173,6 @@ The fixtures are copied from the archive by `mise run fixtures:import`, never ed
 - **Wiring**: choosing a wire from a section's `api`, building a provider from config. It is session assembly
   (`:session`, K5).
 - **The cassette store** by request hash, and `cox record` ([#121](https://github.com/pyrlyn/cox/issues/121)).
-- **Images a tool returns**: `Images.takeStructured` is ported; the loop forwards a tool's image with the real
-  tools (K3, [#122](https://github.com/pyrlyn/cox/issues/122)).
 - **Jev** (`jev.rs`): it arrives with plugins (K7).
 - **`[providers.*]` in a config file**, and the user's `prices.toml`: the config owner is K5.
 

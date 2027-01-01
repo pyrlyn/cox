@@ -217,7 +217,7 @@ public suspend fun openSession(
         // Connected before the tools are fixed, so `tool_search` indexes the servers' tools too.
         if (mcp != null && settled.mcp.enabled) servers = McpServers(settled, places, machine, mcp).connect(store)
         val memory = memoryHome(places.home, places.cwd)
-        val extensions = readExtensions(places, settled, machine.home.headers)
+        val extensions = readExtensions(places, settled, machine.home.headers, memory)
         val sources = ToolSources(spec.answer, store, memory, detached, spec.standIns.tools, spec.standIns.asks)
         // Picked ahead: a plugin's `cox_init` runs for the session before its tools join it.
         val id = spec.resume ?: SessionId.new()

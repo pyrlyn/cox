@@ -95,6 +95,9 @@ public class State(
 
     /** The `todo` tool's latest list; `/todo` shows it. */
     public var todo: List<TodoItem> = emptyList()
+
+    /** Every list `todo` held, each with the `seq` of the turn that set it, oldest first: a rewind puts one back. */
+    internal val todoLog: MutableList<Pair<Int, List<TodoItem>>> = mutableListOf()
     public var showTodo: Boolean = false
 
     /** `-v`: a glyph where sanitizing removed something. */

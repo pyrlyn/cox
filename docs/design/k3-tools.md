@@ -99,9 +99,9 @@ silence. The order of the decision is the archive's:
 
 The exec cell of the matrix lets `on-failure` run a command without asking when a sandbox would hold it. The gate
 therefore judges with the mode in effect, not the configured one: `SessionSetup.confines` is false by default, and
-then the decision is made as for `danger-full-access`, which asks. `BashTool` does confine its command now, but
-nothing assembles a session with it yet. Whoever does (K5, [#127](https://github.com/pyrlyn/cox/issues/127))
-sets the flag together with the tool, and only on a host where `Sandbox.active` names a backend.
+then the decision is made as for `danger-full-access`, which asks. Since K5 `openSession` of `:session` sets the
+flag, and only on a host where a sandbox backend is found; without one `on-failure` becomes `on-request` and the
+session opens with a security notice ([[k5-surfaces|K5]]).
 
 ### A call is told its workspace
 
@@ -236,6 +236,7 @@ Found and not fixed: a wrapper flag that takes a value hides the wrapped command
 | Whitespace in `scrub`, anchors and `edit` | Rust `char::is_whitespace` | the same Unicode set, written out once in `:sanitize` | Kotlin's `isWhitespace` differs (U+001C..U+001F, U+0085) |
 | Order of staged changes | byte order of the path | UTF-16 order | Differs only for paths with characters above U+FFFF |
 | Tokens of `tool_search` | Rust `char::is_alphanumeric` | `isLetterOrDigit` plus letter and other numbers | The same for all text in the Basic Multilingual Plane |
+| What `tool_search` found | any tool's `structured.discovered` counts; forgotten when the session is resumed | only the answer of `tool_search` counts; part of the history fold, so a resumed or rewound session keeps it | Another tool's structured output is its own data, and the calls in the history need their schemas |
 | Archive ids in `expand` | any case | upper-cased before parsing | The Kotlin `ArchiveId` accepts upper case only |
 | The file tools | free functions over `std::fs` | classes constructed with a `ConfinedFiles` | Common code has no filesystem, and the same tool then runs against the in-memory tree |
 | Input schemas | derived with `schemars` | written by hand | No derive of that kind in Kotlin; the wording of an input error differs with it |
@@ -248,12 +249,22 @@ Found and not fixed: a wrapper flag that takes a value hides the wrapped command
 | The network test of the sandbox | fetched `example.com` | a listener on `127.0.0.1` | No test reaches outside the machine, and the allowed run proves the listener was reachable |
 | `atomic_write_trusted` | writes the docs cache outside every root | not ported | Its only caller is the docs tool (K8) |
 | `Relay.ask` | takes the asking subagent as `source` | no `source` yet | There are no subagents before K8 |
+| A long `read` | capped at 64 KiB, with a hint to raise the cap | capped at 32 KiB at a line boundary; the last line names the range to read next | A large file costs half as much per call, and the model goes on from where it stopped ([#93](https://github.com/pyrlyn/cox/issues/93)) |
+| Tool descriptions | as long as they grew | `read`, `edit` and `bash` at most 600 characters, and all specs a request always carries at most 9,200 bytes (`ToolSpecBudgetTest`) | They are sent with every call |
 | A real path of `PATH_MAX` bytes or more on Linux | read in full | refused as an I/O error | `readlink` cannot say a result was cut short, and a cut path must not pass the root check |
 
 Kept as the archive had it, and worth knowing: a run that ends on its own does not signal its process group, so
 a background job that stays quiet outlives the call (one that keeps writing is killed after half a second);
 Landlock skips a writable path that does not exist; `bwrap` is looked up on `PATH`
 ([#130](https://github.com/pyrlyn/cox/issues/130)).
+
+### Deferred tools
+
+A deferred tool (`ask_user`, the memory tools, MCP and plugin tools) is not in the request until the model finds it.
+`offeredTools` in `:core` builds the list: the core tools by name, then the found ones in the order they were found.
+A find therefore appends to the list and moves nothing, and the provider's prompt cache starts over once, which a
+notice says. The permission engine judges a found tool like any other.
+`context.deferred_tools = false`, which offered everything at once in the archive, is not read yet.
 
 ## Libraries
 
@@ -273,8 +284,8 @@ Approved in [#125](https://github.com/pyrlyn/cox/issues/125) and in the build; v
   `PathProbe`, a command runner, and with it `bash`, which refuses on Windows as it did in the archive. The
   common guard already knows Windows paths (drive letters, UNC, reserved names) and is tested against a
   Windows-style tree.
-- A session with these tools ([#127](https://github.com/pyrlyn/cox/issues/127), K5): nobody constructs
-  `BashTool` with `PosixCommandRunner` and `posixBashHost()` or sets `SessionSetup.confines` yet.
+- A session with these tools ([#127](https://github.com/pyrlyn/cox/issues/127)) came with K5: `openSession` and
+  `builtinTools` of `:session` put them together from the `Machine` of the host.
 - The subagent half of the question test (K8).
 
 ## How to check

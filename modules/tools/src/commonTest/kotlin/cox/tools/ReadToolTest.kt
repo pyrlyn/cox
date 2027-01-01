@@ -117,9 +117,59 @@ class ReadToolTest {
             val text = tool.output(read("big.txt"), swap.cx()).text
 
             assertTrue(text.encodeToByteArray().size < VISIBLE_CAP_BYTES + 200)
-            assertTrue(text.endsWith("re-read with a narrower `lines=` range for the rest]"), text.takeLast(200))
             val kept = text.substringBefore("\n\n[... truncated")
             assertTrue(kept.lines().last().endsWith("0123456789"), "cut inside a line")
+            val last = kept.lines().size
+            assertEquals(
+                "\n\n[... truncated at $VISIBLE_CAP_BYTES bytes, lines 1-$last of 1000 shown; " +
+                    "continue with `lines: \"${last + 1}-${last + 400}\"`]",
+                text.removePrefix(kept),
+            )
+        }
+
+    // Following the trailers reads the file once: no gap and no line twice.
+    @Test
+    fun readGoesThroughAHugeFileByTheRangesItNames() =
+        runTest {
+            swap.file("big.txt", (1..1000).joinToString("") { "$it ${"x".repeat(99)}\n" })
+
+            val seen = mutableListOf<Int>()
+            var range = "1-1000"
+            var followed = 0
+            while (seen.size < 1000) {
+                val text = tool.output(read("big.txt", "lines" to range), swap.cx()).text
+                seen += text.substringBefore("\n\n[").lines().map { it.substringBefore('\t').toInt() }
+                val named = Regex("continue with `lines: \"([0-9-]+)\"`").find(text)
+                if (named != null) followed++
+                range = named?.groupValues?.get(1) ?: "${seen.size + 1}-1000"
+            }
+
+            assertEquals((1..1000).toList(), seen)
+            assertTrue(followed > 0, "a cut read names the range to go on with")
+        }
+
+    @Test
+    fun readSaysWhenOneLineIsLongerThanTheCap() =
+        runTest {
+            swap.file("long.txt", "é".repeat(VISIBLE_CAP_BYTES) + "\nend\n")
+
+            val first = tool.output(read("long.txt"), swap.cx()).text
+            val alone = tool.output(read("long.txt", "lines" to "1-1"), swap.cx()).text
+
+            assertTrue(first.startsWith("1\té") && '\uFFFD' !in first, "a character is never cut in two")
+            val trailer = "\n\n[... truncated at $VISIBLE_CAP_BYTES bytes, lines 1-1 of 2 shown, line 1 in part"
+            assertTrue(first.endsWith("$trailer; continue with `lines: \"2-2\"`]"), first.takeLast(200))
+            assertTrue(alone.endsWith("$trailer]"), alone.takeLast(200))
+        }
+
+    @Test
+    fun readCapsAnOutlineWithoutOfferingARange() =
+        runTest {
+            swap.file("big.rs", (1..1000).joinToString("") { "pub fn f$it(${"x".repeat(80)}) {}\n" })
+
+            val text = tool.output(read("big.rs", "mode" to "outline"), swap.cx()).text
+
+            assertTrue(text.endsWith("re-read with a narrower `lines=` range for the rest]"), text.takeLast(200))
         }
 
     @Test

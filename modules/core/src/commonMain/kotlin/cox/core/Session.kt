@@ -63,7 +63,7 @@ public data class SessionSetup(
     public val hunkReverter: HunkReverter? = null,
     /** The tier main turns run on until a submission changes it. */
     public val tier: Tier = Tier.CODE,
-    /** The instruction files and skills index the instructions block carries. */
+    /** The instruction files, skills index and memory index the instructions block carries. */
     public val stable: Stable = Stable(),
     /**
      * The session's hooks: the user's shell hooks and plugin hooks as one chain; `null` runs none. The core asks it

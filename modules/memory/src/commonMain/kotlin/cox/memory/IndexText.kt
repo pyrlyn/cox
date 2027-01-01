@@ -1,5 +1,7 @@
 package cox.memory
 
+import kotlinx.io.files.Path
+
 private const val HEADER = "Memory index:\n"
 
 // The archive budgeted the memory index by bytes over four, not by the request estimate of `:tokens`; its budget
@@ -31,6 +33,19 @@ public fun indexText(
         kept += line
     }
     return if (kept.size == entries.size) HEADER + kept.joinToString("") else withMore(kept, entries.size, budgetTokens)
+}
+
+/**
+ * The index of the facts in [dir] as the system prompt carries it: [indexText] under [budgetTokens], or empty when
+ * there is no fact or the budget holds no more than one line, so that a header alone never costs a token.
+ */
+public fun promptIndex(
+    dir: Path,
+    budgetTokens: Int,
+): String {
+    if (budgetTokens == 0) return ""
+    val text = indexText(listFacts(dir), budgetTokens)
+    return if (text.trimEnd().contains('\n')) text else ""
 }
 
 // The "more" line can be longer than the entry it replaces, so entries are peeled until it fits; when even the
