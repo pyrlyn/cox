@@ -361,6 +361,20 @@ cinterop; every decision stays in Kotlin. As in the archive, no command runs the
 - The login environment for a remote shell (`load_login_env`) and the keyring behind `Host.secret`.
 - `cox serve` itself: the router that accepts on the socket, `terminated()` (SIGINT and SIGTERM) and Windows.
 
+## `cox expand`
+
+`cox expand <ID> [--lines START-END]` is the archive's `expand_cmd.rs`: it reads one archived tool output from the
+store, the one a shortened result names as `cox expand <id>`. The whole output is printed, with no
+line end added; a range prints through the `expand` tool's own `parseRange` and `selectLines`, so a line has the same
+number here and for the model. It opens no session.
+
+Differences from the archive:
+
+- The text is cleaned as on every other surface: terminal control sequences (and carriage returns) are removed and
+  secrets redacted. The archive printed the stored bytes. Lines are counted in the cleaned text, so after a redacted
+  key block of several lines the numbers are lower than the ones the model sees.
+- An id the store does not hold is `no archived output <ID>`, and a malformed id names itself.
+
 ## `cox sessions`
 
 Ported whole from the archive's `sessions.rs`: the list (a fork or handoff indented under its parent, the `⧉` mark for

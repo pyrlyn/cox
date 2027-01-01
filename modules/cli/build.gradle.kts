@@ -39,6 +39,9 @@ kotlin {
             // Claude Code's settings.json joins the config load as the import layer.
             implementation(project(":ext"))
             implementation(project(":sanitize"))
+            // `cox expand` picks lines as the `expand` tool does; the terminal UI lists the `@` files through the
+            // tools' confined walk.
+            implementation(project(":tools"))
             // The terminal UI, whose terminal is POSIX only (tessera has no Windows target, so Windows keeps the
             // message); `cox sessions` indents a child session as its `/resume` picker does on every target.
             implementation(project(":tui"))
@@ -61,8 +64,7 @@ kotlin {
     }
     sourceSets.named("posixMain") {
         dependencies {
-            // The terminal UI's lists: the `@` files through the tools' confined walk, `/resume`'s project slug.
-            implementation(project(":tools"))
+            // The terminal UI's `/resume` list: the project slug.
             implementation(project(":memory"))
         }
     }

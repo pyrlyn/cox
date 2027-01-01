@@ -29,6 +29,7 @@ modules/cli/build/bin/macosArm64/debugExecutable/cox.kexe --version
 | `cox --plain` | The plain surface for screen readers: labelled lines, numbered prompts, no cursor movement. Also selected by `COX_PLAIN=1` or the config key `tui.screen_reader` |
 | `cox run -p <TEXT>` | A headless run of one prompt |
 | `cox sessions [ID]` | Lists sessions, prints one session's record, or searches session text with `--grep <QUERY>`; `--limit <N>` (default 20), `--json` |
+| `cox expand <ID>` | Prints the full text of a tool output that was shortened, by the archive id shown next to it; `--lines <START-END>` prints only those lines, numbered |
 | `cox stats` | Usage and cost: `--session <ID>`, `--cache`, `--day`, `--month`, `--project [SLUG]`, `--json`, `--csv` |
 | `cox config show\|get\|set\|path` | Reads or writes the configuration; `show --sources` also prints which layer set each key |
 | `cox mcp [serve]` | Serves the built-in tools over MCP on stdio. `--allow-write` also serves `edit`, `write` and `apply_patch`; `--tools <A,B>` serves exactly the named tools |
