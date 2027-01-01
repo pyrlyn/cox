@@ -1,5 +1,6 @@
 package cox.session
 
+import cox.mcp.Asker
 import cox.mcp.Auth
 import cox.mcp.ConnectOptions
 import cox.mcp.Connections
@@ -55,17 +56,21 @@ public class McpServers(
             host.platform.environment::get,
         )
 
-    /** Connects them; [only] keeps one server, what `cox mcp trust <server>` connects. */
+    /**
+     * Connects them; [only] keeps one server, what `cox mcp trust <server>` connects. [ask] puts a server's
+     * elicitations to a person; without it no server sees that it could ask, and each one is declined.
+     */
     public suspend fun connect(
         store: SqliteStore,
         only: String? = null,
+        ask: Asker? = null,
     ): Connections {
         val all = discovered()
         val found =
             wrapOrDropStdioServers(if (only == null) all else all.only(only), config.sandbox.mode, ::wrapped)
         val mcp = config.mcp
         val options = ConnectOptions(mcp.timeoutS.seconds, mcp.deferred, TrustContext(found.sources, StoreTrust(store)))
-        val auth = Auth(host.secrets, prompt = host.login, opener = host.opener)
+        val auth = Auth(host.secrets, prompt = host.login, ask = ask, opener = host.opener)
         val connected = connectAll(found.servers, options, auth, host.platform)
         return Connections(connected.clients, connected.listed, found.notices + connected.notices)
     }

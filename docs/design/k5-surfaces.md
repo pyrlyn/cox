@@ -181,6 +181,14 @@ and Linux and Windows have no keyring in this build yet (every write fails with 
 host carries the keyring, the opener, the MCP platform and the stdio `cox mcp` serves on as injected `Devices`; a
 test's keyring is off and its opener opens nothing. The binary names itself `cox <version>` as client and server.
 
+### Elicitation
+
+Where a person is at the surface (`StandIns.asks`: the terminal UI and `--plain`), the servers connect with a
+`SessionAsker`. It raises each question of an elicitation through `Session.ask` as the session's own `QuestionAsked`
+with the source `mcp:<server>`, so the one question modal and the plain prompt show it and name the server. The
+question's text is sanitized before it is recorded; the answer goes to the server only and is not in the rollout. The
+servers connect before the session exists, so a question raised that early waits for it.
+
 ### `cox mcp`
 
 | Line | What it does |
@@ -231,7 +239,8 @@ created. A missing or unknown shell is a usage error (exit 2).
   and listed servers under `cox ext`.
 - `cox mcp trust` connects only the named server; the archive connected all of them and filtered.
 - Plugins' MCP servers are not discovered: plugins are not ported.
-- No elicitation asker is wired to a surface yet: `cox run` has no person to ask, and the TUI is K6.
+- An elicitation reaches the terminal UI and `--plain` only, as in the archive. In `cox run` and ACP a server sees no
+  elicitation capability, and a request it sends anyway is declined.
 - `doctor` drops rows whose subsystem is not built: `toolchain` (a `rustc` check means nothing for this binary),
   prices, catalog prices, LM Studio, `.claude/settings.json`, prefix, keybindings, LSP, external agents, plugins,
   the typesafe client and the plugin cache print nothing; the terminal row has no size, theme or capability
@@ -243,7 +252,9 @@ created. A missing or unknown shell is a usage error (exit 2).
 ### Left
 
 - A keyring on Linux (Secret Service) and Windows (Credential Manager); provider keys from the keyring.
-- The elicitation asker and the login prompt for the TUI, ACP and the app server.
+- The elicitation asker for ACP and the app server, and the login prompt for the TUI, ACP and the app server.
+- `--plain` forgets every open question when a turn ends, which is right for the questions of its calls. One a server
+  raised outside a call is forgotten with them, and the server waits until it gives up or the session closes.
 - The doctor rows above, as their subsystems are ported.
 - A real-sandbox spawn test of a wrapped stdio server (the wrap is tested on argv only).
 - Under `bwrap`, a stdio server's program given as a bare name is not resolved on `PATH` before the private `/tmp`
