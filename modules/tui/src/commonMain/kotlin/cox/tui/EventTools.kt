@@ -2,6 +2,7 @@ package cox.tui
 
 import cox.protocol.CallId
 import cox.protocol.Event
+import cox.protocol.TodoItem
 import cox.protocol.ToolResult
 import cox.protocol.todoList
 
@@ -75,13 +76,21 @@ private fun done(
     result: ToolResult,
 ): List<Cmd> {
     changeTool(state, id) { card ->
-        if (card.call.name == "todo" && result.ok) result.todoList()?.let { state.todo = it }
+        if (card.call.name == "todo" && result.ok) result.todoList()?.let { planned(state, it) }
         card.copy(result = result)
     }
     if (state.shellCall != id) return emptyList()
     state.shellCall = null
     state.status.busy = false
     return listOfNotNull(state.queue.removeFirstOrNull()?.let { Cmd.Submit(userTurn(state, it)) })
+}
+
+private fun planned(
+    state: State,
+    list: List<TodoItem>,
+) {
+    state.todo = list
+    state.todoLog += state.currentSeq to list
 }
 
 private fun changeTool(

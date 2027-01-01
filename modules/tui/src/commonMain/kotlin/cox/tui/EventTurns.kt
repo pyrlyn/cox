@@ -138,11 +138,20 @@ private fun queued(
     return listOfNotNull(text?.let { Cmd.Submit(userTurn(state, it)) })
 }
 
-/** A conversation rewind cuts the transcript where the first rewound turn's user cell sits. */
+/**
+ * A conversation rewind cuts the transcript where the first rewound turn's user cell sits. The plan goes back with it:
+ * the model no longer knows the list a rewound turn wrote, so the panel must not show it either.
+ */
 private fun cut(
     state: State,
     toTurn: Int,
 ) {
+    state.todoLog.removeAll { (seq, _) -> seq >= toTurn }
+    state.todo =
+        state.todoLog
+            .lastOrNull()
+            ?.second
+            .orEmpty()
     val at = state.turns.indexOfFirst { it.seq >= toTurn }
     if (at < 0) return
     val cell = state.turns[at].cellAt.coerceAtMost(state.transcript.size)
