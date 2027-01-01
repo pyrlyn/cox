@@ -100,7 +100,10 @@ internal class Rewinder(
             parts += "${restored.size} files restored"
             parts += skipCounts(skipped)
         }
-        if (submission.conversation) parts += "conversation cut"
+        if (submission.conversation) {
+            live.dial { dedup.clear() }
+            parts += "conversation cut"
+        }
         live.emit(Event.Notice(Level.INFO, "rewound to T$toTurn: ${parts.joinToString(", ")}"))
     }
 

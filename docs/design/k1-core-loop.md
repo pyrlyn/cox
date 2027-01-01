@@ -147,14 +147,15 @@ Kept as the archive had it, and still open:
 | `ask_then_approve`, `ask_then_deny` | The approval round trip | The archive's event snapshot |
 | `allow_for_session`, `revoke_grant` | Session grants | The archive's assertions |
 
-Left to the milestone that brings what they need: `big_tool_output*` and `checkpoint_*`, `rewind_two` (K4:
-archive truncation, checkpoints, rewind); `reread*`, `subagent_*`, `secret_tool_output`, `budget_hit` with real
-prices (K8 and K3); `same_path_batch`, `confined_exec`, `allow_for_session_bash` (K3: real tools, the sandbox and
-the bash parser).
+`big_tool_output` came with the cut of long results in K8 ([[k8-context|K8]]).
+
+Left to the milestone that brings what they need: `checkpoint_*`, `rewind_two` (K4: checkpoints, rewind);
+`reread*`, `subagent_*`, `secret_tool_output`, `budget_hit` with real prices (K8 and K3);
+`same_path_batch`, `confined_exec`, `allow_for_session_bash` (K3: real tools, the sandbox and the bash parser).
 
 ## Not in K1
 
-Hooks (the interface exists; the loop calls it from K7), compaction and microcompaction, dedup, subagents and
+Hooks (the interface exists; the loop calls it from K7), compaction and microcompaction, subagents and
 background tasks, the repo map, image attachments (added in K2), redaction of the rollout copy (K3, with
 `:sanitize`),
 telemetry spans (K11), auto titles, `/init`. Each is a call site in the archive's `step` and is added where the

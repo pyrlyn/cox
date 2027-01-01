@@ -167,8 +167,20 @@ public data class DecideConfig(
 public data class ContextConfig(
     /** The instruction files that fit in this many tokens join the system prompt; the rest drop with a notice. */
     public val instructionBudgetTokens: Int = DEFAULT_INSTRUCTION_BUDGET_TOKENS,
+    /** A tool result over this many bytes is cut to its first and last lines; the archive keeps it whole. */
+    public val toolOutputVisibleBytes: Int = DEFAULT_TOOL_OUTPUT_VISIBLE_BYTES,
+    /** The first lines a cut keeps. */
+    public val toolOutputHeadLines: Int = DEFAULT_TOOL_OUTPUT_HEAD_LINES,
+    /** The last lines a cut keeps. */
+    public val toolOutputTailLines: Int = DEFAULT_TOOL_OUTPUT_TAIL_LINES,
+    /** A read repeated within this many provider calls becomes a pointer to the earlier result; 0 turns that off. */
+    public val dedupWindowTurns: Int = DEFAULT_DEDUP_WINDOW_TURNS,
 ) {
     public companion object {
+        public const val DEFAULT_TOOL_OUTPUT_VISIBLE_BYTES: Int = 8192
+        public const val DEFAULT_TOOL_OUTPUT_HEAD_LINES: Int = 60
+        public const val DEFAULT_TOOL_OUTPUT_TAIL_LINES: Int = 20
+        public const val DEFAULT_DEDUP_WINDOW_TURNS: Int = 8
         public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000
     }
 }

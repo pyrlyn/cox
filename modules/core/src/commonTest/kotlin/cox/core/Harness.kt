@@ -267,13 +267,11 @@ internal suspend fun FlowCollector<ProviderEvent>.say(
     emit(usage(costUsd))
 }
 
-private const val ULID_LENGTH = 26
-private const val ULID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+// An id stands alone in most fields and inside the text where a cut result names its archive row.
+private val ULID = Regex("\\b[0-9A-HJKMNP-TV-Z]{26}\\b")
 private const val SNAPSHOT_HEADER_END = "---\n"
 private val ZEROED =
     setOf("duration_ms", "input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "latency_ms")
-
-private fun isUlid(text: String): Boolean = text.length == ULID_LENGTH && text.all { it in ULID_ALPHABET }
 
 // What differs from run to run, replaced the way the archive's snapshot test replaced it: ids, timings and token
 // counts. The context split is a byte heuristic over the prompt, so any wording change would move it; its
@@ -281,7 +279,7 @@ private fun isUlid(text: String): Boolean = text.length == ULID_LENGTH && text.a
 private fun redact(element: JsonElement): JsonElement =
     when (element) {
         is JsonPrimitive -> {
-            if (element.isString && isUlid(element.content)) JsonPrimitive("<id>") else element
+            if (element.isString) JsonPrimitive(element.content.replace(ULID, "<id>")) else element
         }
 
         is JsonArray -> {

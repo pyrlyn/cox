@@ -70,7 +70,9 @@ internal class ToolBatch(
                 is Gated.Refused -> results[call.id] = failed("permission denied: ${gated.reason}")
             }
         }
-        results += execute(cleared)
+        val outputs = execute(cleared)
+        // A plugin asked for the output itself; the limits are for what the model reads.
+        results += if (origin == null) Shown(live).shape(cleared.map { it.call }, outputs) else outputs
         val done = calls.map { it.id to (results[it.id] ?: failed("tool did not return")) }
         done.forEach { (id, result) -> live.emit(Event.ToolCallDone(id, result)) }
         // Tool results are text the user will search for.
