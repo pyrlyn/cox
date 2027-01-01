@@ -675,8 +675,9 @@ grant question. Nothing in a fetched tree runs before its grant.
   `fixtures/ext-snapshots` and `data/agents` (the presets ship embedded). Common tests run on the JVM and natively;
   the tests that read the block-YAML fixtures and presets are native, where the YAML reader is.
 - The wiring. `:session` reads the extensions once when a session opens (`Extensions`, on `Opened`): the
-  instruction files and the skills index join the instructions block of the system prompt after its first line,
-  through `SessionSetup.stable`, in the archive's order and under `context.instruction_budget_tokens`; the deferred
+  instruction files, the skills index and the memory index join the instructions block of the system prompt after
+  its first line, through `SessionSetup.stable`, the files in the archive's order and under
+  `context.instruction_budget_tokens`; the deferred
   `skill` tool joins the tools, so `tool_search` finds it; a broken file is a warning on `Opened.warnings` and is
   skipped. The terminal UI lists the file commands in the `/` palette and `/help` after the built-ins and sends
   them to the session as commands, as the archive's did.

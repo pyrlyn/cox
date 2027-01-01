@@ -88,9 +88,10 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
   `type`, then the body), rebuilds `MEMORY.md` from the folder and reads both back; the memory tools live in the same
   module. The archive kept the format in `cox-ext` and a mirror of it in `cox-tools`, held together by a test.
 - **Recall costs no model call.** `indexText` gives the index for the system prompt within a token budget, whole
-  entries only and a "… N more" line when it stops short; `memory_search` asks the store first, with facts linked to
-  the files this session read or edited lifted, then scans the files for what the index missed; `memory_get` reads
-  one fact's body.
+  entries only and a "… N more" line when it stops short, and a session reads it once, when it opens, into the end of
+  the instructions block (`promptIndex`; nothing when memory is off, the budget is 0 or there is no fact);
+  `memory_search` asks the store first, with facts linked to the files this session read or edited lifted, then
+  scans the files for what the index missed; `memory_get` reads one fact's body.
 - **A fact links files only through confinement.** The words of a body that look like paths pass the tools'
   `ConfinedFiles` and must be files under the workspace, so a fact cannot point at `/etc/passwd`.
 - **Extraction is opt-in and pays for a model call**, so only its pure half is here: parsing the answer into
@@ -112,6 +113,7 @@ SQLite file, `~/.cox/cox.db` (`COX_HOME` moves it), beside `sessions/<id>.jsonl`
 | A resumed session numbered its next turn from the conversation, so after a rewind it reused the rewind's own turn number and two turns shared checkpoint rows | The next turn number is past both the conversation and the last checkpoint row | Bug found while porting; the test came first |
 | A rewind while a turn ran raced the turn's own writes | Refused with a notice while a turn holds the session | The restore and a running call would write the same files |
 | `memory_save` replaced one index line; the extension rebuilt the index from the folder | Both rebuild from the folder | One way to write the index; a concurrent save only delays an entry |
+| The index was appended to the volatile block, after the last system breakpoint | It ends the instructions block, after the instruction files and the skills index | It is read once per session, so it stays cached; a saved fact changes only the tail of the block, in the next session |
 | `memory_get` held a store it never read | It takes the memory folder only | Dead parameter |
 | A file search counted term hits on bytes and cut the excerpt on characters | Characters throughout | A multi-byte character before the hit moved the excerpt |
 | Costs rounded by `format!("{:.4}")` | `formatDecimal`, ties away from zero | Kotlin/Native has no `String.format`; the archive's half-to-even shows only on exact binary ties, which costs never are |
@@ -143,8 +145,9 @@ Everything above is a library with its tests. Putting it into a running session 
 ([#107](https://github.com/pyrlyn/cox/issues/107) closes with this, the wiring lands with K5):
 
 - installing `GitCheckpointer` and the memory tools in the tool set, and a surface's `HunkReverter`;
-- the memory index in the instructions block, with the instruction files, and the `[memory]` config section
-  (budget, extraction, salience);
+- the memory index in the instructions block, with the instruction files: **done**, see [Memory](#memory); of the
+  config it reads `memory.enabled` and `context.memory_budget_tokens`. `memory.dir` and the extraction and salience
+  keys are checked by the schema and not read yet;
 - running extraction at shutdown on the `memory` job and saving what survives the dedup.
 
 ## Not in K4

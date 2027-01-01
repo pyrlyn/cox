@@ -153,7 +153,7 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
   `cox run` without a prompt fails with a message instead of listing sessions to resume (that comes with
   `cox sessions`).
 - Not assembled yet: plugins and the ABI provider map, hooks, skills,
-  instruction files and the memory index in the system prompt, external and cloud agents, `refine`, `web_fetch`
+  instruction files in the system prompt, external and cloud agents, `refine`, `web_fetch`
   (#120) and the docs tools. `COX_PROVIDER=replay` is refused as unsupported until the replay provider is wired.
 - Provider keys come from the environment only: the keyring holds MCP tokens, and is not asked for provider keys
   yet.
