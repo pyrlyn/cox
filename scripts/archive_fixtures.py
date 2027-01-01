@@ -215,6 +215,9 @@ TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("crates/cox-ext/agents"), Path("data/agents")),
     # `/plugin new`'s package templates, one folder per guest language: `:plugin-host` embeds them.
     (Path("plugins/templates"), Path("data/plugin-templates")),
+    # Five written sessions and the small workspace their tools read: what `mise run bench:context` replays.
+    (Path("evals/token/sessions"), Path("fixtures/token/sessions")),
+    (Path("evals/token/workspace"), Path("fixtures/token/workspace")),
 )
 
 # How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.

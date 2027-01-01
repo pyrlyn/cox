@@ -11,7 +11,7 @@ Status: **started**. What a tool result costs a request is limited: a long resul
 repeated read becomes a pointer, an old result becomes a marker. Near the limit of the window the old turns become a
 summary. The rest of the milestone is listed under [[#Left in K8|Left in K8]].
 
-The exit check in [plan.md](../plan.md) is a bench table with measured numbers, so no saving is claimed here yet.
+The exit check in [plan.md](../plan.md) is a bench table with measured numbers; it is under [[#Measured|Measured]].
 Tracking issue: [#111](https://github.com/pyrlyn/cox/issues/111).
 
 ## The rule
@@ -101,8 +101,8 @@ provider's cached prefix, so one old turn per turn means no cache hit on the con
 turns of equal size and the default window, results now go three turns at a time. Thinking and images are not weighed.
 
 Anthropic charges 1.25 times the input price to write the cache and 0.1 times to read it, so a step that frees half of
-what is left pays for itself after about 23 provider calls, and sooner when the cache had expired anyway. That is
-arithmetic, not a measurement; the bench of this milestone decides whether the half is right.
+what is left pays for itself after about 23 provider calls, and sooner when the cache had expired anyway.
+[[#Measured|The bench]] tried other parts than the half.
 
 Which turns are cleared is computed from the messages alone, by playing the session forward turn by turn. No state is
 kept and no event is written, so a resumed session sends what the live one did. A clearing also empties the table of
@@ -132,6 +132,56 @@ at either end, then with the middle of the whole transcript left out.
 **When it fails** (no answer, or under 500 characters, which would throw the session's memory away for nothing) a notice
 says why and the conversation stays. The turn goes on without a second try; the next turn tries again.
 
+## Measured
+
+`mise run bench:context` replays written sessions through the real loop with the real tools and the default config,
+once as shipped and once per mechanism without it. No model and no network; every run gives the same numbers.
+
+- **Sessions.** The archive's five (`fixtures/token`, six turns each) over its small workspace with one file of 64 KB,
+  and one of six turns whose tool answers with a page of a design as JSON on one line. They were written to use the
+  mechanisms, so the shares are near the most to expect and no average of real work.
+- **Input.** The sum over all provider calls of the estimated size of the request (`:tokens`, bytes and schema keys).
+- **At cache prices.** The same input with 0.1 for the part that starts like the request before it and 1.25 for the
+  rest, which is what Anthropic charges when the cache never expires. It is computed from the requests, not billed.
+- **Not measured.** How well a model works with the shorter text, and what it costs when it asks for the rest with
+  `expand`: the script never does.
+
+One session of 36 turns, 72 calls:
+
+| Mechanism | Input without it | Input with it | Saved | Saved at cache prices |
+|---|---|---|---|---|
+| cut of long results | 699398 | 503106 | 28.1 % | 40.7 % |
+| folded JSON | 583793 | 503106 | 13.8 % | 22.4 % |
+| repeated reads | 528599 | 503106 | 4.8 % | 11.4 % |
+| outlines | 479702 | 503106 | -4.9 % | -3.8 % |
+| deferred tools | 559835 | 503106 | 10.1 % | 7.5 % |
+| old results | 643212 | 503106 | 21.8 % | 9.8 % |
+| compaction | 503106 | 480799 | 4.4 % | -18.8 % |
+
+The same turns as six sessions, 72 calls:
+
+| Mechanism | Input without it | Input with it | Saved | Saved at cache prices |
+|---|---|---|---|---|
+| cut of long results | 542662 | 390287 | 28.1 % | 29.8 % |
+| folded JSON | 470975 | 390287 | 17.1 % | 21.4 % |
+| repeated reads | 399230 | 390287 | 2.2 % | 4.1 % |
+| outlines | 391747 | 390287 | 0.4 % | -0.3 % |
+| deferred tools | 447016 | 390287 | 12.7 % | 11.4 % |
+| old results | 390287 | 390287 | 0.0 % | 0.0 % |
+
+What it says:
+
+- **Folded JSON** is as good as its input: this page repeats its styles. Output without repeats saves nothing.
+- **Outlines** cost input in the long session, because its turns also read the same file whole. Without the outline that
+  second read is a pointer, which is shorter than any outline. With repeated reads off, outlines save 5.2 %. The JVM has
+  no parser, so these are the keyword outlines; the real ones were not measured.
+- **Old results** need more than six turns to be old. The long session was run with other parts than the half that a
+  clearing has to free: as much as is left, 9.9 % saved at cache prices; the half, 9.8 %; a quarter, 4.4 % lost;
+  every turn, as the archive did, 76.2 % lost. So the half stays.
+- **Compaction** was given a window that the session just fits, so it ran once, and late. It is there for the session
+  that would not fit. At cache prices it costs more than it saves: the summary's request is not cached, and is weighed
+  here at the price of the main model although a cheaper one writes it.
+
 ## Where it differs from the archive
 
 | Subject | Archive | Here | Why |
@@ -159,7 +209,7 @@ says why and the conversation stays. The turn goes on without a second try; the 
   (`compaction.strategy`), the list of archive rows that still expand, the running tasks and open todos, a retry after
   the provider refused a request as too long, and the plugin advice to compact earlier (`decide.compact`).
 - Subagents and background tasks, the repo map, LSP diagnostics, worktrees.
-- The bench that measures all of it.
+- A tokenizer: the bench counts with cox's own estimate. Measurements with a real model and real sessions.
 
 ## How to check
 
@@ -167,4 +217,5 @@ says why and the conversation stays. The turn goes on without a second try; the 
 ./gradlew :core:jvmTest --tests "cox.core.ShownTest" --tests "cox.core.VisibleTextTest" \
   --tests "cox.core.JsonFoldTest" \
   --tests "cox.core.Microcompact*" --tests "cox.core.CompactionTest"
+mise run bench:context
 ```
