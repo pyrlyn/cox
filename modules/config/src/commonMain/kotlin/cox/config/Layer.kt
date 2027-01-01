@@ -58,6 +58,7 @@ public data class GuardViolation(
                     "lsp.servers" to "A project may not choose which language servers run",
                     "voice" to "A project may not turn on the microphone or choose the voice model",
                     "autonomous" to "A project may not choose the gate commands an autonomous run executes",
+                    "telemetry" to "A project may not choose whether or where telemetry is sent",
                     "tui.status_line.command" to "A project may not choose a status-line command",
                     "desktop.remote_hosts" to "A project may not choose which hosts the app connects to",
                     "targets" to "A project may not choose where a session runs",

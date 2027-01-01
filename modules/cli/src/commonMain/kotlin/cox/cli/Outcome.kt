@@ -60,6 +60,11 @@ internal class Outcome {
     var failed: Boolean = false
         private set
 
+    private val said = mutableListOf<String>()
+
+    /** What went wrong on the way, in order, as the core worded it; not every one of them failed the run. */
+    val errors: List<String> get() = said
+
     /** What `--json-schema` still found wrong with the answer after its retry; any makes the run fail. */
     var schemaErrors: List<String> = emptyList()
 
@@ -75,6 +80,20 @@ internal class Outcome {
             else -> EXIT_OK
         }
     }
+
+    /** Why [exitCode] is not [EXIT_OK], in one line; `null` for a clean end. */
+    fun failure(): String? {
+        val stop = stop
+        return when {
+            exitCode() == EXIT_OK -> null
+            schemaErrors.isNotEmpty() -> "the answer does not match --json-schema after one retry:"
+            failed || stop == null || stop is StopReason.Error -> said.lastOrNull() ?: "the run ended without a result"
+            stop == StopReason.EndTurn || stop == StopReason.MaxTurns -> denials()
+            else -> PlainText.stopText(stop)
+        }
+    }
+
+    private fun denials(): String = if (denied == 1) "1 tool call denied" else "$denied tool calls denied"
 
     /** The `json` shape, which the `stream-json` `result` line extends: the keys in the archive's order. */
     fun summary(): JsonObject =
@@ -141,6 +160,7 @@ internal class Outcome {
             }
 
             is Event.Error -> {
+                said += event.error.describe()
                 if (event.fatal) failed = true
             }
 

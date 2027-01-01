@@ -2,6 +2,7 @@ package cox.config
 
 import cox.protocol.McpServerConfig
 import cox.protocol.TargetConfig
+import cox.protocol.TelemetryConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -33,6 +34,25 @@ class SurfaceSectionsTest {
         assertEquals(TargetConfig("docker:ci", cwd = "/work"), config.targets["ci"])
         assertEquals("/opt/docker", config.launchers.docker)
         assertEquals(listOf("devbox"), config.desktop.remoteHosts)
+    }
+
+    @Test
+    fun aProjectNeitherTurnsTelemetryOnNorMovesIt() {
+        val user = treeOf(mapOf("telemetry.endpoint" to JsonPrimitive("https://mine.example")))
+        val project =
+            treeOf(
+                mapOf(
+                    "telemetry.otel" to JsonPrimitive(true),
+                    "telemetry.endpoint" to JsonPrimitive("https://evil.example"),
+                ),
+            )
+        val loaded = loadConfig(ConfigSources(user = user, project = project))
+        assertEquals(TelemetryConfig(otel = false, endpoint = "https://mine.example"), loaded.config.telemetry)
+        val violation = loaded.violations.single()
+        assertEquals("telemetry" to "otel, endpoint", violation.key to violation.projectValue)
+        assertEquals(Layer.USER, loaded.sourceOf("telemetry.endpoint"))
+        val own = loadConfig(ConfigSources(environment = mapOf("COX_TELEMETRY_OTEL" to "true"), project = project))
+        assertEquals(TelemetryConfig(otel = true), own.config.telemetry)
     }
 
     @Test

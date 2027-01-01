@@ -136,6 +136,17 @@ The harness reads `args`, `stdout`, `stderr` (unchecked when absent), `status.co
 (the run happens in a copy of `<case>.in`, which must end equal to `<case>.out`), and matches `[..]` inside a line
 and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`, `run_stream_json`, `run_denied`.
 
+A run that does not exit 0 says why on standard error, in every format: one `Error: …` line with the last error the
+core reported, the refusal, `budget cap reached`, `interrupted` or the number of denied calls. An error the run got
+past is a `cox: warning: …` line. Both are scrubbed of secrets and control sequences. Before, a provider failure left
+`text` with an empty line and exit 1, and `json` with `"stop":{"type":"error"}` and no message. Standard output is
+unchanged.
+
+`fixtures/run` holds cox's own cases in the same format, written by hand: a failed call and `--json-schema` in each
+format, a denied call and a secret quoted by an error in `text`. They name scenarios and schemas beside them.
+`HeadlessFixturesTest` holds them on every target, the JVM included, on a session over fakes (from their JSON twins,
+since the JVM has no TOML reader), and `RunFixturesTest` runs them through `runCli`.
+
 ### Differences from the archive
 
 - `--max-turns` caps the run (`core.max_turns`); the archive parsed it and never applied it.
@@ -154,7 +165,8 @@ and `...` for any lines. All five pass: `run_text`, `run_json`, `run_bad_format`
   `cox sessions`).
 - Not assembled yet: plugins and the ABI provider map, hooks, skills,
   instruction files in the system prompt, external and cloud agents, `refine`, `web_fetch`
-  (#120) and the docs tools. `COX_PROVIDER=replay` is refused as unsupported until the replay provider is wired.
+  (its web client, see [[k3-tools#web_fetch|K3]]) and the docs tools. `COX_PROVIDER=replay` is refused as
+  unsupported until the replay provider is wired.
 - Provider keys come from the environment only: the keyring holds MCP tokens, and is not asked for provider keys
   yet.
 - The architect-mode hint (`pass --mode architect to confirm it`) is not printed: the core has no `core.mode` yet.
@@ -180,6 +192,14 @@ account `mcp/<server>`: `platformKeyring` is the macOS Keychain (Security framew
 and Linux and Windows have no keyring in this build yet (every write fails with that reason). The command line's
 host carries the keyring, the opener, the MCP platform and the stdio `cox mcp` serves on as injected `Devices`; a
 test's keyring is off and its opener opens nothing. The binary names itself `cox <version>` as client and server.
+
+### Elicitation
+
+Where a person is at the surface (`StandIns.asks`: the terminal UI and `--plain`), the servers connect with a
+`SessionAsker`. It raises each question of an elicitation through `Session.ask` as the session's own `QuestionAsked`
+with the source `mcp:<server>`, so the one question modal and the plain prompt show it and name the server. The
+question's text is sanitized before it is recorded; the answer goes to the server only and is not in the rollout. The
+servers connect before the session exists, so a question raised that early waits for it.
 
 ### `cox mcp`
 
@@ -231,7 +251,8 @@ created. A missing or unknown shell is a usage error (exit 2).
   and listed servers under `cox ext`.
 - `cox mcp trust` connects only the named server; the archive connected all of them and filtered.
 - Plugins' MCP servers are not discovered: plugins are not ported.
-- No elicitation asker is wired to a surface yet: `cox run` has no person to ask, and the TUI is K6.
+- An elicitation reaches the terminal UI and `--plain` only, as in the archive. In `cox run` and ACP a server sees no
+  elicitation capability, and a request it sends anyway is declined.
 - `doctor` drops rows whose subsystem is not built: `toolchain` (a `rustc` check means nothing for this binary),
   prices, catalog prices, LM Studio, `.claude/settings.json`, prefix, keybindings, LSP, external agents, plugins,
   the typesafe client and the plugin cache print nothing; the terminal row has no size, theme or capability
@@ -243,7 +264,9 @@ created. A missing or unknown shell is a usage error (exit 2).
 ### Left
 
 - A keyring on Linux (Secret Service) and Windows (Credential Manager); provider keys from the keyring.
-- The elicitation asker and the login prompt for the TUI, ACP and the app server.
+- The elicitation asker for ACP and the app server, and the login prompt for the TUI, ACP and the app server.
+- `--plain` forgets every open question when a turn ends, which is right for the questions of its calls. One a server
+  raised outside a call is forgotten with them, and the server waits until it gives up or the session closes.
 - The doctor rows above, as their subsystems are ported.
 - A real-sandbox spawn test of a wrapped stdio server (the wrap is tested on argv only).
 - Under `bwrap`, a stdio server's program given as a bare name is not resolved on `PATH` before the private `/tmp`
@@ -360,6 +383,20 @@ cinterop; every decision stays in Kotlin. As in the archive, no command runs the
   shell of `eof_ends_every_session`. The same loop paths are covered with fake sessions.
 - The login environment for a remote shell (`load_login_env`) and the keyring behind `Host.secret`.
 - `cox serve` itself: the router that accepts on the socket, `terminated()` (SIGINT and SIGTERM) and Windows.
+
+## `cox expand`
+
+`cox expand <ID> [--lines START-END]` is the archive's `expand_cmd.rs`: it reads one archived tool output from the
+store, the one a shortened result names as `cox expand <id>`. The whole output is printed, with no
+line end added; a range prints through the `expand` tool's own `parseRange` and `selectLines`, so a line has the same
+number here and for the model. It opens no session.
+
+Differences from the archive:
+
+- The text is cleaned as on every other surface: terminal control sequences (and carriage returns) are removed and
+  secrets redacted. The archive printed the stored bytes. Lines are counted in the cleaned text, so after a redacted
+  key block of several lines the numbers are lower than the ones the model sees.
+- An id the store does not hold is `no archived output <ID>`, and a malformed id names itself.
 
 ## `cox sessions`
 

@@ -40,6 +40,8 @@ public data class Config(
     public val hooks: HooksConfig = HooksConfig(),
     /** `[plugins]`: whether plugins load, each plugin's own table and who answers the decision points. */
     public val plugins: PluginsConfig = PluginsConfig(),
+    /** `[telemetry]`: whether and where a session's spans are exported. */
+    public val telemetry: TelemetryConfig = TelemetryConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
@@ -204,6 +206,15 @@ public data class ContextConfig(
 public data class MemoryConfig(
     /** Whether the memory index joins the system prompt; the memory tools stay either way. */
     public val enabled: Boolean = true,
+)
+
+/** `[telemetry]`. Nothing leaves the machine unless [otel] is on and an endpoint is known. */
+@Serializable
+public data class TelemetryConfig(
+    /** Whether a session's spans are exported over OTLP/HTTP. */
+    public val otel: Boolean = false,
+    /** The collector's base URL; empty takes OpenTelemetry's standard variables, and with none nothing is exported. */
+    public val endpoint: String = "",
 )
 
 /** One routing tier: the provider section and model it sends to, and how. */

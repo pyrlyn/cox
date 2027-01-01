@@ -201,6 +201,11 @@ class ListsTest(unittest.TestCase):
         for twins in archive_fixtures.TWINS:
             self.assertEqual([], archive_fixtures.drift(archive_fixtures.ROOT / twins))
 
+    def test_the_run_cases_have_twins(self) -> None:
+        self.assertIn(archive_fixtures.RUN_CASES, archive_fixtures.TWINS)
+        cases = archive_fixtures.ROOT / archive_fixtures.RUN_CASES
+        self.assertTrue(list(cases.glob("run_*.toml")))
+
     def test_the_built_in_themes_are_copied_and_have_twins(self) -> None:
         self.assertIn(archive_fixtures.THEMES, archive_fixtures.TWINS)
         names = next(names for _, target, names in archive_fixtures.WIRE_COPIES if target == archive_fixtures.THEMES)

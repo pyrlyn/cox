@@ -52,7 +52,7 @@ What that means in practice:
   exist on macOS and Linux only, because tessera and kwa have no `mingwX64` target yet; on Windows a bare `cox`
   says the terminal UI is not built yet and the plugin loader says plugins are not available.
 - There is no packaged release. Running cox means building it from source ([[Build]]).
-- The module rows `:i18n`, `:provider-gemini`, `:telemetry`, `:voice`, `:bridge` and `:weft` in [[modules]] are
+- The module rows `:i18n`, `:provider-gemini`, `:voice`, `:bridge` and `:weft` in [[modules]] are
   plans; those modules do not exist yet.
 
 > [!note]

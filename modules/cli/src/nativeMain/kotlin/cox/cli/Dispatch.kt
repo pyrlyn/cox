@@ -118,12 +118,8 @@ private suspend fun run(
             runHeadless(command.matches, loaded, RunPlace(line.cwd, line.home, host))
         }
 
-        "sessions" -> {
-            sessions(command.matches, line, host.console)
-        }
-
-        STATS -> {
-            stats(command.matches, line, host.console)
+        SESSIONS, EXPAND, STATS -> {
+            stored(command.name, command.matches, line, host.console)
         }
 
         DOCTOR -> {
@@ -167,6 +163,19 @@ private suspend fun extension(
         mcpAction(matches, loaded, place)
     } else {
         pluginAction(matches, json, loaded, place)
+    }
+
+// The commands that only read the store.
+private suspend fun stored(
+    name: String,
+    matches: Matches,
+    line: Line,
+    console: Console,
+): Int =
+    when (name) {
+        SESSIONS -> sessions(matches, line, console)
+        EXPAND -> expand(matches, line.home, console)
+        else -> stats(matches, line, console)
     }
 
 private suspend fun sessions(
