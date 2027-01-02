@@ -10,6 +10,7 @@ import http.HttpRequest
 import http.HttpResponse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import loopback.LoopbackServer
@@ -155,6 +157,39 @@ class KitTransportTest {
             assertEquals(ok.status, KitTransport(client).exchange(call("http://x/")) { it.status })
         }
 
+    /**
+     * Ktor cancels a body left unread, and its Curl engine can hand that cancellation to the next call, which then
+     * fails with a network error that is not its own (linuxX64 CI).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aShortReplyIsReadToItsEndEvenWhenOnlyItsStatusIsWanted() =
+        runTest {
+            suspend fun bytesLeft(vararg headers: Pair<String, String>): Int {
+                var left = SHORT_REPLY
+                val client =
+                    ScriptedClient { handle ->
+                        handle(
+                            HttpHead(404, headers.toList()),
+                            HttpBody { if (left == 0) -1 else 1.also { left -= 1 } },
+                        )
+                    }
+                assertEquals(404, KitTransport(client).exchange(call("http://x/")) { it.status })
+                return left
+            }
+            assertEquals(0, bytesLeft("Content-Length" to "$SHORT_REPLY"))
+            // A stream declares no length and may never end; a long download is not worth finishing.
+            assertEquals(SHORT_REPLY, bytesLeft())
+            assertEquals(SHORT_REPLY, bytesLeft("Content-Length" to "1000000"))
+            assertEquals(0, currentTime)
+
+            // A server that goes silent in the middle of a short reply holds the call for the drain limit only.
+            val head = HttpHead(200, listOf("Content-Length" to "$SHORT_REPLY"))
+            val stalled = ScriptedClient { handle -> handle(head, HttpBody { awaitCancellation() }) }
+            assertEquals(200, KitTransport(stalled).exchange(call("http://x/")) { it.status })
+            assertEquals(DRAIN_LIMIT_MS, currentTime)
+        }
+
     @Test
     fun cancellingTheCallerStopsTheRead() =
         runTest {
@@ -245,5 +280,7 @@ class KitTransportTest {
         const val LONG_TIMEOUT_S = 3_600
         const val STEADY_READS = 12
         const val STEADY_GAP_MS = 4_000L
+        const val SHORT_REPLY = 4
+        const val DRAIN_LIMIT_MS = 1_000L
     }
 }
