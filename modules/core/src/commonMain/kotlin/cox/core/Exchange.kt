@@ -3,7 +3,6 @@ package cox.core
 import cox.protocol.CompactReason
 import cox.protocol.CoreError
 import cox.protocol.Event
-import cox.protocol.Job
 import cox.protocol.Request
 import cox.protocol.StopReason
 import cox.protocol.TurnId
@@ -28,7 +27,7 @@ internal class Exchange(
 
     /** The reason the turn stops here, or `null` when the model wants another call. */
     suspend fun run(route: Route): StopReason? {
-        val request = fitted(route)
+        val request = fitted(route).copy(job = live.job)
         live.emit(Event.ContextBreakdown(turn, breakdown(route, request)))
         val reply = Reply(live)
         val asked = setup.timeSource.markNow()
@@ -125,7 +124,7 @@ internal class Exchange(
         reply: Reply,
         usage: Usage,
     ): StopReason? {
-        val row = UsageRow(live.id, ordinal, Job.Main, route.tier, setup.provider.id, route.model, route.effort, usage)
+        val row = UsageRow(live.id, ordinal, live.job, route.tier, setup.provider.id, route.model, route.effort, usage)
         setup.store.usageInsert(row)
         live.dial {
             lastUsage = usage

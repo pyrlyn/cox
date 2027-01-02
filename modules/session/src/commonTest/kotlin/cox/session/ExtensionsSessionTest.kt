@@ -1,16 +1,26 @@
 package cox.session
 
+import cox.core.AgentTool
+import cox.ext.AgentDef
 import cox.ext.ExtException
 import cox.ext.HeaderReader
 import cox.ext.SkillTool
 import cox.protocol.Config
 import cox.protocol.CoxJson
+import cox.protocol.Event
+import cox.protocol.Jobs
+import cox.protocol.Submission
+import cox.protocol.Tier
 import cox.provider.Credentials
 import cox.provider.testkit.FakeTransport
 import cox.provider.testkit.Scenario
 import cox.provider.testkit.Scripted
 import cox.sandbox.testkit.FakeHost
+import cox.store.children
+import cox.store.latestSessionFor
 import cox.store.testkit.withHome
+import cox.store.testkit.withStore
+import kotlinx.coroutines.channels.toList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
@@ -35,6 +45,10 @@ private val JSON_HEADERS =
 
 private const val HELLO = """{"turn":[{"text":"hello"}]}"""
 
+private const val SCOUT =
+    """{"turn":[{"tool_calls":[{"name":"agent","input":{"preset":"scout","task":"where is it?"}}]},""" +
+        """{"job":"agent","text":"in a.kt:3"},{"job":"main","text":"done"}]}"""
+
 class ExtensionsSessionTest {
     private fun write(
         path: Path,
@@ -57,9 +71,10 @@ class ExtensionsSessionTest {
     private suspend fun open(
         places: Places,
         headers: HeaderReader?,
+        scenario: String = HELLO,
     ): Opened =
         coroutineScope {
-            val spec = SessionSpec(Config(), places, standIns = StandIns(provider = Scripted(Scenario.parse(HELLO))))
+            val spec = SessionSpec(Config(), places, standIns = StandIns(provider = Scripted(Scenario.parse(scenario))))
             openSession(spec, machine(headers), Credentials({ null }, { null }), this)
         }
 
@@ -112,6 +127,42 @@ class ExtensionsSessionTest {
             assertTrue(opened.extensions.skills.isEmpty() && opened.extensions.commands.isEmpty())
             assertEquals("", opened.extensions.stable.instructions)
             assertEquals(emptyList(), opened.warnings)
+        }
+
+    @Test
+    fun theAgentToolOffersEveryDefinitionThatIsNotDisabled() {
+        assertTrue(agentTools(Extensions(), Jobs()).isEmpty())
+        val reviewer = AgentDef("reviewer", "Reviews", model = "haiku", path = "p", body = "b")
+        val off = reviewer.copy(name = "off", disabled = true)
+        assertTrue(agentTools(Extensions(agents = listOf(off)), Jobs()).isEmpty())
+        val spec = agentTools(Extensions(agents = listOf(reviewer, off)), Jobs()).single().spec
+        assertEquals(AgentTool.NAME, spec.name)
+        assertTrue("`reviewer`: Reviews" in spec.description && "`off`" !in spec.description, spec.description)
+    }
+
+    /** From the definition file to the answer, over the real store. */
+    @Test
+    fun aDefinitionFileRunsAsASubagent() =
+        withHome { home ->
+            val places = places(home)
+            write(
+                Path(places.cwd, ".claude", "agents", "scout.md"),
+                "---\n{\"name\": \"scout\", \"description\": \"Looks\", \"tools\": \"expand\", " +
+                    "\"model\": \"haiku\"}\n---\nYou are a scout.\n",
+            )
+            val opened = open(places, JSON_HEADERS, SCOUT)
+            opened.session.submit(Submission.UserTurn("find it", emptyList(), confirmThink = false))
+            opened.close()
+
+            val events = opened.session.events.toList()
+            assertEquals(listOf("in a.kt:3"), events.filterIsInstance<Event.ToolCallDone>().map { it.result.visible })
+            withStore(places.home) { store ->
+                // The subagent's session is the newer one, and not what the person continues.
+                assertEquals(opened.session.id, store.latestSessionFor(places.cwd))
+                val child = store.children(opened.session.id).single()
+                val started = store.rolloutRead(child).events.filterIsInstance<Event.TurnStarted>()
+                assertEquals(listOf(Tier.CHEAP), started.map { it.tier })
+            }
         }
 
     @Test

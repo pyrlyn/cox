@@ -236,7 +236,8 @@ public suspend fun openSession(
         // A tier left on a section that moved to a plugin opens on the default tier rather than failing.
         val (config, moved) = MovedSections.fallBack(served?.config ?: settled, served?.served?.keys.orEmpty())
         val provider = sessionProvider(spec, config, served, machine, credentials)
-        val extra = skillTools(extensions) + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
+        val own = skillTools(extensions) + agentTools(extensions, config.jobs)
+        val extra = own + servers?.tools.orEmpty() + plugins?.tools.orEmpty()
         val tools = builtinTools(machine, sources, extra)
         val presence = machine.home.presence?.let { presenceWriter(it, places) }
         val agents = sessionAgents(plugins, config, spec, machine, AgentInputs(id, store.cloudRuns(), credentials))

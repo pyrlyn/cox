@@ -67,8 +67,8 @@ packages, whose dispatch is K8's.
 - A hook's matcher is compared with cox's own tool names, as the archive did, so Claude Code's `Write` or `Bash`
   never match cox's `write` or `bash`; permission rules do map those names (`Permission.canonicalTool`). A setup's
   hooks without a matcher, or with cox's names, fire. Whether matchers should take Claude's names too is Ivan's call.
-- File slash commands are listed in the terminal and not run, as in the archive (K7c); agent definitions are read
-  and wait for K8's subagent tool.
+- File slash commands are listed in the terminal and not run, as in the archive (K7c); agent definitions are read,
+  and the `agent` tool runs them ([[k8-subagents|K8 Subagents]]).
 - A plugin package's `[[skills]]` and `[[agents]]` are not merged into the session (the archive's
   `granted_plugin_skill_is_loaded_by_the_skill_tool` and `granted_plugin_agent_is_dispatchable`); none of the six
   fixtures has one.
@@ -712,13 +712,13 @@ grant question. Nothing in a fetched tree runs before its grant.
 
 ### Left for later slices
 
-- Firing hooks: done in K7d (below), except at compaction and in subagents, which wait for those features.
+- Firing hooks: done in K7d (below), except at compaction, which waits for that feature; in subagents since K8.
 - `harness.rs` (the memory index rebuild for an outside harness): it serves memory, which is `:memory`'s, and has no
   caller until a harness surface exists.
 - Running a file command. The archive never expanded one at runtime either; `Commands.expand` is ported and
   tested, and running it needs the `` !`cmd` `` includes to go through the session's sandbox. Until then the core
   answers a file command, as it answers `/skills`, with "not supported yet".
-- Agent definitions are read and on `Opened.extensions`; the subagent tool that uses them is K8.
+- Agent definitions are read and on `Opened.extensions`; the `agent` tool that uses them came in K8.
 - Path rules need the core to report the files a request touches, and output styles need `/output-style`; both
   are ported with tests and not wired.
 - Plugin skills and agents (`Skills.merge`, `Agents.merge`) join once the plugin host loads plugins (K7g).
@@ -793,7 +793,7 @@ event tap, the advisor and the UI render.
 - The UI render (status, panels, overlays, renderers, keys and commands) in the terminal with the 20 ms render
   deadline as gas, and the terminal surface name the TUI passes: the third part.
 - Plugin `[[mcp]]` servers, `[[models]]`, `[[skills]]` and `[[agents]]`; external and cloud agents (K7e).
-- Hooks at compaction and in subagents, which wait for those features.
+- Hooks at compaction, which wait for that feature.
 
 ## The provider, event tap and advisor (K7d, second part)
 

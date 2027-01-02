@@ -29,6 +29,10 @@ import kotlin.time.Duration.Companion.seconds
  * The engine hands the response over on a dispatcher of its own, where a wire could not emit to the flow its
  * caller collects. So the exchange runs in a child coroutine that passes the head and the open body back, and
  * `read` runs in the caller's coroutine while the child holds the connection open.
+ *
+ * A short reply whose body the caller left unread is read to its end before the connection goes. Ktor would cancel
+ * that body, and its Curl engine keys a late cancellation by the address of the transfer: the next call can get the
+ * same address, and then fails with the error of the call before it.
  */
 public class KitTransport(
     private val client: HttpClient,
@@ -52,8 +56,11 @@ public class KitTransport(
                 // An engine failure fails this child, and with it the scope, which rethrows it below.
                 launch {
                     val hold: suspend (HttpHead, HttpBody) -> Unit = { head, body ->
-                        opened.complete(reply(head, body, silence))
+                        val reply = reply(head, body, silence)
+                        opened.complete(reply)
+                        // When `read` failed, the scope cancels this child here, and the drain with it.
                         finished.await()
+                        if (isShort(reply)) drain(body)
                     }
                     try {
                         if (call.body == null) client.stream(request, hold) else client.streamPost(request, hold)
@@ -87,6 +94,12 @@ public class KitTransport(
 
         /** The most one body read hands over. */
         private const val CHUNK = 16 * 1024
+
+        /** A reply that declares no more than this is read to its end even when the caller wants only its status. */
+        private const val SHORT_BODY = 64 * 1024L
+
+        /** How long the rest of a short reply may take; past it the connection is dropped as it is. */
+        private val DRAIN_LIMIT = 1.seconds
 
         private val NO_BODY = ByteArray(0)
 
@@ -136,6 +149,21 @@ public class KitTransport(
             headers["content-length"]
                 ?.toLongOrNull()
                 ?.takeIf { headers["content-encoding"].let { it == null || it.equals("identity", ignoreCase = true) } }
+
+        /** A stream declares no length, so an answer the caller stopped reading never holds the call open. */
+        private fun isShort(reply: HttpReply): Boolean {
+            val declared = declaredLength(reply.headers)
+            return declared != null && declared <= SHORT_BODY
+        }
+
+        private suspend fun drain(body: HttpBody) {
+            val buffer = ByteArray(CHUNK)
+            withTimeoutOrNull(DRAIN_LIMIT) {
+                do {
+                    val count = body.read(buffer)
+                } while (count >= 0)
+            }
+        }
 
         private fun chunks(
             body: HttpBody,

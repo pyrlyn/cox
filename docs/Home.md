@@ -32,6 +32,7 @@ as the runtime; start with [[Overview]].
   and cloud agents.
 - [[k8-context|K8 Context economy]]: what a tool result costs a request, cut and repeated reads.
 - [[k11-telemetry|K11 Telemetry export]]: the optional OpenTelemetry spans, and what never leaves the machine.
+- [[k8-subagents|K8 Subagents]]: a task handed to a session of its own, and what that session may do.
 - [[koog-sidecar|The provider sidecar on Koog]]: the JVM process that can make the provider calls.
 
 ## Reference and research

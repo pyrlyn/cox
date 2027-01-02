@@ -1,14 +1,14 @@
 insert:
-INSERT INTO sessions (id, created_at, updated_at, cwd, project_slug, title, parent_id, rollout_path, state)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open');
+INSERT INTO sessions (id, created_at, updated_at, cwd, project_slug, title, parent_id, rollout_path, state, subagent)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?);
 
 byId:
 SELECT * FROM sessions WHERE id = ?;
 
 -- The newest session started in a folder. Ids are ULIDs, so the tie-break is chronological too: two sessions can
--- share a millisecond.
+-- share a millisecond. A subagent's session is newer than its parent's, and nobody means it by "continue".
 latestForCwd:
-SELECT id FROM sessions WHERE cwd = ? ORDER BY created_at DESC, id DESC LIMIT 1;
+SELECT id FROM sessions WHERE cwd = ? AND subagent IS NULL ORDER BY created_at DESC, id DESC LIMIT 1;
 
 -- A turn boundary: the counter, and the cost as the ledger sums it, so the ledger stays the one source of the cost.
 finishTurn:

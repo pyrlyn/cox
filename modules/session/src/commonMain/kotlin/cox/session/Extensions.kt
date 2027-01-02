@@ -1,6 +1,8 @@
 package cox.session
 
+import cox.core.AgentTool
 import cox.core.Stable
+import cox.core.SubagentPreset
 import cox.ext.AgentDef
 import cox.ext.Agents
 import cox.ext.Commands
@@ -15,6 +17,8 @@ import cox.memory.MemoryHome
 import cox.memory.promptIndex
 import cox.protocol.CommandRow
 import cox.protocol.Config
+import cox.protocol.Job
+import cox.protocol.Jobs
 import kotlinx.io.files.Path
 
 /**
@@ -72,4 +76,38 @@ internal fun readExtensions(
 internal fun skillTools(extensions: Extensions): List<SkillTool> =
     if (extensions.skills.isEmpty()) emptyList() else listOf(SkillTool(extensions.skills))
 
+/** The deferred `agent` tool over the definitions that are not disabled, when there is one. */
+internal fun agentTools(
+    extensions: Extensions,
+    jobs: Jobs,
+): List<AgentTool> {
+    val presets = extensions.agents.filterNot { it.disabled }.map { subagentPreset(it, jobs) }
+    return if (presets.isEmpty()) emptyList() else listOf(AgentTool(presets))
+}
+
+// A shipped preset runs where the `[jobs]` table sends its job; a file names its own model.
+private fun subagentPreset(
+    def: AgentDef,
+    jobs: Jobs,
+): SubagentPreset {
+    val shipped = Agents.isPreset(def)
+    val job =
+        when (def.name.takeIf { shipped }) {
+            EXPLORE -> Job.Explore
+            SHELL -> Job.Shell
+            else -> Job.Agent
+        }
+    return SubagentPreset(
+        name = def.name,
+        description = def.description,
+        prompt = def.body,
+        tools = def.tools,
+        tier = if (shipped) jobs.tierFor(job) else Agents.tierFor(def.model),
+        mode = def.permissionMode,
+        job = job,
+    )
+}
+
+private const val EXPLORE = "explore"
+private const val SHELL = "shell"
 private const val CLAUDE_DIR = ".claude"

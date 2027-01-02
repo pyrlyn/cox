@@ -58,6 +58,7 @@ public class SqliteStore private constructor(
                 row.title,
                 row.parentId?.value,
                 row.rolloutPath,
+                row.subagent,
             )
         }
     }
