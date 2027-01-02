@@ -51,17 +51,20 @@ internal class Shown(
         return live.dial { dedup.observe(call, archive.id, rounds, result.visible) }
     }
 
-    // Only command output is folded: an edit has to match what `read` and `grep` showed, line for line.
+    // An edit has to match what `read` and `grep` showed, line for line, and `expand` shows what a fold or a cut left
+    // out. Repeated lines fold in command output only.
     private fun cut(
         call: ToolCall,
         result: ToolResult,
         archive: ArchiveRef,
-    ): String =
-        if (call.name == BASH) {
-            VisibleText.folded(result.visible, archive.id, limits)
-        } else {
-            VisibleText.of(result.visible, archive.id, limits)
+    ): String {
+        val json = if (call.name in VERBATIM) null else VisibleText.json(result.visible, archive.id, limits)
+        return when {
+            json != null -> json
+            call.name == BASH -> VisibleText.folded(result.visible, archive.id, limits)
+            else -> VisibleText.of(result.visible, archive.id, limits)
         }
+    }
 
     private fun ContextConfig.limits(): VisibleLimits =
         VisibleLimits(toolOutputVisibleBytes, toolOutputHeadLines, toolOutputTailLines)
@@ -69,5 +72,6 @@ internal class Shown(
     private companion object {
         const val BASH = "bash"
         const val EXPAND = "expand"
+        val VERBATIM = setOf("read", "grep", EXPAND)
     }
 }

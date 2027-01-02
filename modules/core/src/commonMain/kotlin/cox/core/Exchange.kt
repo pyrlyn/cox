@@ -1,5 +1,6 @@
 package cox.core
 
+import cox.protocol.CompactReason
 import cox.protocol.CoreError
 import cox.protocol.Event
 import cox.protocol.Request
@@ -26,7 +27,7 @@ internal class Exchange(
 
     /** The reason the turn stops here, or `null` when the model wants another call. */
     suspend fun run(route: Route): StopReason? {
-        val request = request(route).copy(job = live.job)
+        val request = fitted(route).copy(job = live.job)
         live.emit(Event.ContextBreakdown(turn, breakdown(route, request)))
         val reply = Reply(live)
         val asked = setup.timeSource.markNow()
@@ -50,23 +51,46 @@ internal class Exchange(
         }
     }
 
+    // Still too long after a compaction, it is sent all the same: the estimate is rough, and the provider knows.
+    private suspend fun fitted(route: Route): Request {
+        val request = request(route)
+        val compaction = Compaction(live, interrupt)
+        val shorter = compaction.due(request, window(route)) && compaction.run(CompactReason.PRE_CALL)
+        return if (shorter) request(route) else request
+    }
+
     private suspend fun request(route: Route): Request {
         val moved = live.dial { routed != null }
-        val (messages, turnStart, found) = live.read { Triple(messages, turnStart, foundTools) }
+        val (cleared, turnStart, found) = live.read { Triple(cleared(), turnStart, foundTools) }
+        forgetCleared(cleared.turns)
+        val all = cleared.messages
         // A turn moved to another tier must not replay the thinking of earlier turns: a signature binds a block
         // to the model that wrote it. Only this request leaves them out; the history keeps them.
-        val sent =
-            if (moved) Router.stripThinking(messages.take(turnStart)) + messages.drop(turnStart) else messages
+        val sent = if (moved) Router.stripThinking(all.take(turnStart)) + all.drop(turnStart) else all
         val around = Surroundings(setup.cwd, date = "", mode = live.mode(), hookContext = live.dial { startupContext })
         return Context.assemble(sent, route, offeredTools(setup.tools.map { it.spec }, found), around, setup.stable)
     }
 
-    // The window is the configured row of the model, else what the provider itself reports when that is a real
-    // number.
+    private fun History.cleared(): Microcompact.Cleared =
+        Microcompact(setup.config.context).clear(messages, turnMarks.map { it.index }, archives)
+
+    // A pointer must not send the model to a result that this request no longer carries.
+    private suspend fun forgetCleared(turns: Int) {
+        live.dial {
+            if (turns != clearedTurns) dedup.clear()
+            clearedTurns = turns
+        }
+    }
+
     private suspend fun breakdown(
         route: Route,
         request: Request,
-    ): cox.protocol.ContextBreakdown {
+    ): cox.protocol.ContextBreakdown =
+        Context.breakdown(request, estimate(request).tokens, window(route), live.dial { lastUsage })
+
+    // The window is the configured row of the model, else what the provider itself reports when that is a real
+    // number.
+    private fun window(route: Route): Int? {
         val config = setup.config
         val listed =
             config.providers
@@ -77,7 +101,7 @@ internal class Exchange(
         val reported =
             setup.provider.capabilities.maxContext
                 .takeIf { it > 0 && it < Int.MAX_VALUE }
-        return Context.breakdown(request, estimate(request).tokens, listed ?: reported, live.dial { lastUsage })
+        return listed ?: reported
     }
 
     // A provider that reports no usage still gets a ledger row, marked as an estimate.

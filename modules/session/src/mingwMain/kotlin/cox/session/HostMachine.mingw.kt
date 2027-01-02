@@ -18,7 +18,12 @@ public actual fun hostMachine(): Machine =
         host = WindowsHost,
         files = null,
         shell = null,
-        home = HomeParts(presence = PresenceParts(processId(), ::HostPresenceFiles), headers = KitHeaders),
+        home =
+            HomeParts(
+                presence = PresenceParts(processId(), ::HostPresenceFiles),
+                headers = KitHeaders,
+                telemetry = hostTelemetry(),
+            ),
     )
 
 private object WindowsHost : HostProbe {

@@ -56,6 +56,37 @@ class OutcomeTest {
     }
 
     @Test
+    fun everyExitButZeroHasAReason() {
+        assertNull(Outcome().done(StopReason.EndTurn).failure())
+        assertNull(Outcome().done(StopReason.MaxTurns).failure())
+        assertEquals("the run ended without a result", Outcome().failure())
+        assertEquals("the run ended without a result", Outcome().done(StopReason.Error).failure())
+        assertEquals("refused: no", Outcome().done(StopReason.Refusal("no")).failure())
+        assertEquals("budget cap reached", Outcome().done(StopReason.Budget).failure())
+        assertEquals("interrupted", Outcome().done(StopReason.Interrupted).failure())
+        assertEquals(
+            "2 tool calls denied",
+            Outcome()
+                .deny()
+                .deny()
+                .done(StopReason.EndTurn)
+                .failure(),
+        )
+        // A stop that is already not clean is the reason, not the denial before it.
+        assertEquals("budget cap reached", Outcome().deny().done(StopReason.Budget).failure())
+    }
+
+    @Test
+    fun theLastErrorIsTheReasonOnlyWhenItFailedTheRun() {
+        val outcome = Outcome()
+        outcome.fold(Event.Error(CoreError.Config("tiers", "first"), fatal = false))
+        outcome.fold(Event.Error(CoreError.Config("tiers", "last"), fatal = false))
+        assertEquals(2, outcome.errors.size)
+        assertNull(outcome.done(StopReason.EndTurn).failure(), "a run that got past its errors ended cleanly")
+        assertEquals(CoreError.Config("tiers", "last").describe(), outcome.done(StopReason.Error).failure())
+    }
+
+    @Test
     fun theSummaryKeepsTheArchivesKeysAndNumbers() {
         val session = SessionId.new()
         val outcome = Outcome()

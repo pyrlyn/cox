@@ -26,11 +26,14 @@ ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE_SCENARIOS = Path("crates/cox-core/tests/scenarios")
 SCENARIOS = Path("fixtures/scenarios")
 
+# cox's own cases of `cox run`, written here by hand beside the archive's in fixtures/cmd.
+RUN_CASES = Path("fixtures/run")
+
 # Directories whose TOML files each have a generated JSON twin: the scenarios, the shipped default config, which
-# `:config` reads on every target, the JVM test bed included, where no TOML parser runs, and the built-in colour
-# themes `:render` offers there too.
+# `:config` reads on every target, the JVM test bed included, where no TOML parser runs, the built-in colour
+# themes `:render` offers there too, and the `cox run` cases the JVM tests hold.
 THEMES = Path("data/themes")
-TWINS = (SCENARIOS, Path("data/config"), THEMES)
+TWINS = (SCENARIOS, Path("data/config"), THEMES, RUN_CASES)
 
 # Scenarios the rewrite runs so far; a milestone adds the ones it makes pass.
 SCENARIO_NAMES = (
@@ -215,6 +218,9 @@ TREE_COPIES: tuple[tuple[Path, Path], ...] = (
     (Path("crates/cox-ext/agents"), Path("data/agents")),
     # `/plugin new`'s package templates, one folder per guest language: `:plugin-host` embeds them.
     (Path("plugins/templates"), Path("data/plugin-templates")),
+    # Five written sessions and the small workspace their tools read: what `mise run bench:context` replays.
+    (Path("evals/token/sessions"), Path("fixtures/token/sessions")),
+    (Path("evals/token/workspace"), Path("fixtures/token/workspace")),
 )
 
 # How a trycmd case names a scenario of the core loop: relative to the case's folder in the archive's tree.

@@ -29,6 +29,7 @@ modules/cli/build/bin/macosArm64/debugExecutable/cox.kexe --version
 | `cox --plain` | The plain surface for screen readers: labelled lines, numbered prompts, no cursor movement. Also selected by `COX_PLAIN=1` or the config key `tui.screen_reader` |
 | `cox run -p <TEXT>` | A headless run of one prompt |
 | `cox sessions [ID]` | Lists sessions, prints one session's record, or searches session text with `--grep <QUERY>`; `--limit <N>` (default 20), `--json` |
+| `cox expand <ID>` | Prints the full text of a tool output that was shortened, by the archive id shown next to it; `--lines <START-END>` prints only those lines, numbered |
 | `cox stats` | Usage and cost: `--session <ID>`, `--cache`, `--day`, `--month`, `--project [SLUG]`, `--json`, `--csv` |
 | `cox config show\|get\|set\|path` | Reads or writes the configuration; `show --sources` also prints which layer set each key |
 | `cox mcp [serve]` | Serves the built-in tools over MCP on stdio. `--allow-write` also serves `edit`, `write` and `apply_patch`; `--tools <A,B>` serves exactly the named tools |
@@ -59,7 +60,28 @@ cox run -p "hi"
 | `--continue`, `--resume <ID>` | Continue the most recent session, or resume one by id |
 | `--deep` | Route this run through the `think` tier |
 
-The behaviour of each output format is specified in [[k5-surfaces#:session and cox run -p (K5b)]].
+The result goes to standard output and nothing else does:
+
+| Format | Standard output |
+|---|---|
+| `text` | The final answer |
+| `json` | One line: `session`, `result`, `usage`, `cost_usd`, `turns`, `stop`, `denied`, `exit_code` |
+| `stream-json` | Every event as one JSON line, then the `json` line with `type` (`result`) and `is_error` added |
+
+Warnings and errors go to standard error in every format: `cox: warning: …` for what the run got past, and one
+`Error: …` line when the exit code is not 0. After a `--json-schema` mismatch a `- …` line follows for each thing
+wrong with the last answer.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The run ended cleanly, the `--max-turns` limit included |
+| 1 | An error: the provider failed, the session could not open, a flag's value was refused or the answer does not match `--json-schema` |
+| 2 | A tool call was denied, or the turn was refused. A line the parser cannot read exits with 2 too, and prints its usage on standard error |
+| 3 | The budget cap stopped the run |
+| 4 | The run was interrupted |
+
+The shapes are held by the cases in [fixtures/cmd](../fixtures/cmd) and [fixtures/run](../fixtures/run), and the
+behaviour is specified in [[k5-surfaces#:session and cox run -p (K5b)]].
 
 ### Global flags
 
@@ -124,3 +146,7 @@ cox config set tiers.code.model <ID>    # edits the user file and keeps its comm
 
 Provider API keys are read from the environment variable each provider section names in `api_key_env`
 (`ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the defaults), else from the keyring.
+
+cox sends no telemetry by default. `telemetry.otel = true` with `telemetry.endpoint` exports the times, token
+counts and costs of a session to your own OpenTelemetry collector, without any text of the session
+([[k11-telemetry]]).

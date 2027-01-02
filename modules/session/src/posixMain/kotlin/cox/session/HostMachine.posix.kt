@@ -25,5 +25,6 @@ public actual fun hostMachine(): Machine =
                 presence = PresenceParts(processId(), ::HostPresenceFiles),
                 headers = KitHeaders,
                 plugins = hostPlugins(),
+                telemetry = hostTelemetry(),
             ),
     )

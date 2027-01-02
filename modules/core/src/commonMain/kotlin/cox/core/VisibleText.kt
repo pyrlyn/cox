@@ -16,8 +16,8 @@ internal data class VisibleLimits(
 internal object VisibleText {
     // Two equal lines cost about as much as the count that would replace them.
     private const val MIN_RUN = 3
-    private const val KIB = 1024
-    private const val FOLDED = "repeated lines folded"
+    private const val LINES_FOLDED = "repeated lines folded"
+    private const val JSON_FOLDED = "JSON folded"
     private val DIAGNOSTIC_WORDS = listOf("error", "panicked", "failed", "warning:")
     private val DIGITS = Regex("[0-9]+")
 
@@ -33,7 +33,7 @@ internal object VisibleText {
     ): String {
         val bytes = utf8Bytes(text)
         if (bytes <= limits.maxBytes) return text
-        return Cut(lines(text), bytes, id, ranged = true).within(limits) ?: text
+        return Cut(lines(text), bytes, id, folded = null).within(limits) ?: text
     }
 
     /**
@@ -48,9 +48,30 @@ internal object VisibleText {
         val raw = lines(text)
         val folded = fold(raw)
         if (folded.size == raw.size) return of(text, id, limits)
-        val cut = Cut(folded, utf8Bytes(text), id, ranged = false)
+        val cut = Cut(folded, utf8Bytes(text), id, LINES_FOLDED)
         val whole = cut.compose(folded.size, 0)
         return if (utf8Bytes(whole) <= limits.maxBytes) whole else cut.within(limits) ?: text
+    }
+
+    /**
+     * The JSON value [text] folded by [JsonFold] and then cut like any other lines, or null when it is not one or
+     * the fold and the marker together are no shorter than it. With no line short enough to show, the fold stays whole.
+     */
+    fun json(
+        text: String,
+        id: ArchiveId,
+        limits: VisibleLimits,
+    ): String? {
+        val folded = JsonFold.lines(text) ?: return null
+        val bytes = utf8Bytes(text)
+        val cut = Cut(folded, bytes, id, JSON_FOLDED)
+        val whole = cut.compose(folded.size, 0)
+        val size = utf8Bytes(whole)
+        return when {
+            size >= bytes -> null
+            size <= limits.maxBytes -> whole
+            else -> cut.within(limits) ?: whole
+        }
     }
 
     /**
@@ -83,14 +104,12 @@ internal object VisibleText {
         return pieces.dropLast(1).map { it.removeSuffix("\r") } + if (last.isEmpty()) emptyList() else listOf(last)
     }
 
-    private fun utf8Bytes(text: String): Int = text.encodeToByteArray().size
-
-    /** Cuts [lines] of a text of [bytes] bytes. Folded lines are not [ranged]: their numbers are not the archive's. */
+    /** Cuts [lines] of a text of [bytes] bytes. [folded] says how they differ from the archive's, if they do. */
     private class Cut(
         private val lines: List<String>,
         private val bytes: Int,
         private val id: ArchiveId,
-        private val ranged: Boolean,
+        private val folded: String?,
     ) {
         fun within(limits: VisibleLimits): String? {
             var head = limits.headLines.coerceAtMost(lines.size)
@@ -112,10 +131,9 @@ internal object VisibleText {
             head: Int,
             tail: Int,
         ): String {
-            val kib = (bytes + KIB - 1) / KIB
             val where =
-                if (ranged) "expand #$id lines ${head + 1}–${lines.size - tail}" else "$FOLDED; expand #$id"
-            return "[… $kib KiB archived; $where]"
+                if (folded == null) "expand #$id lines ${head + 1}–${lines.size - tail}" else "$folded; expand #$id"
+            return "[… ${kib(bytes.toLong())} KiB archived; $where]"
         }
     }
 }

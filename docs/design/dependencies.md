@@ -86,7 +86,7 @@ plan: code in `pyrlyn/packages` first, then kotlinx libraries, then third partie
 | K7 | WebAssembly plugins | kwa | Required. It executes WebAssembly 2.0 without SIMD and has WASI preview 1; the readiness check and the gaps it filed are in [[k7-extensions#kwa readiness (K7a)\|k7-extensions.md]]. Pinned as an included build: kwa has no tag or Maven artifact. **Added in K7b** at `main` `0e1977c` as `pyrlyn.kwa:runtime`, used only by `:plugin-host` on macOS and Linux; the start and call times against the budgets are in [[k7-extensions#Readiness benchmark (K7b)\|k7-extensions.md]] |
 | K8 | Token counts | Estimates only, or vendored tokenizer data | The archive used `tiktoken-rs`; there is no maintained Kotlin/Native port. Decided with the K8 bench |
 | K10 | Voice input | whisper.cpp | C++ through cinterop, off by default as in the archive |
-| K11 | Telemetry | none | OTLP/HTTP is written by hand over the HTTP client; no SDK |
+| K11 | Telemetry | none | OTLP/HTTP is written by hand over the HTTP client, with the JSON encoding; no SDK. See [[k11-telemetry\|k11-telemetry.md]] |
 
 ## 4. Not proposed
 

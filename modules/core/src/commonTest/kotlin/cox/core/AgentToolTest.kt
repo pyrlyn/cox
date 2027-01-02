@@ -29,7 +29,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-private typealias Answer = suspend FlowCollector<ProviderEvent>.(Request) -> Unit
+private typealias ScriptedReply = suspend FlowCollector<ProviderEvent>.(Request) -> Unit
 
 private val WORKER = SubagentPreset("worker", "Does a task.", "You are a worker.")
 private val READER = SubagentPreset("reader", "Reads.", "You are a reader.", tools = listOf("Echo"), tier = Tier.CHEAP)
@@ -38,7 +38,7 @@ private const val READ_TASK = """{"preset":"reader","task":"the task"}"""
 private const val MAKE = """{"cmd":"make"}"""
 private const val CENT = 0.01
 
-private fun calls(vararg calls: Pair<String, String>): Answer =
+private fun calls(vararg calls: Pair<String, String>): ScriptedReply =
     {
         calls.forEach { (tool, input) ->
             emit(ProviderEvent.ToolUseStart(CallId.new(), tool))
@@ -56,7 +56,7 @@ private suspend fun Opened.nextApproval(): Event.ApprovalRequired =
 private fun says(
     text: String,
     costUsd: Double = 0.0,
-): Answer = { say(text, costUsd) }
+): ScriptedReply = { say(text, costUsd) }
 
 /** The `agent` tool over the loop's own test tools: what a subagent gets, what it may do and what comes back. */
 class AgentToolTest {
@@ -160,7 +160,7 @@ class AgentToolTest {
     fun narrowingTheParentNarrowsTheSubagentAtWork() =
         runTest {
             lateinit var opened: Opened
-            val narrowed: Answer = {
+            val narrowed: ScriptedReply = {
                 opened.session.submit(Submission.SetPermissionMode(PermissionMode.PLAN))
                 calls("shell" to MAKE).invoke(this, it)
             }
@@ -294,7 +294,7 @@ class AgentToolTest {
         runTest {
             val config = testConfig().let { it.copy(core = it.core.copy(maxTurns = 2)) }
             val echo = calls("echo" to """{"text":"x"}""")
-            val telling: Answer = {
+            val telling: ScriptedReply = {
                 emit(ProviderEvent.TextDelta("so far"))
                 echo(it)
             }
@@ -309,7 +309,7 @@ class AgentToolTest {
     @Test
     fun itStopsAtItsBudgetAndTheParentPays() =
         runTest {
-            val echo: Answer = {
+            val echo: ScriptedReply = {
                 emit(ProviderEvent.ToolUseStart(CallId.new(), "echo"))
                 emit(ProviderEvent.ToolUseInputDelta("""{"text":"x"}"""))
                 emit(ProviderEvent.ToolUseEnd)
@@ -397,7 +397,7 @@ class AgentToolTest {
     @Test
     fun aFailedSubagentIsAFailedCall() =
         runTest {
-            val broken: Answer = { emit(ProviderEvent.Error(ProviderError.Auth)) }
+            val broken: ScriptedReply = { emit(ProviderEvent.Error(ProviderError.Auth)) }
             val opened = open(Staged(calls("agent" to READ_TASK), broken, says("done")), tools = tools())
 
             val (ok, text) = toolResults(runTurn(opened, "go")).single()

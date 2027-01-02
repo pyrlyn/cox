@@ -40,6 +40,8 @@ public data class Config(
     public val hooks: HooksConfig = HooksConfig(),
     /** `[plugins]`: whether plugins load, each plugin's own table and who answers the decision points. */
     public val plugins: PluginsConfig = PluginsConfig(),
+    /** `[telemetry]`: whether and where a session's spans are exported. */
+    public val telemetry: TelemetryConfig = TelemetryConfig(),
     /** The provider sections tiers refer to by name; a table of named sections, so the config module fills it. */
     @Transient
     public val providers: Providers = Providers(),
@@ -182,12 +184,21 @@ public data class ContextConfig(
     public val toolOutputTailLines: Int = DEFAULT_TOOL_OUTPUT_TAIL_LINES,
     /** A read repeated within this many provider calls becomes a pointer to the earlier result; 0 turns that off. */
     public val dedupWindowTurns: Int = DEFAULT_DEDUP_WINDOW_TURNS,
+    /** A request over this part of the model's window has the conversation compacted first. */
+    public val compactAt: Double = DEFAULT_COMPACT_AT,
+    /** The newest turns, the running one included, that always reach the model as they were. */
+    public val keepTurns: Int = DEFAULT_KEEP_TURNS,
+    /** The turns a tool result stays whole, its own included; then a marker for its archive row may replace it. */
+    public val microcompactAfterTurns: Int = DEFAULT_MICROCOMPACT_AFTER_TURNS,
 ) {
     public companion object {
         public const val DEFAULT_TOOL_OUTPUT_VISIBLE_BYTES: Int = 8192
         public const val DEFAULT_TOOL_OUTPUT_HEAD_LINES: Int = 60
         public const val DEFAULT_TOOL_OUTPUT_TAIL_LINES: Int = 20
         public const val DEFAULT_DEDUP_WINDOW_TURNS: Int = 8
+        public const val DEFAULT_COMPACT_AT: Double = 0.75
+        public const val DEFAULT_KEEP_TURNS: Int = 2
+        public const val DEFAULT_MICROCOMPACT_AFTER_TURNS: Int = 6
         public const val DEFAULT_INSTRUCTION_BUDGET_TOKENS: Int = 8000
         public const val DEFAULT_MEMORY_BUDGET_TOKENS: Int = 800
     }
@@ -198,6 +209,15 @@ public data class ContextConfig(
 public data class MemoryConfig(
     /** Whether the memory index joins the system prompt; the memory tools stay either way. */
     public val enabled: Boolean = true,
+)
+
+/** `[telemetry]`. Nothing leaves the machine unless [otel] is on and an endpoint is known. */
+@Serializable
+public data class TelemetryConfig(
+    /** Whether a session's spans are exported over OTLP/HTTP. */
+    public val otel: Boolean = false,
+    /** The collector's base URL; empty takes OpenTelemetry's standard variables, and with none nothing is exported. */
+    public val endpoint: String = "",
 )
 
 /** One routing tier: the provider section and model it sends to, and how. */

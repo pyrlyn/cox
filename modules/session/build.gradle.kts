@@ -39,6 +39,8 @@ kotlin {
             api(project(":jsonrpc"))
             // An external agent's stderr and error text are agent-written strings, made terminal-safe before shown.
             implementation(project(":sanitize"))
+            // The optional export of a session's spans, which the assembly offers the session's events.
+            implementation(project(":telemetry"))
             // A plugin's cloud agents run on Cursor's Cloud Agents API through its client.
             implementation(project(":cloud-agents"))
         }
@@ -51,6 +53,8 @@ kotlin {
         commonTest {
             // One whole Cloud Agents run as the archive recorded it, create to usage, served to the cloud driver.
             kotlin.srcDir(embeddedFixtures("fixtures/cloud-agents-run", "cox.session", "CloudRunFixtures"))
+            // The archive's token bench: written sessions and the workspace their tools read.
+            kotlin.srcDir(embeddedFixtures("fixtures/token", "cox.session", "TokenFixtures"))
             dependencies {
                 implementation(project(":provider-testkit"))
                 implementation(project(":sandbox-testkit"))
