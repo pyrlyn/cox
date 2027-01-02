@@ -53,6 +53,8 @@ kotlin {
         commonTest {
             // One whole Cloud Agents run as the archive recorded it, create to usage, served to the cloud driver.
             kotlin.srcDir(embeddedFixtures("fixtures/cloud-agents-run", "cox.session", "CloudRunFixtures"))
+            // The archive's token bench: written sessions and the workspace their tools read.
+            kotlin.srcDir(embeddedFixtures("fixtures/token", "cox.session", "TokenFixtures"))
             dependencies {
                 implementation(project(":provider-testkit"))
                 implementation(project(":sandbox-testkit"))
