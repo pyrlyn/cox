@@ -17,6 +17,7 @@ import cox.protocol.Level
 import cox.protocol.Message
 import cox.protocol.Provider
 import cox.protocol.ProviderEvent
+import cox.protocol.RepoMapper
 import cox.protocol.Request
 import cox.protocol.Rollout
 import cox.protocol.SessionId
@@ -28,7 +29,6 @@ import cox.protocol.Submission
 import cox.protocol.Tier
 import cox.protocol.Tool
 import cox.protocol.ToolResult
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.sync.Mutex
@@ -66,6 +66,8 @@ public data class SessionSetup(
     public val tier: Tier = Tier.CODE,
     /** The instruction files, skills index and memory index the instructions block carries. */
     public val stable: Stable = Stable(),
+    /** Draws the repo map when `context.repomap_budget_tokens` asks for one; `null` leaves the map out. */
+    public val repoMapper: RepoMapper? = null,
     /**
      * The session's hooks: the user's shell hooks and plugin hooks as one chain; `null` runs none. The core asks it
      * at each trigger point and never starts a process itself.
@@ -167,10 +169,14 @@ public class Session private constructor(
                 rewrite { idle -> Compaction.asked(live, idle, submission.focus) }
             }
 
+            is Submission.Command -> {
+                rewrite { idle -> live.command(submission, idle) }
+            }
+
             Submission.Shutdown -> {}
 
             else -> {
-                live.emit(Event.Notice(Level.WARN, "${submission::class.simpleName} is not supported yet"))
+                live.unsupported(submission)
             }
         }
     }
@@ -205,10 +211,10 @@ public class Session private constructor(
 
     private suspend fun runTurn(input: Submission.UserTurn) {
         turns.withLock {
-            // A fresh signal: an interrupt that came between turns stopped nothing and must not stop this one.
-            val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
+            val signal = live.interruptSignal()
             if (signal != null) {
                 HookSite(live).sessionStart()
+                RepoMaps(live).start(signal)
                 Turn(live, signal).run(input)
             }
         }
@@ -390,4 +396,17 @@ public class Session private constructor(
             id: SessionId,
         ): Event = Event.SessionStarted(id, configDigest = "", cwd = setup.cwd)
     }
+}
+
+// The commands that are the session's own; a client answers the others before they come here.
+private suspend fun Live.command(
+    submission: Submission.Command,
+    idle: Boolean,
+) {
+    val command = submission.command
+    if (command.name == RepoMaps.COMMAND) RepoMaps(this).command(command.args, idle) else unsupported(submission)
+}
+
+private suspend fun Live.unsupported(submission: Submission) {
+    emit(Event.Notice(Level.WARN, "${submission::class.simpleName} is not supported yet"))
 }

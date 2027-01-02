@@ -96,6 +96,9 @@ class ContextTest {
         val facts = "Memory index:\n- auth-flow: Login goes through auth.rs.\n"
         assertEquals("$head\n$block\n$index\n$facts", two(Stable(block, index, facts)))
         assertEquals("$head\n$facts", two(Stable(memoryIndex = facts)))
+        val map = "<repo_map>\nsrc/a.rs\n  1-1: fn a()\n</repo_map>"
+        val mapped = Stable(block, index, facts, repoMap = "src/a.rs\n  1-1: fn a()\n")
+        assertEquals("$head\n$block\n$index\n$facts\n$map", two(mapped))
         assertEquals("$head\n$block", two(Stable(instructions = block)))
         assertEquals(head, two(Stable()))
     }

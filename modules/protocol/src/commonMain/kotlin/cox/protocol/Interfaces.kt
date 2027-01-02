@@ -108,6 +108,23 @@ public fun interface Relay {
     ): String?
 }
 
+/**
+ * Draws the repo map: the files of the workspace with the definitions each holds, the recently changed ones first. The
+ * core asks for it at the moments [RepoMapReason] names and never looks at the tree itself.
+ */
+public fun interface RepoMapper {
+    /**
+     * The map of [workspace] in at most [budgetBytes] bytes of UTF-8 and one closing line, or an empty text when there
+     * is nothing to show. A file is opened, shown and counted only when [admits] takes its path, which is relative to
+     * the working directory. Never throws for a file or a tree it cannot read: that is left out.
+     */
+    public suspend fun map(
+        workspace: Workspace,
+        budgetBytes: Int,
+        admits: (path: String) -> Boolean,
+    ): String
+}
+
 /** The tool-output archive: full outputs live here, the model reads a pointer. */
 public interface Archive {
     /** Stores one output and returns its id. */

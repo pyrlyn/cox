@@ -135,7 +135,7 @@ says why and the conversation stays. The turn goes on without a second try; the 
 ## Measured
 
 `mise run bench:context` replays written sessions through the real loop with the real tools and the default config,
-once as shipped and once per mechanism without it. No model and no network; every run gives the same numbers.
+once as shipped and once per mechanism without it (the repo map: with it). No model and no network; every run gives the same numbers.
 
 - **Sessions.** The archive's five (`fixtures/token`, six turns each) over its small workspace with one file of 64 KB,
   and one of six turns whose tool answers with a page of a design as JSON on one line. They were written to use the
@@ -156,6 +156,7 @@ One session of 36 turns, 72 calls:
 | outlines | 479702 | 503106 | -4.9 % | -3.8 % |
 | deferred tools | 559835 | 503106 | 10.1 % | 7.5 % |
 | old results | 643212 | 503106 | 21.8 % | 9.8 % |
+| repo map (1000 tokens) | 503106 | 579481 | -15.2 % | -10.9 % |
 | compaction | 503106 | 480799 | 4.4 % | -18.8 % |
 
 The same turns as six sessions, 72 calls:
@@ -168,6 +169,7 @@ The same turns as six sessions, 72 calls:
 | outlines | 391747 | 390287 | 0.4 % | -0.3 % |
 | deferred tools | 447016 | 390287 | 12.7 % | 11.4 % |
 | old results | 390287 | 390287 | 0.0 % | 0.0 % |
+| repo map (1000 tokens) | 390287 | 466659 | -19.6 % | -17.3 % |
 
 What it says:
 
@@ -178,6 +180,8 @@ What it says:
 - **Old results** need more than six turns to be old. The long session was run with other parts than the half that a
   clearing has to free: as much as is left, 9.9 % saved at cache prices; the half, 9.8 %; a quarter, 4.4 % lost;
   every turn, as the archive did, 76.2 % lost. So the half stays.
+- **The [[k8-repo-map|repo map]]** is off as shipped, so here the run with it is the extra one, over a workspace of 500
+  small files that fills its budget. The script looks nothing up less for it, so the row is its cost alone.
 - **Compaction** was given a window that the session just fits, so it ran once, and late. It is there for the session
   that would not fit. At cache prices it costs more than it saves: the summary's request is not cached, and is weighed
   here at the price of the main model although a cheaper one writes it.
@@ -208,7 +212,7 @@ What it says:
 - In compaction: the files, errors and last request read from the tool calls instead of the model's memory
   (`compaction.strategy`), the list of archive rows that still expand, the running tasks and open todos, a retry after
   the provider refused a request as too long, and the plugin advice to compact earlier (`decide.compact`).
-- Subagents and background tasks, the repo map, LSP diagnostics, worktrees.
+- Subagents and background tasks, the rest of the [[k8-repo-map|repo map]], LSP diagnostics, worktrees.
 - A tokenizer: the bench counts with cox's own estimate. Measurements with a real model and real sessions.
 
 ## How to check

@@ -15,6 +15,7 @@ import cox.protocol.ProviderEvent
 import cox.protocol.ProviderModel
 import cox.protocol.ProviderSection
 import cox.protocol.Providers
+import cox.protocol.RepoMapper
 import cox.protocol.Request
 import cox.protocol.Risk
 import cox.protocol.Submission
@@ -146,6 +147,7 @@ internal data class BenchCost(
  */
 internal class ContextBench(
     private val tools: List<Tool>,
+    private val repoMapper: RepoMapper?,
 ) {
     /** Each of [sessions] in a session of its own. */
     suspend fun replayEach(
@@ -160,7 +162,8 @@ internal class ContextBench(
         val recorder = Recorder(Scripted(Scenario(script(session, variant))))
         val store = MemoryStore()
         val offered = (tools + DesignNodes(variant.foldsJson)).map { if (variant.deferred) it else Undeferred(it) }
-        val opened = Session.open(SessionSetup(config(variant), recorder, offered, store, store, WORK))
+        val setup = SessionSetup(config(variant), recorder, offered, store, store, WORK, repoMapper = repoMapper)
+        val opened = Session.open(setup)
         coroutineScope {
             // The channel is bounded: a session whose events nobody reads stands still.
             val reader = launch { opened.events.consumeEach {} }
@@ -224,6 +227,14 @@ internal class ContextBench(
                 .fold(FakeTree().dir(WORK)) { tree, (path, text) ->
                     tree.file("$WORK/${path.removePrefix(WORKSPACE)}", text)
                 }
+
+        /** A repository whose map fills any budget of the bench; the one the sessions are about has seven files. */
+        fun repository(): FakeTree =
+            (1..MODULES).fold(FakeTree().dir(WORK)) { tree, number ->
+                tree.file("$WORK/src/module$number.rs", "pub fn open$number() {}\npub fn close$number() {}\n")
+            }
+
+        private const val MODULES = 500
     }
 }
 

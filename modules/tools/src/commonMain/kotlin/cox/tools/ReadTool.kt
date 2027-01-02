@@ -35,9 +35,6 @@ private const val SYMBOL = "symbol"
 private const val ANCHORS = "anchors"
 private const val OUTLINE = "outline"
 
-/** How many leading bytes are searched for a NUL to call a file binary. */
-private const val BINARY_SNIFF_BYTES = 8 * 1024
-
 private const val DESCRIPTION =
     "Read a file as `line<TAB>content` rows with its total line count. `lines: \"a-b\"` (1-based, inclusive) reads " +
         "only that range; prefer it once `grep` or an outline shows where to look. `mode: \"outline\"` lists " +
@@ -184,9 +181,7 @@ public class ReadTool(
         val bytes = files.read(roots, path)
         // Before the NUL check: every image format carries NUL bytes.
         Images.sniff(bytes)?.let { return readImage(it, bytes, request) }
-        if ((0 until minOf(bytes.size, BINARY_SNIFF_BYTES)).any { bytes[it] == 0.toByte() }) {
-            throw ToolException(ToolError.Binary)
-        }
+        if (looksBinary(bytes)) throw ToolException(ToolError.Binary)
         val content = bytes.decodeToString()
         val total = textLines(content).size
         val text =

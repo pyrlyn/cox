@@ -348,6 +348,7 @@ private suspend fun start(
                         ?.invoke(places.home.toString(), it)
                 },
             stable = stable,
+            repoMapper = repoMapper(parts.machine),
             hook = joined.hook,
             id = joined.id,
             advisors = joined.plugins?.advisors().orEmpty(),
