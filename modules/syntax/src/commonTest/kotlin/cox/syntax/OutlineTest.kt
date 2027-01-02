@@ -68,6 +68,28 @@ class OutlineTest {
     }
 
     @Test
+    fun namesAreTheRowsOfTheOutlineAndNoneWhenNothingIsDefined() {
+        assertEquals(listOf("1-1: pub fn a() {}", "3-3: fn b() {}"), none.names("x.rs", "pub fn a() {}\n\nfn b() {}\n"))
+        assertEquals(emptyList(), none.names("x.lua", "local x = 1\n"))
+    }
+
+    @Test
+    fun aNameFoundWithoutAGrammarLeavesItsValueOut() {
+        val script = "export TOKEN=hunter2\nexport const key = \"hunter2\"\n"
+        assertEquals(listOf("1-1: export TOKEN", "2-2: export const key"), none.names("env.sh", script))
+        assertTrue("hunter2" in none.outline("env.sh", script))
+    }
+
+    @Test
+    fun aParsedDefinitionKeepsItsDefaults() {
+        val name = FakeNode("identifier", "f")
+        val fields = mapOf("name" to name)
+        val parsed = FakeNode("function_definition", "def f(a=1)", children = listOf(name), fields = fields)
+        val outlines = Outlines { _, _ -> FakeNode("source_file", children = listOf(parsed)) }
+        assertEquals(listOf("1-1: def f(a=1)"), outlines.names("x.py", "ignored"))
+    }
+
+    @Test
     fun aDefinitionMatchesItsFullNameOrATrailingPart() {
         val method = Def("Foo::bar", 1, 2, "fn bar()")
         assertTrue(method.matches("bar"))

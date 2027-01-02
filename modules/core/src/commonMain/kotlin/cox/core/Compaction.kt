@@ -16,7 +16,6 @@ import cox.protocol.ModelId
 import cox.protocol.Request
 import cox.protocol.Role
 import cox.tokens.estimate
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -98,6 +97,8 @@ internal class Compaction(
         live.emit(Event.Compacted(item, split.dropped, tokens(split.old + split.kept), tokens(after), reason))
         // The results that a pointer would name are in the turns that went.
         live.dial { dedup.clear() }
+        // The provider reads the prefix anew anyway, so this is when a newer map costs nothing extra.
+        RepoMaps(live).afterCompaction(interrupt)
     }
 
     private class Split(
@@ -165,7 +166,7 @@ internal class Compaction(
                 live.emit(Event.Notice(Level.WARN, "cannot compact while a turn is running"))
                 return
             }
-            val signal = live.dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }
+            val signal = live.interruptSignal()
             if (signal != null) Compaction(live, signal).run(CompactReason.MANUAL, focus)
         }
     }

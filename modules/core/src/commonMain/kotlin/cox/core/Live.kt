@@ -66,6 +66,10 @@ internal class Dials(
     // Why the session's first turn is its start, for the `SessionStart` hook: taken by that turn, then null.
     var startup: String? = null
 
+    // The repo map in every request, and whether the session already drew one or found that it has none.
+    var repoMap: PlacedMap? = null
+    var repoMapSettled = false
+
     // What a `SessionStart` hook added; every request of the session carries it in the volatile block.
     var startupContext = ""
 }
@@ -191,3 +195,10 @@ internal class Live(
         const val EVENT_BUFFER = 256
     }
 }
+
+/**
+ * A fresh signal for work that an interrupt may stop, or `null` once the session ended. Fresh, because an interrupt
+ * that came while nothing ran stopped nothing and must not stop what starts next.
+ */
+internal suspend fun Live.interruptSignal(): CompletableDeferred<Unit>? =
+    dial { if (ended) null else CompletableDeferred<Unit>().also { interrupt = it } }

@@ -190,6 +190,8 @@ public data class ContextConfig(
     public val keepTurns: Int = DEFAULT_KEEP_TURNS,
     /** The turns a tool result stays whole, its own included; then a marker for its archive row may replace it. */
     public val microcompactAfterTurns: Int = DEFAULT_MICROCOMPACT_AFTER_TURNS,
+    /** The repo map that joins the system prompt is at most this many tokens; `0` leaves the map out. */
+    public val repomapBudgetTokens: Int = 0,
 ) {
     public companion object {
         public const val DEFAULT_TOOL_OUTPUT_VISIBLE_BYTES: Int = 8192

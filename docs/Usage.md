@@ -147,6 +147,10 @@ cox config set tiers.code.model <ID>    # edits the user file and keeps its comm
 Provider API keys are read from the environment variable each provider section names in `api_key_env`
 (`ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the defaults), else from the keyring.
 
+`context.repomap_budget_tokens` (0, which is off) puts a map of the repository into the system prompt: its files, the
+recently changed ones first, and what each defines. In a session `/repomap` says whether there is one and
+`/repomap refresh` draws it anew ([[k8-repo-map]]).
+
 cox sends no telemetry by default. `telemetry.otel = true` with `telemetry.endpoint` exports the times, token
 counts and costs of a session to your own OpenTelemetry collector, without any text of the session
 ([[k11-telemetry]]).

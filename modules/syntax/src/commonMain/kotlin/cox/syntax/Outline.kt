@@ -49,9 +49,27 @@ public class Outlines(
         path: String,
         content: String,
     ): String {
-        val parsed = definitions(path, content).orEmpty().map { Row(it.start, it.end, it.signature) }
-        return render(parsed.ifEmpty { fallbackRows(extension(path), content) })
+        val rows = parsedRows(path, content).ifEmpty { fallbackRows(extension(path), content) }
+        return if (rows.isEmpty()) NO_ENTRIES else rows.joinToString("\n") { it.text }
     }
+
+    /**
+     * The rows of [outline] for a listing of many files that nobody asked to see one by one; empty when [content]
+     * defines nothing. A row found without a grammar ends before its `=`: it names the thing, and what a script
+     * exports under that name may be a secret.
+     */
+    public fun names(
+        path: String,
+        content: String,
+    ): List<String> =
+        parsedRows(path, content)
+            .ifEmpty { fallbackRows(extension(path), content).map { it.nameOnly() } }
+            .map { it.text }
+
+    private fun parsedRows(
+        path: String,
+        content: String,
+    ): List<Row> = definitions(path, content).orEmpty().map { Row(it.start, it.end, it.signature) }
 
     /**
      * Every definition of [content] in source order, or null when the extension has no grammar, there is no parser
@@ -80,7 +98,11 @@ private class Row(
     val start: Int,
     val end: Int,
     val signature: String,
-)
+) {
+    val text: String get() = "$start-$end: $signature"
+
+    fun nameOnly(): Row = Row(start, end, signature.substringBefore('=').trimEnd())
+}
 
 /** A grammar and the node kinds that count as a definition in it. */
 private class Language(
@@ -228,6 +250,3 @@ private fun fallbackRows(
         if (opens) Row(index + 1, index + 1, trimmed) else null
     }
 }
-
-private fun render(rows: List<Row>): String =
-    if (rows.isEmpty()) NO_ENTRIES else rows.joinToString("\n") { "${it.start}-${it.end}: ${it.signature}" }

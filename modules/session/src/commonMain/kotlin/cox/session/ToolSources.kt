@@ -4,6 +4,7 @@ import cox.memory.MemoryGetTool
 import cox.memory.MemoryHome
 import cox.memory.MemorySaveTool
 import cox.memory.MemorySearchTool
+import cox.protocol.RepoMapper
 import cox.protocol.Tool
 import cox.sandbox.Sandbox
 import cox.store.SqliteStore
@@ -17,6 +18,7 @@ import cox.tools.ExpandTool
 import cox.tools.GlobTool
 import cox.tools.GrepTool
 import cox.tools.ReadTool
+import cox.tools.RepoMapBuilder
 import cox.tools.TodoTool
 import cox.tools.ToolSearchTool
 import cox.tools.WriteTool
@@ -92,3 +94,9 @@ public fun builtinTools(
     val chosen = tools.map { served[it.spec.name] ?: it } + sources.served.filter { it.spec.name !in local }
     return chosen + ToolSearchTool(chosen.map { it.spec })
 }
+
+/** What draws the repo map over this machine's files; `null` where there is no confined access to them. */
+internal fun repoMapper(machine: Machine): RepoMapper? =
+    machine.files?.let { files ->
+        RepoMapBuilder(files, Outlines(machine.parser), machine.git?.let { git -> git::git })
+    }

@@ -1,5 +1,6 @@
 package cox.core
 
+import cox.protocol.ArchiveId
 import cox.protocol.ArchiveRef
 import cox.protocol.CallId
 import cox.protocol.Content
@@ -46,6 +47,10 @@ public class History {
 
     /** The permission mode the session last recorded; `null` when it never changed from the configured one. */
     public var permissionMode: PermissionMode? = null
+        private set
+
+    /** The archive row of the repo map in the system prompt; `null` while there was none. */
+    public var repoMap: ArchiveId? = null
         private set
 
     /** Where the messages of the current turn begin in [messages]. */
@@ -100,6 +105,10 @@ public class History {
 
             is Event.StateChanged -> {
                 permissionMode = event.mode
+            }
+
+            is Event.RepoMapBuilt -> {
+                repoMap = event.archive
             }
 
             is Event.ModelSwitched -> {

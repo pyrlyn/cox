@@ -30,9 +30,9 @@ public data class Surroundings(
 }
 
 /**
- * The repository's text that joins the instructions block: the instruction files, the skills index and the
- * memory index. The session reads them once when it opens, so the block stays byte for byte the same for every call;
- * this module reads no files.
+ * The repository's text that joins the instructions block: the instruction files, the skills index, the memory index
+ * and the repo map. Each is read once, so the block stays byte for byte the same for every call; only the map is drawn
+ * anew when the person asks or the conversation is compacted. This module reads no files.
  */
 public data class Stable(
     /** The instruction files, as `:ext` renders them; empty when there are none. */
@@ -44,11 +44,18 @@ public data class Stable(
      * saved fact changes it for the next session while the parts before it stay the same.
      */
     public val memoryIndex: String = "",
+    /**
+     * The repo map; empty when there is none. The session fills it in, and it stands after everything else because it
+     * is the one part a running session may replace.
+     */
+    public val repoMap: String = "",
 ) {
-    internal fun block(head: String): String =
-        listOf(instructions, skillsIndex, memoryIndex)
+    internal fun block(head: String): String {
+        val map = if (repoMap.isEmpty()) "" else "<repo_map>\n${repoMap.trimEnd('\n')}\n</repo_map>"
+        return listOf(instructions, skillsIndex, memoryIndex, map)
             .filter { it.isNotEmpty() }
             .fold(head) { block, part -> "$block\n$part" }
+    }
 }
 
 /**
@@ -57,8 +64,8 @@ public data class Stable(
  * The system prompt has four blocks in a fixed order: the tool list, the prompt, the instructions, and a volatile
  * block (date, working directory, permission mode). The first three stay byte for byte the same from call to
  * call, so a provider's prompt cache keeps hitting; everything that changes goes into the fourth, after the last
- * cache breakpoint in the system prompt. The one exception is a deferred tool the model found: its spec joins the
- * end of the tool list, which re-caches the prefix once.
+ * cache breakpoint in the system prompt. There are two exceptions, and each re-caches the prefix once: a deferred tool
+ * the model found, whose spec joins the end of the tool list, and a repo map that was drawn anew.
  */
 public object Context {
     /** The system prompt of every session. */

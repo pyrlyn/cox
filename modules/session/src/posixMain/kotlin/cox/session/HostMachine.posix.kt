@@ -27,4 +27,5 @@ public actual fun hostMachine(): Machine =
                 plugins = hostPlugins(),
                 telemetry = hostTelemetry(),
             ),
+        git = HostGit,
     )

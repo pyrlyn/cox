@@ -8,6 +8,7 @@ import cox.sandbox.testkit.FakeCommandRunner
 import cox.sandbox.testkit.FakeConfinedFiles
 import cox.sandbox.testkit.FakeHost
 import cox.sandbox.testkit.FakeRun
+import cox.sandbox.testkit.FakeTree
 import cox.store.SqliteStore
 import cox.store.testkit.withHome
 import cox.tools.BashHost
@@ -18,10 +19,13 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val TENTHS = 10
 private const val PER_MILLE = 1000.0
 private const val PERCENT = 100
+private const val REPO_MAP = "repo map"
+private const val MAP_TOKENS = 1000
 
 /** The cost of a replay without one mechanism and with it, all others being on. */
 private class BenchRow(
@@ -65,7 +69,10 @@ class ContextBenchTest {
 
     private suspend fun rows(replay: suspend (BenchVariant) -> BenchCost): List<BenchRow> {
         val shipped = replay(BenchVariant())
-        return without.map { (name, variant) -> BenchRow(name, replay(variant), shipped) }
+        // The one that is off as shipped, so here the run with it is the extra one.
+        val mapped = replay(BenchVariant(defaults.copy(repomapBudgetTokens = MAP_TOKENS)))
+        return without.map { (name, variant) -> BenchRow(name, replay(variant), shipped) } +
+            BenchRow(REPO_MAP, shipped, mapped)
     }
 
     private fun print(
@@ -82,19 +89,22 @@ class ContextBenchTest {
         withHome { home ->
             val store = SqliteStore.open(home)
             try {
-                test(ContextBench(tools(home, store)))
+                test(ContextBench(tools(home, store), repoMapper(machine(ContextBench.repository()))))
             } finally {
                 store.close()
             }
         }
 
+    private fun machine(tree: FakeTree): Machine {
+        val shell = ShellParts(FakeCommandRunner { FakeRun() }, tree, BashHost(ShellHost.UNIX, NoShells, emptyMap()))
+        return Machine(FakeTransport(), parser = null, FakeHost.MAC, FakeConfinedFiles(tree), shell)
+    }
+
     private suspend fun tools(
         home: Path,
         store: SqliteStore,
     ): List<Tool> {
-        val tree = ContextBench.workspace()
-        val shell = ShellParts(FakeCommandRunner { FakeRun() }, tree, BashHost(ShellHost.UNIX, NoShells, emptyMap()))
-        val machine = Machine(FakeTransport(), parser = null, FakeHost.MAC, FakeConfinedFiles(tree), shell)
+        val machine = machine(ContextBench.workspace())
         return coroutineScope { builtinTools(machine, ToolSources(null, store, memoryHome(home, "/work"), this)) }
     }
 
@@ -104,8 +114,11 @@ class ContextBenchTest {
             val rows = rows { bench.replayEach(BenchSession.all(), it) }
             print("Six sessions of six turns", rows)
 
-            // The results of six turns are never old, so nothing is cleared.
-            assertEquals(listOf("outlines", "old results"), rows.filterNot { it.saves }.map { it.name })
+            // The results of six turns are never old, so nothing is cleared. The script reads no less for a map.
+            assertEquals(listOf("outlines", "old results", REPO_MAP), rows.filterNot { it.saves }.map { it.name })
+            val map = rows.last()
+            val perCall = (map.after.input - map.before.input) / map.after.calls
+            assertTrue(perCall in MAP_TOKENS * 9 / 10..MAP_TOKENS * 11 / 10, "$perCall tokens a call")
         }
 
     @Test
@@ -120,7 +133,7 @@ class ContextBenchTest {
             print("One session of 36 turns", all)
 
             // The sessions also read an outlined file whole, and a pointer to that text is shorter than an outline.
-            assertEquals(listOf("outlines"), all.filterNot { it.saves }.map { it.name })
+            assertEquals(listOf("outlines", REPO_MAP), all.filterNot { it.saves }.map { it.name })
             assertEquals(shipped, bench.replay(session), "a replay is the same every time")
         }
 }

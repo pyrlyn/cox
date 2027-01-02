@@ -56,7 +56,10 @@ import kotlinx.serialization.json.put
 // so credentials, a port or a path in the configured remote never leave. The sandbox does not apply: nothing runs
 // here. Every string from the backend passes the sanitizer.
 
-/** How a cloud driver reads the user's repository: `git` in [cwd] with [args], its output, or `null` on failure. */
+/**
+ * How a cloud driver and the repo map read the user's repository: `git` in [cwd] with [args], its output, or `null` on
+ * failure.
+ */
 public fun interface GitRead {
     public suspend fun git(
         cwd: String,

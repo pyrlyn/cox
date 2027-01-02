@@ -125,6 +125,8 @@ internal class Subagent(
             hunkReverter = null,
             tier = tier,
             stable = stable.copy(instructions = instructions),
+            // A subagent is given one task to look into, not the repository.
+            repoMapper = null,
             hook = setup.hook?.let(::ToolHooksOnly),
             id = null,
             tap = null,

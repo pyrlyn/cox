@@ -42,6 +42,8 @@ public class Machine(
     public val home: HomeParts = HomeParts(),
     /** How `web_fetch` reaches the web; `null` where no client keeps to what [WebClient] asks for. */
     public val web: WebClient? = null,
+    /** Reads the history of the user's repository, which ranks the repo map; `null` leaves the map in path order. */
+    public val git: GitRead? = null,
 )
 
 /** What a machine keeps under a cox home besides the store, and what it reads from outside one; `null` is left out. */

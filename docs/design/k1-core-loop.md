@@ -156,7 +156,7 @@ Left to the milestone that brings what they need: `checkpoint_*`, `rewind_two` (
 ## Not in K1
 
 Hooks (the interface exists; the loop calls it from K7), compaction and microcompaction, subagents and
-background tasks, the repo map, image attachments (added in K2), redaction of the rollout copy (K3, with
+background tasks, the repo map ([[k8-repo-map|K8]]), image attachments (added in K2), redaction of the rollout copy (K3, with
 `:sanitize`),
 telemetry spans (K11), auto titles, `/init`. Each is a call site in the archive's `step` and is added where the
 plan puts it.

@@ -68,7 +68,8 @@ internal class Exchange(
         // to the model that wrote it. Only this request leaves them out; the history keeps them.
         val sent = if (moved) Router.stripThinking(all.take(turnStart)) + all.drop(turnStart) else all
         val around = Surroundings(setup.cwd, date = "", mode = live.mode(), hookContext = live.dial { startupContext })
-        return Context.assemble(sent, route, offeredTools(setup.tools.map { it.spec }, found), around, setup.stable)
+        val stable = setup.stable.copy(repoMap = live.dial { repoMap?.text }.orEmpty())
+        return Context.assemble(sent, route, offeredTools(setup.tools.map { it.spec }, found), around, stable)
     }
 
     private fun History.cleared(): Microcompact.Cleared =

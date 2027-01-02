@@ -109,9 +109,14 @@ internal class Gate(
 }
 
 /** The permission engine's verdict on [call] now, with the session's mode, policy, sandbox and grants. */
-internal suspend fun Live.verdict(call: ToolCall): Outcome {
+internal suspend fun Live.verdict(call: ToolCall): Outcome = judge()(call)
+
+/** [verdict] for many calls at once: the mode and the grants are read now and hold for all of them. */
+internal suspend fun Live.judge(): (ToolCall) -> Outcome {
     val config = setup.config
     // The mode in effect, not the configured one: a sandbox nobody applies confines nothing.
     val sandbox = if (setup.confines) config.sandbox.mode else SandboxMode.DANGER_FULL_ACCESS
-    return permission.decide(call, mode(), config.permissions.approval, sandbox, read { grants })
+    val mode = mode()
+    val grants = read { grants }
+    return { call -> permission.decide(call, mode, config.permissions.approval, sandbox, grants) }
 }
