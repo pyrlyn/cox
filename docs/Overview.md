@@ -49,7 +49,8 @@ What that means in practice:
 - The `cox` binary opens sessions: the terminal UI, headless runs, the plain surface, the ACP server, the MCP
   server and the app server on stdio. [[Usage]] lists the commands.
 - The build compiles and links `macosArm64`, `linuxX64` and `mingwX64`. The terminal UI and WebAssembly plugins
-  exist on macOS and Linux only, because tessera and kwa have no `mingwX64` target yet; on Windows a bare `cox`
+  exist on macOS and Linux only, because kwa has no `mingwX64` target yet and the pinned tessera commit does not
+  contain tessera's Windows backend ([remaining work](tasks.md#remaining-work)); on Windows a bare `cox`
   says the terminal UI is not built yet and the plugin loader says plugins are not available.
 - There is no packaged release. Running cox means building it from source ([[Build]]).
 - The module rows `:i18n`, `:provider-gemini`, `:voice`, `:bridge` and `:weft` in [[modules]] are

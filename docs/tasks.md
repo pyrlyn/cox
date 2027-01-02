@@ -4,12 +4,61 @@ Every task of the rewrite is a GitHub issue in this repository. Fine-grained arc
 issue per archive phase (with a checklist), and new work into one issue per milestone, so the tracker stays
 readable. Milestones K0-K11 are described in [plan.md](plan.md#7-milestones).
 
+## Remaining work
+
+As of 2026-12-31, milestones K0 to K7 are merged with their exit checks, K9 is deferred, and there is no release yet.
+This list puts what is left in priority order; the issues and the design notes hold the detail.
+
+**P1: next**
+
+- [ ] **K8 Context economy, routing, subagents.** Long sessions stay cheap and work can go to subagents. Done when the
+  K8 exit check passes; it also covers starting external and cloud agents through `agent(preset: ...)`.
+  Source: [#111](https://github.com/pyrlyn/cox/issues/111), [#50](https://github.com/pyrlyn/cox/issues/50),
+  [#80](https://github.com/pyrlyn/cox/issues/80), [#93](https://github.com/pyrlyn/cox/issues/93),
+  [#96](https://github.com/pyrlyn/cox/issues/96), [#97](https://github.com/pyrlyn/cox/issues/97).
+
+**P2: planned**
+
+- [ ] **K7 gaps.** What a plugin or a Claude Code setup declares also works: file slash commands, plugin skills and
+  agents, tool names in hook matchers, the doctor row for external agents. Done when the gaps in the design note are
+  closed. Source: [k7-extensions.md](design/k7-extensions.md), [#36](https://github.com/pyrlyn/cox/issues/36),
+  [#61](https://github.com/pyrlyn/cox/issues/61), [#82](https://github.com/pyrlyn/cox/issues/82),
+  [#101](https://github.com/pyrlyn/cox/issues/101).
+- [ ] **K3 follow-ups.** Done when the open tool and sandbox issues are closed: keyring
+  ([#120](https://github.com/pyrlyn/cox/issues/120)), cassettes ([#121](https://github.com/pyrlyn/cox/issues/121)),
+  tool images ([#122](https://github.com/pyrlyn/cox/issues/122)), Windows confinement
+  ([#126](https://github.com/pyrlyn/cox/issues/126)), command wrappers
+  ([#128](https://github.com/pyrlyn/cox/issues/128)), the grep engine
+  ([#129](https://github.com/pyrlyn/cox/issues/129)), the `bwrap` path
+  ([#130](https://github.com/pyrlyn/cox/issues/130)).
+- [ ] **Terminal UI on Windows.** Done when [data/shared-builds.json](../data/shared-builds.json) pins a commit of
+  tessera's `main` branch and `:tui` builds for `mingwX64`. Depends on tessera merging the inline screen, the kitty
+  keyboard and the panel widgets that cox uses. Source: [k6-tui.md](design/k6-tui.md),
+  [tessera branch cox-k6](https://github.com/pyrlyn/tessera/tree/cox-k6).
+- [ ] **K10 Desktop clients.** Native clients for macOS, Windows and Linux on the shared core. Done when the K10 exit
+  check passes. Source: [#113](https://github.com/pyrlyn/cox/issues/113),
+  [#42](https://github.com/pyrlyn/cox/issues/42), [#69](https://github.com/pyrlyn/cox/issues/69).
+- [ ] **K11 Release, Windows parity, quality.** A first installable release on three systems, with the provider
+  sidecar shipped. Done when the K11 exit check passes. Source:
+  [#114](https://github.com/pyrlyn/cox/issues/114), [#67](https://github.com/pyrlyn/cox/issues/67),
+  [#99](https://github.com/pyrlyn/cox/issues/99), [koog-sidecar.md](design/koog-sidecar.md#left).
+
+**P3: polish**
+
+- [ ] **Stdio framing and patch placement.** Done when a line has a length limit and a hunk with only added lines gives
+  a useful result. Source: [review notes](review/2026-12-27-review-notes.md).
+- [ ] **Other cards left open in the archive.** Done when each issue in
+  [Left open in the archive](#left-open-in-the-archive-statustodo) is finished or closed with a reason.
+
+No pull request is open.
+
 ## K6 TUI
 
 The Terminal UI MUST be implemented with [pyrlyn/tessera](https://github.com/pyrlyn/tessera). cox `:tui` is the
 agent UI on top of tessera's modules (`tessera-core`, `tessera-terminal`, `tessera-ui`, `tessera-widgets`); do not
-build a custom TUI stack. Gaps against K6 — a Windows (`mingwX64`) terminal backend, and accessibility (screen
-readers and reduced motion) — are tasks for tessera. The rewrite checklist is
+build a custom TUI stack. Screen readers and reduced motion are covered in cox by the plain surface. One gap is
+left: the Windows (`mingwX64`) terminal. Tessera has a Windows backend on its `main` branch, but the commit cox pins
+does not contain it yet; see [Remaining work](#remaining-work). The rewrite checklist is
 [#109](https://github.com/pyrlyn/cox/issues/109); open archive TUI work is
 [#7](https://github.com/pyrlyn/cox/issues/7).
 

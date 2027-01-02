@@ -48,5 +48,5 @@ These stay plain Markdown and are linked as files:
 - [README.md](../README.md): the project, the stack and the rules.
 - [AGENTS.md](../AGENTS.md): commands, layout and rules for working in the repository.
 - [docs/plan.md](plan.md): decisions D1-D16, the crate-to-module map, risks and milestones K0-K11.
-- [docs/tasks.md](tasks.md): the task list, mirrored by the GitHub issues.
+- [docs/tasks.md](tasks.md): the remaining work in priority order, and the task list mirrored by the GitHub issues.
 - [toolchain.md](../toolchain.md): the toolchain notes of the repository.
